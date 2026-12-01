@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-更新日期：2026-12-02。**Phase 1 已获授权开工**（决定与范围见 [DECISIONS-D01-D08](../05-adr/DECISIONS-D01-D08.md)，含范围修订 D08：ServiceRegistry 与 EventBus 进 Phase 1）。执行方式：`tasks/P1-01.md` … `P1-06.md` 逐包派给 Codex，门禁由 `tools/run_phase1.sh` 在每包后独立跑一遍，逐行记录在 [PHASE1-LEDGER](evidence/PHASE1-LEDGER.md)。引擎锁定 Godot 4.5.stable.official.876b29033。
+更新日期：2026-12-02。**Phase 1 已获授权开工**（决定与范围见 [DECISIONS-D01-D08](05-adr/DECISIONS-D01-D08.md)，含范围修订 D08：ServiceRegistry 与 EventBus 进 Phase 1）。执行方式：`tasks/P1-01.md` … `P1-06.md` 逐包派给 Codex，门禁由 `tools/run_phase1.sh` 在每包后独立跑一遍，逐行记录在 [PHASE1-LEDGER](evidence/PHASE1-LEDGER.md)。引擎锁定 Godot 4.5.stable.official.876b29033。
 
 Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚点）、任务／验收／决策编号和逐文件 diff 空白。两份输入的 SHA-256 与任务开始时一致。Git 暂存区为空，文档作为未跟踪文件留在工作区。逐文件查看补丁可用 `git diff --no-index -- /dev/null <文件>`。
 
@@ -11,7 +11,7 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 | 任务 | 状态 | 行动或证据入口 |
 |---|---|---|
 | Phase 0 文档交付 | 待评审 | [架构审查](01-architecture/ARCHITECTURE_REVIEW.md)、[文档验收](03-development/ACCEPTANCE_CRITERIA.md) |
-| P1-01 | 未开始 | 获批后执行引擎与无头探针 |
+| P1-01 | 已验收 | 导入和启动通过，`probe` 24 项通过，`failcheck` 按预期退出 1。见[验收报告](03-development/P1-01-REPORT.md) |
 | P1-02 | 未开始 | 依赖 P1-01，预检和确定性启动图 |
 | P1-03 | 未开始 | 依赖 P1-02，生命周期与逆序回收 |
 | P1-04 | 未开始 | 依赖 P1-03，双模块计分闭环 |
@@ -21,10 +21,11 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 
 ## 接力说明
 
-下次从 [ADR 索引](05-adr/README.md)核对决定与开工授权，再进入[实施计划](03-development/DEVELOPMENT_PLAN.md)的 P1-01。若探针发现生命周期、引用路径或离线执行与方案不同，记录环境和复现证据，回到相关 ADR 评审。每次交接写明日期、当前任务、验收结果或缺口、相关路径和下一任务。
+P1-01 已完成固定引擎上的导入、主场景启动和无头门禁验证。`tests/run.gd` 的入口和汇总协议按 [Phase 1 契约](PHASE1-CONTRACT.md)冻结。下一包从 [P1-02 任务单](../tasks/P1-02.md)进入，开工前核对已批准决定及 P1-01 门禁证据。
 
 ## 变更记录
 
 | 日期 | 变化 | 下一步 |
 |---|---|---|
 | 2026-12-02 | Phase 0 建立项目治理、架构设计与审查、工程规范、模块索引、任务包和 ADR | 项目负责人评审并决定是否启动 Phase 1 |
+| 2026-12-02 | P1-01 建立 Godot 工程、占位主场景和无头门禁，通过 24 项引擎探针及故意失败验证 | 按任务单接续 P1-02 |

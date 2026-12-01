@@ -44,7 +44,7 @@ $(cat "$sheet")"
   crc=$?
   echo "codex exit=$crc  log=$clog"
 
-  if grep -qiE "usage limit|insufficient quota|You've hit your usage" "$clog"; then
+  if tail -n 30 "$clog" | grep -qiE "hit your usage limit|insufficient_quota|quota exhausted"; then
     echo "QUOTA 用尽，停止链（重试时间见日志）"
     printf '| P1-%s | %s | QUOTA | - | %s |\n' "$pkg" "$crc" "$(date '+%F %T')" >> "$LEDGER"
     exit 90

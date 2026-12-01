@@ -1,0 +1,8 @@
+.godot/
+.import/
+*.tmp
+
+# 这三个脚本通过路径引用，引擎生成的 UID 文件不属于任务包交付路径。
+/addons/gmgf/plugin.gd.uid
+/examples/minimal_demo/main.gd.uid
+/tests/run.gd.uid
