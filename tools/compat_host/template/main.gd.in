@@ -1,0 +1,68 @@
+extends Node
+
+const Modules = preload("res://host_modules.gd")
+
+## 场景持有的装配根。
+var host: GmgfModuleHost
+## 配置阶段结果。
+var configure_error: Error
+## 启动结果及公开服务入口。
+var start_result: GmgfStartResult
+## 两个模块回报的关停调用顺序。
+var release_order: Array[String] = []
+
+
+func _ready() -> void:
+	host = GmgfModuleHost.new()
+	var score: GmgfModule = GmgfModule.new()
+	score.id = "compat.score_module"
+	score.version = "0.1.0"
+	score.provides = ["compat.score"]
+
+	var action: GmgfModule = GmgfModule.new()
+	action.id = "compat.action_module"
+	action.version = "0.1.0"
+	action.provides = ["compat.action"]
+	action.requires = ["compat.score"]
+
+	var profile: GmgfProfile = GmgfProfile.new()
+	profile.modules = [action, score]
+	configure_error = host.configure(profile, {score.id: _create_score, action.id: _create_action})
+	if configure_error == OK:
+		start_result = host.start()
+
+
+func _exit_tree() -> void:
+	stop()
+
+
+## 查询已发布的分数，服务不可用时返回 -1。
+func score_value() -> int:
+	if start_result == null or start_result.entry == null:
+		return -1
+	var score: Modules.Score = start_result.entry.get_service(&"compat.score") as Modules.Score
+	return score.value if score != null else -1
+
+
+## 调用已发布的动作，服务不可用时返回 -1。
+func perform_action() -> int:
+	if start_result == null or start_result.entry == null:
+		return -1
+	var action: Modules.Action = start_result.entry.get_service(&"compat.action") as Modules.Action
+	return action.perform() if action != null else -1
+
+
+## 停止当前装配并返回关停诊断。
+func stop() -> Array[GmgfDiagnostic]:
+	return host.stop()
+
+
+func _create_score(_context: GmgfModuleContext) -> GmgfModuleInstance:
+	return Modules.Score.new(release_order)
+
+
+func _create_action(context: GmgfModuleContext) -> GmgfModuleInstance:
+	var score: Modules.Score = context.services.get(&"compat.score") as Modules.Score
+	if score == null:
+		return null
+	return Modules.Action.new(score, release_order)

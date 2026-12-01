@@ -10,7 +10,7 @@
 |---|---|---|
 | `core.bootstrap` | 宿主装配、发布入口与停止 | Phase 1，[核心规格](CORE_SPEC.md) |
 | `core.module_manager` | 清单、实例所有权、生命周期 | Phase 1，[核心规格](CORE_SPEC.md) |
-| `core.config` | Profile、模块配置替换与验证 | Phase 1，[功能开关](../01-architecture/FEATURE_SYSTEM.md) |
+| `core.config` | Profile、模块配置与可追溯的功能开关 | Phase 1，[功能开关](../01-architecture/FEATURE_SYSTEM.md) |
 | `core.diagnostics` | 启动诊断与失败位置 | Phase 1，[核心规格](CORE_SPEC.md) |
 | `core.service_registry` | 服务登记、可见性与注入 | Phase 1 用私有装配索引和显式注入 |
 | `core.event_bus` | 跨领域结果通知 | Phase 1 直接用 Signal，事件路由为候选 |
@@ -19,8 +19,8 @@
 | `core.tags` | 能力、实体与状态标签 | 候选 |
 | `core.scheduler` | 延迟、周期与调度 | 原生 Timer，跨对象调度为候选 |
 | `core.capability` | 能力发现、匹配及诊断 | Phase 1 用本索引，运行期匹配为候选 |
-| `demo.score` | 计分持有、累加和查询 | Phase 1 宿主模块，[核心规格](CORE_SPEC.md) |
-| `demo.action` | 使用定义完成一次动作并通知 | Phase 1 宿主模块，依赖 `demo.score` |
+| `demo.score` | 计分持有、累加和查询 | Phase 1 宿主模块，[计分 Demo](CORE_SPEC.md#p1-05-计分-demo) |
+| `demo.action` | 使用定义完成一次动作并通知 | Phase 1 宿主模块，依赖 `demo.score`，[计分 Demo](CORE_SPEC.md#p1-05-计分-demo) |
 
 ## 通用服务
 

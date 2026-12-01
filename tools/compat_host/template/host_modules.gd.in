@@ -1,0 +1,50 @@
+extends RefCounted
+
+
+class Score extends GmgfModuleInstance:
+	var value: int = 0
+	var _release_order: Array[String]
+
+	func _init(release_order: Array[String]) -> void:
+		_release_order = release_order
+
+	## 增加计分并返回新值。
+	func add_point() -> int:
+		value += 1
+		return value
+
+	func services() -> Dictionary:
+		return {&"compat.score": self}
+
+	func deactivate() -> Error:
+		_release_order.append("停用计分")
+		return OK
+
+	func dispose() -> Error:
+		_release_order.append("释放计分")
+		return OK
+
+
+class Action extends GmgfModuleInstance:
+	var _score: Score
+	var _release_order: Array[String]
+
+	func _init(score: Score, release_order: Array[String]) -> void:
+		_score = score
+		_release_order = release_order
+
+	## 通过注入的计分服务完成一次动作。
+	func perform() -> int:
+		return _score.add_point()
+
+	func services() -> Dictionary:
+		return {&"compat.action": self}
+
+	func deactivate() -> Error:
+		_release_order.append("停用动作")
+		return OK
+
+	func dispose() -> Error:
+		_release_order.append("释放动作")
+		_score = null
+		return OK

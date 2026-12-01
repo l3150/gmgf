@@ -13,9 +13,23 @@
 | A03 | `lifecycle`：提供者先激活，消费者才获得注入。全组提交前宿主得不到可调用入口。正常停止消费者先释放。分别注入消费者构造、初始化和激活失败，核对已接管的失败实例、提供者和工厂临时资源全部回收，后来工厂不调用，旧入口和旧回调无法继续工作。重复停止安全，运行中重复启动及生命周期重入拒绝，回收后在同一根上新启动成功。 |
 | A04 | `demo`：使用主场景，初始 Ready／0；走一次完成入口，默认 Completed／3，发送一次含定义 ID 和新计分的事件。错误配置预检失败，重复请求及同步监听者重入返回失败，状态、计分和事件次数不变。观察者不在场时操作仍成功。手动点击同一入口时标签更新且默认有完成提示。 |
 | A05 | `demo`：覆盖配置为 5 且关闭 `show_completion` 时，操作提交 Completed／5，仍能被测试观察者收到一次，表现无完成提示且未建立该订阅。仅启用提供者时可查询 0，动作入口不可用。共享同一定义的两个实例中完成其中一个，另一实例及原定义不变。 |
-| A06 | `compatibility`：复制 `addons/gmgf/` 到干净宿主，宿主只加自身工程与测试夹具。不复制原宿主项目、示例、测试或导入缓存。用固定版本导入，检查无解析和宿主路径依赖错误，启动、完成至少一个跨模块调用并逆序释放。 |
+| A06 | `compat`：复制 `addons/gmgf/` 到干净宿主，新增宿主工程与专用 runner。用固定版本导入，核对文件集合、导入输出和两侧源码边界，启动两个模块、完成跨模块调用并逆序释放。 |
 | A07 | 聚合 `all` 成功退出且预期套件均执行，故意失败用例在单独子运行验证。记录手动场景冒烟、引擎、平台、包标识、全部退出码和日志。核对规格、状态与变更清单，已知问题有负责人及影响记录。 |
 
 ## 结果记录
 
-Phase 1 每项记录日期、引擎和平台、分支或工件编号、命令或手动操作、退出码、证据位置和执行人。未执行项标原因。核心 P1-01～05 的验收证据齐备后由负责人确认阶段通过。
+以下命令在仓库根执行。PowerShell 的 `$G` 指向 [Phase 1 契约](../PHASE1-CONTRACT.md) 锁定的 Godot 控制台程序。执行环境、工件、退出码与阶段门禁完整输出见 [Phase 1 证据](../evidence/PHASE1.md)。
+
+| ID | 实际命令或操作 | 结论与证据 |
+|---|---|---|
+| A01 | `& $G --version`、`& $G --headless --path C:/dsh/gmgf --import`、`& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=probe`、同入口 `--suite=failcheck`、`& $G --headless --path C:/dsh/gmgf --quit-after 2` | 已通过。首次无缓存导入和主场景退出 0，`probe` 24 项通过，`failcheck` 按预期退出 1。见 [P1-01 实际运行](P1-01-REPORT.md#实际运行)。 |
+| A02 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=assembly` | 已通过。107 项通过，退出 0。见 [P1-02 门禁](../modules/P1-02-REPORT.md#实际门禁)。 |
+| A03 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=lifecycle` | 已通过。86 项通过，退出 0。见 [P1-03 门禁](../modules/P1-03-REPORT.md#实际门禁)。 |
+| A04 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=demo`，以及同版本 Godot 图形窗口中的按钮点击 | 已通过。无头和图形窗口均观测到分数 0 → 3，重复动作被拒绝。见 [P1-05 门禁](../modules/P1-05-REPORT.md#实际门禁)及[图形窗口记录](../modules/P1-05-REPORT.md#图形窗口点击)。 |
+| A05 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=demo` | 已通过。关闭提示时仍提交 5 分，覆盖仅提供者及共享清单隔离。见 [P1-05 行为记录](../modules/P1-05-REPORT.md#接口与行为)。 |
+| A06 | `python C:/dsh/gmgf/tools/compat_host/make_host.py`，再执行 `& $G --headless --path $hostPath -s res://tests/compatibility/compat_runner.gd`，其中 `$hostPath` 为生成器输出 | 未通过。独立宿主 9 项通过，addon 扫描命中 `demo.action_completed`，runner 退出 1。见 [P1-06 门禁](../evidence/PHASE1.md#最终门禁)。 |
+| A07 | `bash tools/run_phase1_gate.sh`，另跑 `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=failcheck` | 未通过。聚合执行全部六个 suite，329 项通过、1 项失败，退出 1。故意失败探针退出 1 符合预期，图形窗口沿用 P1-05 实测。见 [P1-06 门禁](../evidence/PHASE1.md#最终门禁)及 [P1-05 图形窗口记录](../modules/P1-05-REPORT.md#图形窗口点击)。 |
+
+P1-04 的 D04、D08 事件与 trace 验收使用 `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=events`，55 项通过，退出 0。复现命令与预期错误诊断见 [P1-04 门禁](../modules/P1-04-REPORT.md#实际门禁)。
+
+Phase 1 由项目负责人在 A06、A07 均通过后确认收口。

@@ -1,7 +1,12 @@
 extends SceneTree
 
 const ProbeSuite = preload("res://tests/unit/probe_suite.gd")
-const SUITES: Array[String] = ["probe"]
+const AssemblySuite = preload("res://tests/unit/assembly/assembly_suite.gd")
+const LifecycleSuite = preload("res://tests/unit/lifecycle/lifecycle_suite.gd")
+const EventsSuite = preload("res://tests/unit/events/events_suite.gd")
+const DemoSuite = preload("res://tests/integration/demo/demo_suite.gd")
+const CompatSuite = preload("res://tests/compatibility/compat_suite.gd")
+const SUITES: Array[String] = ["probe", "assembly", "lifecycle", "events", "demo", "compat"]
 
 
 class ScriptErrorLogger extends Logger:
@@ -65,6 +70,16 @@ func _run_suite(suite: String) -> void:
 	match suite:
 		"probe":
 			await ProbeSuite.run(self, _record)
+		"assembly":
+			AssemblySuite.run(_record)
+		"lifecycle":
+			LifecycleSuite.run(_record)
+		"events":
+			EventsSuite.run(_record)
+		"demo":
+			DemoSuite.run(self, _record)
+		"compat":
+			CompatSuite.run(_record)
 		_:
 			_record(false, "未知 suite：%s" % suite)
 	if _pass + _fail == previous_count:

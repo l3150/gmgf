@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="GmgfProfile" load_steps=5 format=3]
+
+[ext_resource type="Script" path="res://addons/gmgf/core/config/profile.gd" id="1"]
+[ext_resource type="Script" path="res://addons/gmgf/core/manifest/module.gd" id="2"]
+[ext_resource type="Resource" path="res://examples/minimal_demo/modules/action.tres" id="3"]
+[ext_resource type="Resource" path="res://examples/minimal_demo/modules/score.tres" id="4"]
+
+[resource]
+script = ExtResource("1")
+modules = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4")])
+name = "计分演示"
