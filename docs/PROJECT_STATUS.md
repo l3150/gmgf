@@ -17,12 +17,13 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 | P1-04 | 已验收 | 导入通过，`events` 55 项、`all` 272 项通过。见[验收报告](modules/P1-04-REPORT.md) |
 | P1-05 | 已验收 | 导入通过，`demo` 48 项、`all` 320 项通过，图形窗口点击已核对。见[验收报告](modules/P1-05-REPORT.md) |
 | P1-06 | 进行中 | 独立宿主 `compat` 9 项通过、1 项失败，聚合 `all` 329 项通过、1 项失败。阻塞来自 addon 中现有的 `GmgfEvents.ACTION_COMPLETED` 值 `demo.action_completed`。见 [Phase 1 证据](evidence/PHASE1.md)。 |
+| P1-06F | 进行中 | Demo 已接入宿主事件常量，`demo` 48 项通过。迁移范围外的测试夹具引用后才能移除 core 常量。见 [修订单报告](03-development/P1-06-REPORT.md#修订单-p1-06f)。 |
 
 实施包状态使用未开始、进行中、已验收、已放弃。额外的待评审用于阶段门。受阻时保留包状态并记录原因和解除条件。通过命令、实际可观察输出或人工验收记录证明状态变化。
 
 ## 接力说明
 
-在 Git Bash 中执行 `bash tools/run_phase1_gate.sh` 可重跑 P1-06 门禁。项目负责人需决定 `GmgfEvents.ACTION_COMPLETED` 的归属及既有调用方的兼容处理，再独立复核门禁并确认阶段收口。详见 [Phase 1 证据](evidence/PHASE1.md)。
+P1-06F 已明确完成事件归属 Demo 宿主。下一入口为确认 `tests/support/fixtures/event_fixture.gd:26` 的单行改动授权、移除 core 常量和复跑 P1-06 门禁。项目负责人随后独立复核门禁并确认阶段收口。详见 [修订单报告](03-development/P1-06-REPORT.md#修订单-p1-06f)。
 
 ## 变更记录
 

@@ -56,7 +56,7 @@ func perform() -> GmgfActionResult:
 	if new_score == current_score:
 		return GmgfActionResult.new(false, current_score, "计分已达上限")
 	_state = State.COMPLETED
-	_bus.publish(GmgfEvents.ACTION_COMPLETED, {
+	_bus.publish(DemoEvents.ACTION_COMPLETED, {
 		"definition_id": _definition_id,
 		"new_score": new_score,
 	})

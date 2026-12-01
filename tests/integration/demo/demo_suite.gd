@@ -5,7 +5,7 @@ const SCENE: PackedScene = preload("res://examples/minimal_demo/main.tscn")
 const PROFILE: GmgfProfile = preload("res://examples/minimal_demo/default_profile.tres")
 const DEFINITION: GmgfDemoActionDefinition = preload("res://examples/minimal_demo/complete_action.tres")
 const SCORE_MANIFEST: GmgfModule = preload("res://examples/minimal_demo/modules/score.tres")
-const EVENT: StringName = GmgfEvents.ACTION_COMPLETED
+const EVENT: StringName = DemoEvents.ACTION_COMPLETED
 
 
 static func run(tree: SceneTree, record: Callable) -> void:

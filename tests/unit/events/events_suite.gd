@@ -1,7 +1,7 @@
 extends RefCounted
 
 const Fixture = preload("res://tests/support/fixtures/event_fixture.gd")
-const EVENT: StringName = GmgfEvents.ACTION_COMPLETED
+const EVENT: StringName = DemoEvents.ACTION_COMPLETED
 
 
 static func run(record: Callable) -> void:

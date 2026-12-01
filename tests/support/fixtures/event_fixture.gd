@@ -1,5 +1,6 @@
 extends RefCounted
 
+const DemoEvents = preload("res://examples/minimal_demo/modules/demo_events.gd")
 const BUS_SERVICE: StringName = &"core.event_bus"
 const COUNTER_SERVICE: StringName = &"test.committed_counter"
 
@@ -23,7 +24,7 @@ class Counter extends GmgfModuleInstance:
 
 	func commit(next_value: int) -> Error:
 		value = next_value
-		return _bus.publish(GmgfEvents.ACTION_COMPLETED, {"value": value})
+		return _bus.publish(DemoEvents.ACTION_COMPLETED, {"value": value})
 
 	func services() -> Dictionary:
 		return {COUNTER_SERVICE: self}

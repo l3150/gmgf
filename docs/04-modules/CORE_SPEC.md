@@ -70,7 +70,7 @@ Phase 1 核心是由宿主使用的库。下表描述行为边界，具体 GDScr
 
 广播中的新增订阅从下次发布起生效。尚未执行的订阅以调用前的移除及作用域状态为准。重入诊断包含当前序号和被拒绝的事件名，且被拒绝的请求不消耗序号。遇到脚本运行错误、无效回调或非零错误码时，trace 记录事件名、序号、token 和原因，后续订阅者仍会收到该事实。回调应保持同步。
 
-`GmgfEvents` 集中定义 `MODULE_READY`（`core.module_ready`）、`MODULE_STOPPED`（`core.module_stopped`）和 `ACTION_COMPLETED`（`demo.action_completed`）。模块由事实所有者显式接线，详细验证见 [P1-04 验收报告](../modules/P1-04-REPORT.md)。
+`GmgfEvents` 集中定义 `MODULE_READY`（`core.module_ready`）和 `MODULE_STOPPED`（`core.module_stopped`）。宿主自定义事件（如 `demo.action_completed`）由宿主侧 `DemoEvents` 声明，不进 addon。模块由事实所有者显式接线，详细验证见 [P1-04 验收报告](../modules/P1-04-REPORT.md)。
 
 ## P1-05 计分 Demo
 

@@ -6,5 +6,3 @@ extends RefCounted
 const MODULE_READY: StringName = &"core.module_ready"
 ## 模块已停止。
 const MODULE_STOPPED: StringName = &"core.module_stopped"
-## 演示动作已完成。
-const ACTION_COMPLETED: StringName = &"demo.action_completed"

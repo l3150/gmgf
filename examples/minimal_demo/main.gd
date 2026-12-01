@@ -40,7 +40,7 @@ func _ready() -> void:
 	if score != null:
 		_score_label.text = str(score.value())
 	if _action() != null and feature.get_flag(_SHOW_COMPLETION, true):
-		_completion_token = event_bus.subscribe(GmgfEvents.ACTION_COMPLETED, _on_action_completed)
+		_completion_token = event_bus.subscribe(DemoEvents.ACTION_COMPLETED, _on_action_completed)
 
 
 func _exit_tree() -> void:

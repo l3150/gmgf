@@ -16,6 +16,7 @@ SUMMARY suite=all pass=272 fail=0 skip=0
 
 - `GmgfFeatureConfig` 记录调用方默认值、Profile 布尔覆盖和运行期覆盖的来源。Demo 布尔开关只在装配时接线，运行期覆盖即时影响查询。
 - `demo.score` 与 `demo.action` 随宿主激活并登记，场景从宿主入口调用。宿主优先把 `demo.score` 解析成模块 ID，Demo 装配根在工厂间传递类型化计分实例，并注入场景专用的 EventBus。装配根在宿主启动返回后清理工厂的临时计分引用。
+- P1-06F 将完成事件常量归入宿主的 `DemoEvents.ACTION_COMPLETED`。动作模块发布、场景订阅的事件名均为 `demo.action_completed`。见 [P1-06F 验收](../03-development/P1-06-REPORT.md#修订单-p1-06f)。
 - Profile 可用 `module_configs["demo.action"]` 覆盖分值和完成提示。测试验证覆盖值 5 进入计分和事件 payload。关闭提示后观察者取得全新总线的首个 token，确认装配时完成提示订阅数为 0，trace 仍记录一次完成事件。
 - 两个宿主对同一计分清单分别构造实例。测试将两份实例从 0 加到 4 和 7，并比较清单的 `id`、`version`、`provides`、`requires`、`enabled` 及 `score` 快照。清单字段一致，`score` 前后均为空。
 - 使用既有 Profile 和 Host 接口，兼容现有装配调用。运行依赖为 Godot 原生 API，调用方无需迁移配置或持久化数据。接口、失败路径与清理责任见[计分 Demo 规格](../04-modules/CORE_SPEC.md#p1-05-计分-demo)。
