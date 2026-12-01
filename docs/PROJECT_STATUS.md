@@ -36,3 +36,10 @@ P1-06F 已明确完成事件归属 Demo 宿主。下一入口为确认 `tests/su
 | 2026-12-02 | P1-04 交付同步 EventBus，验证提交后通知、作用域开关、重入拒绝、订阅者错误隔离与有界 trace | 按任务单接续 P1-05 |
 | 2026-12-02 | P1-05 交付计分 Demo 与 FeatureConfig，通过独立、聚合和图形窗口验收 | 项目负责人独立复核 P1-05 门禁 |
 | 2026-12-02 | P1-06 交付临时宿主、严格路径扫描与离线阶段门禁。现有 Demo 事件名命中扫描 | 项目负责人决定事件归属和兼容处理 |
+
+
+## Phase 2（已授权开工 2026-12-02）
+
+范围（D09–D14）：Schema 校验 + 结果类型、DataLoader/DataRegistry、SaveManager（备份/校验和/迁移协调/未知模块保留）、数据驱动 Demo 端到端。四包顺序派发，脚本 `tools/run_phase2.sh`，账本 `docs/evidence/PHASE2-LEDGER.md`。不做通用 FSM（D14）。
+
+硬约束：Phase 1 的 330 条断言不缩水、`compat` 保持绿、addon 不许出现宿主引用。
