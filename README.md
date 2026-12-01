@@ -6,6 +6,7 @@
 - 设计输入（原文抓取，未实测）：
   - `docs/MODULAR-DESIGN-NOTES.md` —— 模块复用总体思路（一～十六节）
   - `docs/GMGF-DESIGN-BASELINE.md` —— 正式设计基线 + 工程规范 + AI 协作协议 + 分阶段计划 + 风险红线
+  - `docs/CODEX-EXECUTION-NOTES.md` —— 模型分工、执行顺序，以及 Phase 0 提示词原文（评审补录）
 - 任务单：`TASK-P0.md`（来源为该对话「七、第一次交给 Codex 的提示词」，原文保留，末尾追加本仓的执行约束）
 
 ## 与现役项目的关系

@@ -1,0 +1,69 @@
+# 模块能力索引
+
+## 使用方法
+
+按能力词或模块 ID 搜索，确认状态、公开规格和适用阶段，再决定复用或提议新模块。表中「Phase 1」表示规划交付，「原生」表示项目可直接使用 Godot 功能，「候选」表示等待需求与契约确认。当前均为文档状态。基线 §4 的优先级仅作来源，执行顺序以[路线图](../00-project/ROADMAP.md)为准。Phase 1 的规范依赖边见[依赖管理](../01-architecture/DEPENDENCY_MANAGEMENT.md)，后续潜在输入用于评审而非装配。
+
+## 核心能力
+
+| ID | 能力 | 阶段或处置 |
+|---|---|---|
+| `core.bootstrap` | 宿主装配、发布入口与停止 | Phase 1，[核心规格](CORE_SPEC.md) |
+| `core.module_manager` | 清单、实例所有权、生命周期 | Phase 1，[核心规格](CORE_SPEC.md) |
+| `core.config` | Profile、模块配置替换与验证 | Phase 1，[功能开关](../01-architecture/FEATURE_SYSTEM.md) |
+| `core.diagnostics` | 启动诊断与失败位置 | Phase 1，[核心规格](CORE_SPEC.md) |
+| `core.service_registry` | 服务登记、可见性与注入 | Phase 1 用私有装配索引和显式注入 |
+| `core.event_bus` | 跨领域结果通知 | Phase 1 直接用 Signal，事件路由为候选 |
+| `core.state_machine` | 状态、Guard 和转换 | Phase 1 用流程私有 enum，通用 API 为候选 |
+| `core.command` | 操作路由、请求和结果 | 直接用领域 API，集中路由为候选 |
+| `core.tags` | 能力、实体与状态标签 | 候选 |
+| `core.scheduler` | 延迟、周期与调度 | 原生 Timer，跨对象调度为候选 |
+| `core.capability` | 能力发现、匹配及诊断 | Phase 1 用本索引，运行期匹配为候选 |
+| `demo.score` | 计分持有、累加和查询 | Phase 1 宿主模块，[核心规格](CORE_SPEC.md) |
+| `demo.action` | 使用定义完成一次动作并通知 | Phase 1 宿主模块，依赖 `demo.score` |
+
+## 通用服务
+
+| ID | 能力 | 处置及潜在输入 |
+|---|---|---|
+| `service.data` | 定义加载、校验和索引 | Phase 2 候选，[数据规格](DATA_SPEC.md) |
+| `service.save` | 存档、备份、回读和迁移 | Phase 5 候选，输入为模块快照，[存档架构](../01-architecture/SAVE_ARCHITECTURE.md) |
+| `service.audio` | 音量、播放和音频组 | 原生 AudioServer 和音频节点 |
+| `service.scene` | 场景加载和切换 | 原生 SceneTree、ResourceLoader |
+| `service.input` | 动作映射和按键绑定 | 原生 InputMap，持久化适配为候选 |
+| `service.time` | 计时、暂停和游戏时间 | 原生 Timer 和 SceneTree，模拟时间为候选 |
+| `service.localization` | 翻译及本地化 | 原生 TranslationServer |
+| `service.pool` | 对象复用和容量 | 候选，先测实际分配热点 |
+| `service.settings` | 用户设置读取与写回 | 原生 ConfigFile，业务 schema 为候选 |
+| `service.random` | 可控种子和独立随机流 | 原生 RandomNumberGenerator，按项目分流为候选 |
+
+## 玩法能力
+
+| ID | 能力 | 潜在依赖或输入 |
+|---|---|---|
+| `gameplay.attribute` | 基础属性、派生值和修改器 | 定义与实例，[属性规格](ATTRIBUTE_SPEC.md) |
+| `gameplay.health` | 生命边界、变化和死亡 | 生命上限值或公开查询 |
+| `gameplay.combat` | 伤害请求、结果与规则 | 生命写入，条件式属性输入，[战斗规格](COMBAT_SPEC.md) |
+| `gameplay.ability` | 目标、消耗、冷却和施放 | 项目规则、必要的领域 API |
+| `gameplay.effect` | 持续效果、增减益、叠层 | 状态拥有者、计时输入 |
+| `gameplay.turn` | 回合状态、推进和行动窗口 | 项目应用流程 |
+| `gameplay.card` | 牌库、手牌、抽弃、卡牌操作 | 卡牌定义，应用协调回合 |
+| `gameplay.inventory` | 物品存放、堆叠和容量 | 物品定义 |
+| `gameplay.equipment` | 装备槽与装备操作 | 物品定义、库存契约 |
+| `gameplay.progression` | 经验、等级和成长规则 | 成长定义 |
+| `gameplay.loot` | 掉落表和奖励生成 | 定义、确定性随机流 |
+| `gameplay.currency` | 货币余额、扣减和支付 | 货币定义 |
+| `gameplay.quest` | 任务状态、条件和完成 | 任务定义、领域事实 |
+| `gameplay.shop` | 商品和交易 | 货币、库存 API |
+| `gameplay.dialogue` | 对话图和分支 | 对话定义和条件 |
+| `gameplay.crafting` | 配方、消耗、产物 | 配方定义、库存事务 |
+| `gameplay.spawn` | 生成和波次 | PackedScene、位置与计时 |
+| `gameplay.achievement` | 成就、统计与达成条件 | 领域事实和持久状态 |
+| `gameplay.faction` | 阵营、关系与判定 | 关系定义 |
+| `gameplay.ai` | 决策、行为选择 | 感知和领域查询 |
+
+玩法条目均为候选，属性、生命及战斗可在 Phase 3 的单条伤害路径中验证。其他条目由实际项目阶段引入。
+
+## 类型扩展
+
+CardKit 面向牌组与卡牌效果，RPGKit 面向装备、成长和任务，RoguelikeKit 面向地图和局内外奖励，SurvivalKit 面向采集、建造、饥饿和天气，CultivationKit 面向境界与功法，StrategyKit 面向网格、行动点与战术。各条目均为项目优先的候选，提取需有实际复用证据。
