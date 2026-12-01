@@ -2,7 +2,7 @@
 
 ## 当前状态
 
-更新日期：2026-12-02。Phase 0 交付为工作区文档，待项目负责人评审。Phase 1 开工授权及 [D01–D07](05-adr/README.md#待用户确认) 尚待确认。Godot 精确版本未锁定。当前没有可运行的 GMGF 引擎工程，运行与兼容验收由 Phase 1 执行。
+更新日期：2026-12-02。**Phase 1 已获授权开工**（决定与范围见 [DECISIONS-D01-D08](../05-adr/DECISIONS-D01-D08.md)，含范围修订 D08：ServiceRegistry 与 EventBus 进 Phase 1）。执行方式：`tasks/P1-01.md` … `P1-06.md` 逐包派给 Codex，门禁由 `tools/run_phase1.sh` 在每包后独立跑一遍，逐行记录在 [PHASE1-LEDGER](evidence/PHASE1-LEDGER.md)。引擎锁定 Godot 4.5.stable.official.876b29033。
 
 Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚点）、任务／验收／决策编号和逐文件 diff 空白。两份输入的 SHA-256 与任务开始时一致。Git 暂存区为空，文档作为未跟踪文件留在工作区。逐文件查看补丁可用 `git diff --no-index -- /dev/null <文件>`。
 
