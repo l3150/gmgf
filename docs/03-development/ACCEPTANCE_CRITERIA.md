@@ -77,3 +77,13 @@ Phase 1 由项目负责人在 A06、A07 均通过后确认收口。
 | A21 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration5` | 连续两帧推进 `RUNNING`，本次决策的前置 Condition 只执行一次。受击期间保留断点，恢复后继续扣分。相反条件走加分分支。 |
 | A22 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration5` | 纯逻辑夹具验证层级的最深路径和栈的栈顶、调用顺序与参数、同路径两次重入、批量提交、未映射的空 travel 与 `animation_unmapped` 诊断，以及解绑后的调用计数。 |
 | A23 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration5` | 实际战斗场景按固定顺序推进十帧。逐帧分数、栈深度、sink 调用数与预期一致，收尾为 `7 / 1 / 11`，受击帧调用 `hit_pose` 和 `pose/intensity=0.5`。 |
+
+## Phase 6 验收清单
+
+使用同一锁定 Godot 版本。实测 `animtree` 69 条，`visual` 58 条，`all` 1619 条，`compat` 10 条，均退出 0。 [Phase 6 门禁证据](../evidence/PHASE6.md)
+
+| 编号 | 验证命令 | 通过标准 |
+|---|---|---|
+| A24 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=animtree` | `parameters/playback` 读回原生 `AnimationNodeStateMachinePlayback`。推进动画树后读回实际节点切换，写入的参数经 `tree.get("parameters/pose/intensity")` 读回。 |
+| A25 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=visual`，并逐张查看窗口 PNG | 无头断言验证层级状态、受击栈、HUD 和原生播放节点一致。窗口图的 HUD 与动作一致，`idle` 方块居中、`move` 方块右移、`hit` 方块变红。 |
+| A26 | `bash tools/capture_visual.sh`，列出三个文件并计算 SHA-256 | Windows OpenGL3 窗口按 `idle,move,hit` 生成三个非空的 480×270 视口 PNG。三者哈希互异。实测同环境复跑后同名文件的哈希各自一致。 |

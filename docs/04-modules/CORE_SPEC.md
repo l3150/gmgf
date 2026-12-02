@@ -353,3 +353,26 @@ Sequence 与 Selector 各自保存当前子节点的下标。推进使用显式�
 | `GmgfDemoScore.deduct(delta: int) -> int` | 通过计分服务扣除正整数并返回当前分数。未激活、分值无效或余额不足时保留原分数。 |
 
 战斗映射使用 `ready_pose`、`action_pose`、`hit_pose`，活动和受击分别设置 `pose/intensity` 为 `1.0` 和 `0.5`。动画仅验证参数与调用，未验证画面。 [Phase 5 门禁证据](../evidence/PHASE5.md)
+
+## P6-01 AnimationTree 适配器
+
+`GmgfAnimationTreeSink` 是调用方在主线程构造和使用的 `RefCounted` 对象。传入 Godot `AnimationTree` 即可作为动画桥的 sink。调用方拥有树节点，负责配置状态图、参数与动画资源，以及节点的激活、推进和释放。适配器每次从引擎查询播放对象与当前状态，仅持有树引用和诊断。sink 实例释放时一并清理其诊断。
+
+| 公共接口 | 行为 |
+|---|---|
+| `GmgfAnimationTreeSink.new(tree: AnimationTree)` | 绑定单个树节点，记录装配诊断。根须是 `AnimationNodeStateMachine`，播放参数须是 `AnimationNodeStateMachinePlayback`。构造时传入空树的调用方需用有效树创建新实例。 |
+| `travel(state_name: StringName) -> GmgfResult` | 将存在的根状态名交给原生 `playback.travel()`。成功表示请求已提交，引擎在推进时处理。空名直接成功，无引擎调用。 |
+| `set_param(path: StringName, value: Variant) -> GmgfResult` | 检查 `parameters/` 下的属性是否存在，再交给原生 `AnimationTree.set()`。参数类型和可写性由场景配置及引擎约定决定。 |
+| `current_state() -> StringName` | 读取 `playback.get_current_node()`。树或播放对象不可用时返回空名。 |
+| `is_ready() -> bool` | 检查树存活、根类型与当前播放对象类型。 |
+| `errors() -> Array`、`clear_errors()` | 读取按发生顺序排列的诊断数组副本，或清空本实例的历史。 |
+
+| 诊断码 | 触发条件 |
+|---|---|
+| `tree_missing` | 构造时传入空树，或绑定的树已释放。 |
+| `not_animation_state_machine` | 树根为空或不是状态机。 |
+| `tree_not_ready` | 状态机根缺少有效的原生播放对象。 |
+| `unknown_animation_state` | 根状态机中没有请求的状态，定位字段为状态名。 |
+| `param_missing` | 树未声明请求的参数，定位字段为完整参数路径。 |
+
+适配器沿用动画桥的两个 sink 方法，桥接调用的失败可通过 `sink.errors()` 查询。待交付通知由调用方在断开桥接时清理。 [P6-01 门禁报告](../modules/P6-01-REPORT.md)
