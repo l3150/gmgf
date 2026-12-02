@@ -84,3 +84,10 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 硬约束：Phase 1–3 的 870 条断言不缩水、`compat` 保持绿、addon 无宿主与业务状态名。
 
 遗留为阶段复核。Stack FSM、Animation 状态机和行为树未实施。本次覆盖 Windows 无头引擎、真实场景帧驱动、存档以及独立兼容宿主。图形窗口手工交互及其他平台未验证。
+
+
+## Phase 5（已授权开工 2026-12-02）
+
+范围（D23–D26）：栈式状态机（push/pop、pop 走 resume 不重放 enter、栈深 8、弹栈回调里的 push 排队）、行为树基础件（Sequence/Selector/Inverter/Repeat/Cooldown/Condition/Action，RUNNING 跨帧续跑，深度/节点上限，显式黑板）、动画桥（纯逻辑映射表 + sink，不自造动画状态机，真 AnimationTree 适配器可选且不进断言）。三包顺序派发，脚本 `tools/run_phase5.sh`，账本 `docs/evidence/PHASE5-LEDGER.md`。不做 BlendTree、可视化编辑器、感知、导航。
+
+硬约束：Phase 1–4 的 1152 条断言不缩水、`compat` 保持绿、addon 无宿主与业务名。动画只验证参数与调用序列，**未验证画面**。
