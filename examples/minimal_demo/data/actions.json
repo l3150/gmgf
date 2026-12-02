@@ -1,0 +1,4 @@
+[
+  {"id": "demo.complete_action", "power": 3, "label": "完成动作"},
+  {"id": "demo.bonus_action", "power": 8, "label": "完成奖励动作", "cooldown": 2}
+]

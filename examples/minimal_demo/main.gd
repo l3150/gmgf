@@ -1,11 +1,17 @@
 extends CenterContainer
 ## Demo 的装配根，持有本轮宿主和表现订阅。
 
-const _ACTION_DEFINITION: GmgfDemoActionDefinition = preload("res://examples/minimal_demo/complete_action.tres")
+const Actions = preload("res://examples/minimal_demo/data/actions.gd")
+const _DEFINITION_ID: StringName = &"demo.complete_action"
+const _DEFAULT_SLOT: String = "demo"
 const _SHOW_COMPLETION: StringName = &"show_completion"
 
 ## 进树时使用的启动配置。
 @export var profile: GmgfProfile = preload("res://examples/minimal_demo/default_profile.tres")
+## 动作定义的 JSON 路径。
+@export_file("*.json") var action_data_path: String = "res://examples/minimal_demo/data/actions.json"
+## 嵌入宿主可显式选择槽位。空值只在作为主场景时使用默认槽。
+@export var save_slot: String = ""
 
 ## 当前场景装配的启动结果和服务入口。
 var start_result: GmgfStartResult
@@ -13,41 +19,112 @@ var start_result: GmgfStartResult
 var event_bus: GmgfEventBus
 ## 本轮开关的取值与来源。
 var feature: GmgfFeatureConfig
+## 本轮通过校验的动作定义索引，单条定义为只读。
+var definitions: GmgfDataRegistry
 
 var _host: GmgfModuleHost
 var _score_for_injection: GmgfDemoScore
+var _power_override: int = 0
+var _save_manager: GmgfSaveManager
+var _resolved_slot: String
+var _save_on_exit: bool = false
 var _completion_token: int = 0
 
 @onready var _score_label: Label = %ScoreLabel
 @onready var _action_button: Button = %ActionButton
 @onready var _status: RichTextLabel = %Status
+@onready var _diagnostics: Label = %Diagnostics
 
 func _ready() -> void:
+	_action_button.disabled = true
 	_host = GmgfModuleHost.new()
 	event_bus = GmgfEventBus.new()
 	feature = GmgfFeatureConfig.new()
+	definitions = GmgfDataRegistry.new()
 	_host.configure(profile, {
 		GmgfDemoScore.SERVICE: _create_score,
 		GmgfDemoAction.SERVICE: _create_action,
 	})
 	start_result = _host.start()
 	_score_for_injection = null
-	_action_button.pressed.connect(_on_pressed)
 	if not start_result.ok:
-		_status.text = "演示启动失败"
+		_show_diagnostics("演示启动失败", start_result.errors)
 		return
-	var score: GmgfDemoScore = start_result.entry.get_service(GmgfDemoScore.SERVICE) as GmgfDemoScore
+
+	var selected_id: String = String(_DEFINITION_ID) if _action() != null else ""
+	var loaded: GmgfResult = Actions.load_into(action_data_path, definitions, selected_id, _power_override)
+	if not loaded.ok:
+		start_result.ok = false
+		start_result.entry = null
+		start_result.errors.append_array(loaded.errors)
+		start_result.errors.append_array(_host.stop())
+		_show_diagnostics("动作数据加载失败", start_result.errors)
+		return
+
+	var score: GmgfDemoScore = _score()
+	_resolved_slot = save_slot
+	if _resolved_slot.is_empty() and get_tree().current_scene == self:
+		_resolved_slot = _DEFAULT_SLOT
+	if score != null and not _resolved_slot.is_empty():
+		_restore_score(score)
+
 	if score != null:
 		_score_label.text = str(score.value())
-	if _action() != null and feature.get_flag(_SHOW_COMPLETION, true):
-		_completion_token = event_bus.subscribe(DemoEvents.ACTION_COMPLETED, _on_action_completed)
+	if not selected_id.is_empty():
+		var definition: Dictionary = definitions.get(selected_id)
+		_action_button.text = definition["label"]
+		_action_button.disabled = false
+		_action_button.pressed.connect(_on_pressed)
+		if feature.get_flag(_SHOW_COMPLETION, true):
+			_completion_token = event_bus.subscribe(DemoEvents.ACTION_COMPLETED, _on_action_completed)
 
 
 func _exit_tree() -> void:
+	if _save_on_exit:
+		var saved: GmgfResult = _save_manager.save(_resolved_slot, {"demo.score": _score().snapshot()})
+		if not saved.ok:
+			_show_diagnostics("存档保存失败", saved.errors)
+			push_warning(_diagnostics.text)
 	if _completion_token != 0:
 		event_bus.unsubscribe(_completion_token)
 		_completion_token = 0
 	_host.stop()
+
+
+func _restore_score(score: GmgfDemoScore) -> void:
+	_save_manager = GmgfSaveManager.new()
+	_save_manager.register_module(String(GmgfDemoScore.SERVICE), GmgfDemoScore.SCHEMA_VERSION)
+	var loaded: GmgfResult = _save_manager.load(_resolved_slot)
+	if not loaded.ok:
+		if loaded.code == &"file_open_failed" and not _save_manager.list_slots().has(_resolved_slot):
+			_save_on_exit = true
+		else:
+			_show_diagnostics("存档读取失败", loaded.errors)
+		return
+
+	var diagnostics: Array[GmgfDiagnostic] = loaded.value["diagnostics"]
+	var modules: Dictionary = loaded.value["modules"]
+	if modules.has("demo.score"):
+		var restored: GmgfResult = score.restore(modules["demo.score"], _resolved_slot)
+		if not restored.ok:
+			var errors: Array[GmgfDiagnostic] = restored.errors
+			errors.append_array(diagnostics)
+			_show_diagnostics("存档读取失败", errors)
+			return
+	_save_on_exit = true
+	if not diagnostics.is_empty():
+		_show_diagnostics("存档读取提示", diagnostics)
+
+
+func _show_diagnostics(heading: String, diagnostics: Array[GmgfDiagnostic]) -> void:
+	var lines: PackedStringArray = [heading]
+	for diagnostic: GmgfDiagnostic in diagnostics:
+		var detail: String = diagnostic.message
+		if not diagnostic.subject.is_empty() and not detail.begins_with(diagnostic.subject):
+			detail = "%s：%s" % [diagnostic.subject, detail]
+		lines.append(detail)
+	_diagnostics.text = "\n".join(lines)
+	_diagnostics.show()
 
 
 ## 从宿主已发布的入口执行动作。动作缺席时返回失败。
@@ -56,6 +133,10 @@ func perform_action() -> GmgfActionResult:
 	if action == null:
 		return GmgfActionResult.new(false, 0, "动作不可用")
 	return action.perform()
+
+
+func _score() -> GmgfDemoScore:
+	return start_result.entry.get_service(GmgfDemoScore.SERVICE) as GmgfDemoScore
 
 
 func _action() -> GmgfDemoAction:
@@ -70,15 +151,17 @@ func _create_score(_context: GmgfModuleContext) -> GmgfModuleInstance:
 
 
 func _create_action(context: GmgfModuleContext) -> GmgfModuleInstance:
-	var points: Variant = context.config.get("score_per_action", _ACTION_DEFINITION.score_per_action)
-	if not points is int or points < 1 or points > GmgfDemoScore.MAX_SCORE:
-		context.diagnostics.append(GmgfDiagnostic.new(
-			&"invalid_score_per_action", "动作分值须为 1～100 的整数", String(GmgfDemoAction.SERVICE)
-		))
-		return null
+	if context.config.has("score_per_action"):
+		var points: Variant = context.config["score_per_action"]
+		if not points is int or points < 1 or points > GmgfDemoScore.MAX_SCORE:
+			context.diagnostics.append(GmgfDiagnostic.new(
+				&"invalid_score_per_action", "动作分值须为 1～100 的整数", String(GmgfDemoAction.SERVICE)
+			))
+			return null
+		_power_override = points
 	feature = GmgfFeatureConfig.new(context.config)
 	# 清单中的模块 ID 保证计分先启动，由装配根完成同名服务的类型化注入。
-	return GmgfDemoAction.new(_score_for_injection, event_bus, _ACTION_DEFINITION.id, points)
+	return GmgfDemoAction.new(_score_for_injection, event_bus, definitions, _DEFINITION_ID)
 
 
 func _on_pressed() -> void:

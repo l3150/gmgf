@@ -33,3 +33,14 @@
 P1-04 的 D04、D08 事件与 trace 验收使用 `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=events`，55 项通过，退出 0。复现命令与预期错误诊断见 [P1-04 门禁](../modules/P1-04-REPORT.md#实际门禁)。
 
 Phase 1 由项目负责人在 A06、A07 均通过后确认收口。
+
+## Phase 2 验收清单
+
+以下命令在仓库根执行，PowerShell 的 `$G` 使用同一锁定引擎。四项沿真实 Demo 场景入口验收。 [Phase 2 门禁证据](../evidence/PHASE2.md)
+
+| ID | 实际命令 | 操作与通过判据 |
+|---|---|---|
+| A08 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration2` | 合法 JSON 的两条定义经 Schema 校验，分别覆盖 `cooldown` 缺省与提供。非法定义导致启动失败，Label 一次展示分值、缺字段和重复 ID 的位置。 |
+| A09 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration2` | 索引命中两条定义，查询所得 `power` 与实际 JSON 一致。临时副本改变 `power` 后，新实例得分随之改变。每条定义路径在进程内只解析一次。 |
+| A10 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration2` | 场景退出写出 `user://saves/p2demo.json`，`demo.score` 信封包含分数和 `schema_version=1`。重存时保留 `gameplay.ghost` 的数据及版本。 |
+| A11 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration2` | 新宿主从同槽读回分数并显示在 UI。主档损坏时从备份恢复并显示错误摘要。双档损坏时仍可启动，Label 定位两个文件，退出保留损坏文件。 |

@@ -19,15 +19,15 @@
 | `core.tags` | 能力、实体与状态标签 | 候选 |
 | `core.scheduler` | 延迟、周期与调度 | 原生 Timer，跨对象调度为候选 |
 | `core.capability` | 能力发现、匹配及诊断 | Phase 1 用本索引，运行期匹配为候选 |
-| `demo.score` | 计分持有、累加和查询 | Phase 1 宿主模块，[计分 Demo](CORE_SPEC.md#p1-05-计分-demo) |
-| `demo.action` | 使用定义完成一次动作并通知 | Phase 1 宿主模块，依赖 `demo.score`，[计分 Demo](CORE_SPEC.md#p1-05-计分-demo) |
+| `demo.score` | 计分持有、累加、查询和快照还原 | Phase 2 宿主模块，[数据驱动计分与存档](CORE_SPEC.md#p2-04-数据驱动计分与存档) |
+| `demo.action` | 查询定义、完成一次动作并通知 | Phase 2 宿主模块，依赖 `demo.score`，[数据驱动计分与存档](CORE_SPEC.md#p2-04-数据驱动计分与存档) |
 
 ## 通用服务
 
 | ID | 能力 | 处置及潜在输入 |
 |---|---|---|
-| `service.data` | 定义加载、校验和索引 | Phase 2 候选，[数据规格](DATA_SPEC.md) |
-| `service.save` | 存档、备份、回读和迁移 | Phase 5 候选，输入为模块快照，[存档架构](../01-architecture/SAVE_ARCHITECTURE.md) |
+| `service.data` | 定义加载、校验和索引 | Phase 2 公共 API 由宿主持有，[加载与索引契约](CORE_SPEC.md#p2-02-定义加载与索引) |
+| `service.save` | 存档、备份、回读和迁移 | Phase 2 公共 API 接收模块快照，[存档契约](CORE_SPEC.md#p2-03-存档与迁移协调) |
 | `service.audio` | 音量、播放和音频组 | 原生 AudioServer 和音频节点 |
 | `service.scene` | 场景加载和切换 | 原生 SceneTree、ResourceLoader |
 | `service.input` | 动作映射和按键绑定 | 原生 InputMap，持久化适配为候选 |

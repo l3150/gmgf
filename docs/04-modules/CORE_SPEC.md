@@ -82,3 +82,71 @@ Phase 1 核心是由宿主使用的库。下表描述行为边界，具体 GDScr
 - `GmgfFeatureConfig` 复制启动期的配置字典，`get_flag(name, default_value)` 按运行期覆盖、Profile 布尔值和调用方默认值的顺序查询。`set_override(name, value)` 更新本实例的查询结果，`source_of(name)` 返回 `&"runtime"`、`&"profile"` 或 `&"default"`。Demo 在装配时读取开关并建立连接。
 
 共享清单、动作定义及实例隔离的验证见 [P1-05 验收报告](../modules/P1-05-REPORT.md)。
+
+## P2-01 结果类型与声明式 Schema
+
+`GmgfResult` 和 `GmgfSchema` 是同步使用的 `RefCounted`。调用方直接创建 Schema，持有其声明及校验结果。Schema 可复用，由调用方在校验前配置。两者随引用释放，依赖 Godot 的 Variant 容器类型与现有 `GmgfDiagnostic`。
+
+| 公共接口 | 行为 |
+|---|---|
+| `GmgfResult.success(value: Variant) -> GmgfResult` | `ok` 为 `true`，`code` 为 `&"ok"`，`value` 是传入值，`message` 与 `errors` 为空。 |
+| `GmgfResult.failure(code: StringName, message: String, errors: Array[GmgfDiagnostic] = []) -> GmgfResult` | `ok` 为 `false`，`value` 为 `null`，使用传入的码、说明和诊断。结果拥有独立的诊断数组，数组里的诊断保留原引用。 |
+| `GmgfSchema.field(name: String, type: int, required: bool = false, options: Dictionary = {}) -> GmgfSchema` | 使用 Godot 的 `TYPE_*` 声明字段，复制规则的容器并返回当前 Schema。同名规则可替换。 |
+| `GmgfSchema.validate(value: Variant, path: String = "") -> GmgfResult` | 成功时返回包含规整值和默认值的新字典。复制字典和数组，资源等对象值保留引用。失败时收集可定位的诊断，结果的 `code` 和 `message` 取首条诊断。 |
+
+| 字段选项 | 含义 |
+|---|---|
+| `min`、`max` | 数值边界，含端点。诊断给出实际值及违反的边界。 |
+| `enum` | 可接受值的 `Array`。使用规范化后的值执行 `Array.has` 检查。 |
+| `element_schema` | 子 `GmgfSchema`。用于校验字典字段本身，或按索引校验数组中的每个字典元素。 |
+| `default` | 缺失的可选字段取默认值，并执行与显式值相同的校验。必填字段要求输入显式提供。 |
+| `allow_unknown` | 缺省为 `false`。根 Schema 中任一字段的此选项为 `true` 时，保留该次 `validate()` 的顶层未知字段和值。有字段声明的子 Schema 始终拒绝未知字段。空 Schema 接受任意字典。 |
+
+`TYPE_FLOAT` 将 `int` 提升为 `float`。`TYPE_INT` 将可用有符号 64 位整数表示的整数值浮点数规整为 `int`，小数和文本数字返回类型错误。键路径用点号连接普通名称，数组下标从零开始，含点或其他特殊字符的键用方括号和字符串字面量表示。`path` 为空且输入整体需要报告时，诊断 `subject` 为 `$`。诊断按字段声明顺序遍历，数组按索引遍历，同层未知字段在声明字段之后按输入顺序报告。
+
+稳定结果码由 `GmgfResult` 提供，包括 `ok`、`missing_field`、`type_mismatch`、`out_of_range`、`not_in_enum`、`unknown_field`、`not_a_dictionary`。Schema 诊断通过 `GmgfDiagnostic.subject` 传递字段路径。见 [P2-01 门禁报告](../modules/P2-01-REPORT.md)。
+
+## P2-02 定义加载与索引
+
+调用方在主线程同步使用 `GmgfDataLoader` 和 `GmgfDataRegistry`。加载器依赖 Godot 的 `FileAccess`、`JSON` 和 `ResourceLoader`，索引可选注入调用方声明的 `GmgfSchema`。两者使用现有的 `GmgfResult` 和 `GmgfDiagnostic` 交付结果。调用方以只读方式使用加载器和索引共享的定义，运行时实例拥有独立状态。
+
+| 公共接口 | 行为 |
+|---|---|
+| `load_json(path: String) -> GmgfResult` | 交付 Godot 原生解析得到的 Variant，含合法的 `null` 根值。文件打不开时返回 `file_open_failed`，语法失败时返回 `json_parse_failed`。语法诊断包含路径、原始错误文本和源文本位置。行列从 1 起算，列按 Unicode 码点计。 |
+| `load_resource(path: String) -> GmgfResult` | 同步读入 `.tres` 或 `.res`，交付原始 Resource。格式、路径和加载失败分别返回 `unsupported_resource_format`、`resource_not_found` 和 `resource_load_failed`。 |
+| `parse_count(path: String) -> int`、`clear_cache(path: String = "") -> void` | 加载器按路径字符串共享进程级缓存。首次交给解析器时计数，缓存命中及文件打不开时计数不变。解析过的失败也会缓存。清除指定路径或整个缓存后可再次解析，计数保留。 |
+| `register(id: String, definition: Variant, schema: GmgfSchema = null) -> GmgfResult` | 接受非空 ID。带 Schema 时先校验，成功后保留定义原样并返回原值。重复 ID 返回 `duplicate_id` 并保留已登记值。Schema 校验失败返回 `schema_invalid` 并附字段诊断。 |
+| `register_many(items: Dictionary, schema: GmgfSchema = null, allow_partial: bool = false) -> GmgfResult` | 键接受非空 String 或 StringName。按输入顺序收集诊断，默认整批通过才写入索引。部分模式写入全部合法项。有拒绝时 `ok` 为 `false`，结果码取首个拒绝项的码，`errors` 包含所有拒绝诊断。全部成功时 `value` 为按输入顺序排列的已登记 ID。 |
+| `get(id)`、`has(id: String) -> bool`、`ids() -> PackedStringArray`、`count() -> int`、`clear() -> void` | 索引按实例持有。普通未登记 ID 查询返回 `null`，`has` 可区分已登记的 `null`。ID 列表是升序快照，`clear` 释放索引持有的定义引用。 |
+
+加载失败的 `subject` 为文件路径。注册失败的 `subject` 为 ID 或以 ID 为前缀的字段路径。Schema 的规整结果由校验过程使用，索引保存输入定义本身。Godot 4.5 将 `get` 固定为原生 `Object.get(StringName)`，调用方可直接传入 String。注册表经 `_get` 接入原生查询，名称与 Godot 对象属性冲突时以 `has` 判断登记状态。见 [P2-02 门禁报告](../modules/P2-02-REPORT.md)。
+
+## P2-03 存档与迁移协调
+
+宿主持有 `GmgfSaveManager`（`RefCounted`），在主线程同步调用并决定保存时机。模块登记随实例释放。宿主向管理器提交模块导出的快照，再把加载结果交回模块导入。管理器复用 Godot 的文件、JSON、哈希及脚本日志 API，并用 `GmgfResult` 和 `GmgfDiagnostic` 交付结果。宿主对同一存档目录安排一个写入者。
+
+| 公共接口 | 行为 |
+|---|---|
+| `configure(root: String = "user://saves") -> void` | 设置目录，首次写入时创建。保留模块登记。 |
+| `register_module(module_id: String, schema_version: int, migrate: Callable = Callable()) -> void` | 登记非负 schema 版本和可选迁移回调。重复登记替换当前实例的声明。需要保留已关闭模块时，在宿主的新管理器中省略该模块的登记。 |
+| `save(slot: String, modules: Dictionary) -> GmgfResult` | 输入为模块 ID 到导出数据字典的映射。使用登记版本，首次写入未登记模块时使用版本 0。已有未知模块的完整信封和版本随档保留。注册该模块后才可更新其快照。 |
+| `load(slot: String) -> GmgfResult` | 成功值的 `modules` 和 `unknown` 都是模块 ID 到数据字典的映射，`diagnostics` 是 `Array[GmgfDiagnostic]`。主档读取或完整性校验失败时读取备份，并记录 `backup_used`。未知模块记录 `unknown_module`。加载失败或回退备份时，磁盘文件保持原样。 |
+| `verify(slot: String) -> GmgfResult` | 读取主档并重算校验和，检查信封与模块结构。校验和不符返回 `checksum_mismatch`。 |
+| `backup(slot: String) -> GmgfResult` | 通过临时文件和回读校验，把当前有效主档原字节发布为备份。主档保持原位。 |
+| `list_slots() -> PackedStringArray` | 返回存在主档或备份的槽位名，去重并升序排列。 |
+
+槽位名使用 `[A-Za-z0-9_-]{1,32}`。文件为 UTF-8 JSON，顶层字段为 `checksum`、`game_version`、`modules`、`profile_id`、`save_version`。格式版本为 `1`，`game_version` 读取项目的 `application/config/version`（缺省 `0.0.0`），`profile_id` 沿用已有快照（新槽位缺省 `default`）。每个模块信封包含 `schema_version` 和 `data`。首字段 `checksum` 是移除自身字段及其逗号后所得 UTF-8 正文的 SHA-256 十六进制值。
+
+快照使用字符串键、字符串、布尔值、可无损回读的有限数字、空值、字典及数组。模块把 Resource 和节点等运行时对象导出为字段值或稳定 ID。数据中的 `instance_id` 要求为字符串。不合法的输入收集字段路径，JSON 语法错误报告文件与行号。主档和备份读取会检测外部字节变化。同进程的管理器复用同一路径最新一份内容的解析结果，调用方取得独立的数据副本。
+
+覆盖保存先写 `<slot>.tmp` 并回读校验，再把有效的 `<slot>.json` 重命名为 `<slot>.bak.json`，最后将临时文件重命名为主档。提交失败时尝试把旧档移回主档，恢复操作也失败时旧档仍可从备份读取。主档已坏而备份有效时，提交直接替换坏主档并保留有效备份。两份文件均不可读时拒绝覆盖。
+
+旧模块快照通过 `migrate(from_version: int, data: Dictionary) -> Dictionary` 一次升级至当前登记版本。回调接收副本。缺失回调、脚本报错、无效返回或遇到更高的模块版本时，`load` 返回带槽位和模块 ID 的失败结果。成功迁移记录 `module_migrated`，需要持久化时由宿主显式调用 `save`。见 [P2-03 门禁报告](../modules/P2-03-REPORT.md)。
+
+## P2-04 数据驱动计分与存档
+
+Demo 装配根先启动两模块，再用 `GmgfDataLoader` 读取 `actions.json`，用宿主 Schema 校验每条定义，最后经 `GmgfDataRegistry.register_many` 发布整批。必填字段为 `id`、`power`、`label`，`cooldown` 可缺省。校验失败时撤销入口、停止宿主并在诊断 Label 显示字段位置。
+
+`demo.action` 注入本轮的计分服务、通知通道、定义索引和 `definition_id`。执行时查询定义的 `power`，计分提交后发送原完成事件。按钮文案来自定义的 `label`。Phase 1 的 `score_per_action` 显式覆盖作用于本轮索引中的独立定义副本，JSON 解析缓存保持原值。完成提示开关及重复请求语义沿用 P1-05。
+
+`demo.score` 拥有计分状态，`snapshot()` 导出 `{"score": int}`，`restore(data, slot)` 只接受 0～100 的整数分数。装配根登记模块版本 1，在 UI 绑定前读取快照，退出时将快照交给本轮 `GmgfSaveManager`。作为主场景时使用 `demo` 槽位，嵌入宿主可用 `save_slot` 指定槽位，空槽使用实例内计分。无档从 0 开始，备份恢复会显示提示并在退出时重存。无法还原的档案保留原文件，界面展示诊断。未知模块由存档管理器保留。 [P2-04 门禁证据](../evidence/PHASE2.md)

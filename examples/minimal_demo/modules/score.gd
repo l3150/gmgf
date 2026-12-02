@@ -4,6 +4,8 @@ extends GmgfModuleInstance
 
 const SERVICE: StringName = &"demo.score"
 const MAX_SCORE: int = 100
+## 分数快照的当前版本。
+const SCHEMA_VERSION: int = 1
 
 var _score: int = 0
 var _active: bool = false
@@ -31,6 +33,24 @@ func add(delta: int) -> int:
 ## 查询当前分数。
 func value() -> int:
 	return _score
+
+
+## 导出本模块的存档快照。
+func snapshot() -> Dictionary:
+	return {"score": _score}
+
+
+## 校验并还原分数。无效的数据保留当前值。
+func restore(data: Dictionary, slot: String) -> GmgfResult:
+	var stored: Variant = data.get("score")
+	if not stored is int or stored < 0 or stored > MAX_SCORE:
+		var subject: String = "%s:modules[\"%s\"].data.score" % [slot, SERVICE]
+		var diagnostic: GmgfDiagnostic = GmgfDiagnostic.new(
+			&"invalid_score", "存档分数须为 0～%d 的整数" % MAX_SCORE, subject
+		)
+		return GmgfResult.failure(diagnostic.code, diagnostic.message, [diagnostic])
+	_score = stored
+	return GmgfResult.success(_score)
 
 
 ## 交给宿主登记的计分实例。

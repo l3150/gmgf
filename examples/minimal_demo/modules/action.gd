@@ -8,17 +8,19 @@ enum State { INACTIVE, READY, COMPLETED }
 
 var _score: GmgfDemoScore
 var _bus: GmgfEventBus
+var _definitions: GmgfDataRegistry
 var _definition_id: StringName
-var _points: int
 var _state: State = State.INACTIVE
 
 
-## 接收使用本轮服务和定义解析出的分值。
-func _init(score: GmgfDemoScore, bus: GmgfEventBus, definition_id: StringName, points: int) -> void:
+## 接收本轮计分、通知、定义索引和稳定定义 ID。
+func _init(
+	score: GmgfDemoScore, bus: GmgfEventBus, definitions: GmgfDataRegistry, definition_id: StringName
+) -> void:
 	_score = score
 	_bus = bus
+	_definitions = definitions
 	_definition_id = definition_id
-	_points = points
 
 
 ## 接受本轮动作请求。
@@ -37,6 +39,7 @@ func deactivate() -> Error:
 func dispose() -> Error:
 	_score = null
 	_bus = null
+	_definitions = null
 	return OK
 
 
@@ -52,7 +55,11 @@ func perform() -> GmgfActionResult:
 	var current_score: int = _score.value()
 	if _state == State.COMPLETED:
 		return GmgfActionResult.new(false, current_score, "无法重复计分")
-	var new_score: int = _score.add(_points)
+	var definition: Variant = _definitions.get(_definition_id)
+	if not definition is Dictionary:
+		return GmgfActionResult.new(false, current_score, "缺少动作定义 " + String(_definition_id))
+	var power: int = definition["power"]
+	var new_score: int = _score.add(power)
 	if new_score == current_score:
 		return GmgfActionResult.new(false, current_score, "计分已达上限")
 	_state = State.COMPLETED
