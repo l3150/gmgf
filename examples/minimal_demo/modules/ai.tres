@@ -1,0 +1,10 @@
+[gd_resource type="Resource" script_class="GmgfModule" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://addons/gmgf/core/manifest/module.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+id = "demo.ai"
+version = "0.1.0"
+provides = PackedStringArray("demo.ai")
+requires = PackedStringArray("demo.battle", "demo.score")

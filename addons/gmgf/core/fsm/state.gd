@@ -35,6 +35,11 @@ func enter(_context: Variant) -> void:
 	pass
 
 
+## 弹栈后恢复此状态，默认沿用进入行为。
+func resume(context: Variant) -> void:
+	enter(context)
+
+
 ## 退出状态，释放本次进入所持有的资源。
 func exit() -> void:
 	pass

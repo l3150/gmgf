@@ -157,7 +157,7 @@ Demo 装配根先启动两模块，再用 `GmgfDataLoader` 读取 `actions.json`
 
 `GmgfStateMachine` 是独立的 `RefCounted` 对象。调用方创建实例、登记状态和转换，并显式调用启动、帧更新和停止。状态登记、转换表、请求队列及运行状态均由各机器实例持有。唯一的框架依赖是 `GmgfResult` 和 `GmgfDiagnostic`。创建并启动实例即可启用，无全局配置或场景树依赖。
 
-`GmgfState` 提供 `enter(context)`、`exit()`、`update(delta)`、`physics_update(delta)` 和 `can_enter(context)`。默认 `can_enter` 返回 `true`，其他回调为空。状态负责在 `exit()` 释放本轮取得的资源。`transition_requested(target_state)` 信号未桥接，外部通过 `request`。异步进入和 token 见 [P3-02](#p3-02-异步失效与运行期生命周期)。
+`GmgfState` 提供 `enter(context)`、`resume(context)`、`exit()`、`update(delta)`、`physics_update(delta)` 和 `can_enter(context)`。默认 `can_enter` 返回 `true`，默认 `resume` 调用 `enter(context)`，其余回调为空。状态负责在 `exit()` 释放本轮取得的资源。`transition_requested(target_state)` 信号未桥接，外部通过 `request`。异步进入和 token 见 [P3-02](#p3-02-异步失效与运行期生命周期)，恢复见 [P5-01](#p5-01-栈式状态机)。
 
 `GmgfTransition.create(from_state, to_state, trigger, guard, priority)` 创建定义。守卫缺省为空，有守卫时接收实际上下文并返回 `bool`。优先级缺省为 0，数值越大越优先。`materialize(actual_context)` 生成包含 `from`、`to`、`trigger`、`guard`、`priority`、`context` 的字典。请求上下文为 `null` 时回退到定义的 `context`，缺省也为 `null`。守卫、目标的 `can_enter` 和 `enter` 使用同一个实际值。
 
@@ -264,3 +264,92 @@ Windows 无头门禁覆盖两层和三层生命周期、跨层队列顺序、点
 战斗宿主通过 `parallel.request(&"battle", &"begin", action_id)` 入队，`action_id` 为定义 ID 字符串。守卫查询 P2 索引，已登记定义的 `power >= 3` 时从 `prepare` 进入 `active`。`active` 的 `resolve` 目标为 `battle.round.resolve`，父层 `round` 的同名转换和 `abort` 的目标为 `battle.ended`。场景每普通帧按 `battle`、`phase` 的登记顺序推进。推进失败时场景显示带域名的诊断。退树时先保存快照，再停止并行实例和模块，释放战斗根机及注入的定义索引。
 
 战斗场景默认槽位为 `battle_demo`。存档 `modules["demo.battle"]` 使用 `schema_version=1`，`data` 只含 `state` 字符串。有效路径为 `battle.round.prepare`、`battle.round.active`、`battle.round.resolve` 和 `battle.ended`。没有战斗快照的旧档从 `battle.round.prepare` 开始，原流程及分数按各自协议还原。读档按已校验的路径配置初始分支，根机 `start()` 逐层调用 `enter`，转换历史从空开始。无效路径使本档快照整体回退到默认值，场景显示诊断并保留档案原文。 [Phase 4 门禁证据](../evidence/PHASE4.md)
+
+## P5-01 栈式状态机
+
+`GmgfStackMachine` 由调用方创建并在主线程驱动，持有一台普通状态机和挂起层。状态与转换登记、触发器匹配、回调诊断及 token 复用普通机。调用 `start()` 启用单个实例，使用 `stop()` 完成清理。实例只依赖现有 FSM 和结果类型，无需全局配置、场景树或新模块清单。
+
+| 公共接口 | 行为 |
+|---|---|
+| `add_state(id, state)`、`add_transition(t, allow_self = false)` | 按普通机规则登记，返回 `GmgfResult`。 |
+| `start(initial, context = null) -> GmgfResult` | 进入底层，成功后深度为 1。 |
+| `push(state_id, context = null) -> GmgfResult` | 检查目标后，退出栈顶并进入目标。成功后挂起原层并提交新栈顶。弹栈回调里的调用返回入队结果。 |
+| `pop(context = null) -> GmgfResult` | 退出栈顶，将本次上下文传给下一层的 `resume`，然后提交该层为栈顶。默认 `resume` 调用 `enter`。 |
+| `top() -> StringName`、`depth() -> int`、`snapshot() -> Array[StringName]` | 查询已提交的栈顶、层数和底→顶的 ID 副本。空栈顶为空 ID。 |
+| `request(trigger, context = null) -> GmgfResult` | 向当前活动层入队。转换只匹配当前层及该层活动子机。无匹配时在消化结果中返回 `no_matching_transition`。 |
+| `flush() -> GmgfResult`、`tick(delta) -> void` | 先按入队顺序处理待压栈项，再消化活动层的转换请求。`flush` 返回本批提交记录和诊断，延迟压栈记录排在普通转换记录之前。`tick` 在消化后更新当前状态，并将本轮诊断写入引擎日志。 |
+| `active_token() -> int`、`is_token_valid(token) -> bool` | 在进入或恢复回调中可读取候选 token。退出前撤销当前 token，每次成功恢复提交新 token。 |
+| `stop() -> GmgfResult` | 从栈顶到底逐层调用一次 `exit` 并清除队列，保留登记供重启。挂起层在压栈时已退出一次，停机时会再收到最终退出，状态应允许重复清理。 |
+
+每次成功压栈和弹栈都产生物化记录。记录中的 `state` 为操作后栈顶 ID，`context` 为调用传入的值，`depth` 为提交后的层数。直接调用在 `GmgfResult.value` 返回字典，排队调用的字典随下次 `flush` 批次返回。回调内查询可见最后一次提交的快照。
+
+挂起层保留普通转换的待处理请求，恢复为栈顶后才继续消化。配置了子机的状态按现有层级机语义恢复原活动子路径及子机队列，子机恢复沿用层级机的进入行为。同一 ID 可重复压栈，各层共享该 ID 已登记的状态实例。调用方负责实例内部数据的保存与恢复。
+
+栈深最多 8 层，越界压栈返回 `stack_overflow`，深度为 0 或 1 时弹栈返回 `stack_underflow`。未登记的压栈目标返回 `unknown_stack_state`。弹栈回调里的合法压栈项留到下次消化，待压栈队列上限为 8，满时返回 `queue_full`。其他回调重入压栈返回 `reentrant_push`。
+
+退出失败保留原栈，退出的 token 按普通机规则撤销。目标进入或恢复失败时，尝试清理失败目标，并以原上下文恢复原活动层，回滚诊断随结果一同返回。弹栈失败会丢弃本次弹栈回调排队的压栈项。停机时若活动层退出失败，可修复回调后重试。活动层退出成功后继续清理所有挂起层，清理错误会汇总返回。
+
+Windows 无头门禁覆盖生命周期、边界、排队、栈顶转换、异步失效及回调故障回滚。 [P5-01 门禁报告](../modules/P5-01-REPORT.md)
+
+## P5-02 行为树基础件
+
+`GmgfBehaviorTree` 为 `gameplay.ai` 提供调用方持有的决策执行器。调用方显式创建每个 `RefCounted` 节点，注入同步叶子回调及冷却时钟，安装根后在主线程逐帧推进。装配使用现有 `GmgfResult` 返回结果。树安装即启用，`set_root(null)` 重置后卸下整棵树。
+
+| 公共接口 | 行为 |
+|---|---|
+| `set_root(node: GmgfBTNode) -> GmgfResult` | 安装前校验深度、节点数及节点归属。成功时重置旧树并解除原黑板绑定。拒绝时保留已安装树及执行断点。 |
+| `tick(context: Dictionary) -> int` | 推进根，返回 `GmgfBTStatus.SUCCESS`、`FAILURE` 或 `RUNNING`。同一字典引用贯穿整个调用，写入立即对后续节点可见。 |
+| `reset() -> void` | 按父到子、从左到右重置所有节点，清除续跑位置、计数和冷却期限，解除黑板绑定。调用方字典内容由调用方保留。 |
+| `depth() -> int`、`node_count() -> int` | 返回已安装树的层数和节点数。根计作第 1 层和第 1 个节点。空树均为 0。 |
+| `diagnostic_code() -> StringName` | 查询最近的装配或使用错误码。空字符串表示无诊断。 |
+| `GmgfBTNode.tick(context)`、`reset()`、`status() -> int` | 未安装的节点可直接推进和重置。安装后由所属树统一驱动，节点仍可查询上次结果。首次执行前和重置后，`status()` 返回 `FAILURE`。定制节点将步进及本地重置分别写入 `_step()` 和 `_on_reset()`。 |
+
+| 节点构造参数 | 行为 |
+|---|---|
+| `GmgfBTSequence(children: Array[GmgfBTNode])` | 按序推进，首个失败结束，全成功或空列表返回 `SUCCESS`。 |
+| `GmgfBTSelector(children: Array[GmgfBTNode])` | 按序推进，首个成功结束，全失败或空列表返回 `FAILURE`。 |
+| `GmgfBTInverter(child: GmgfBTNode)` | 交换成功和失败，保留 `RUNNING`。 |
+| `GmgfBTRepeat(child: GmgfBTNode, times: int)` | 每帧最多完成一轮。子节点成功时重置子树一次，达到次数后成功。子节点运行中保留断点，失败时结束本次重复。`-1` 在每轮成功后继续返回 `RUNNING`，`0` 直接成功，小于 `-1` 返回失败。 |
+| `GmgfBTCooldown(child: GmgfBTNode, seconds: float, clock: Callable)` | 注入无参、返回单调秒数的同步时钟。子节点返回成功或失败时开始冷却。冷却内返回 `FAILURE` 并跳过子节点，到期放行。运行中的子节点逐帧推进，非正时长关闭冷却。 |
+| `GmgfBTCondition(condition: Callable)`、`GmgfBTAction(action: Callable)` | 回调接收原字典。条件回调返回 `bool`，动作回调返回状态整数。可调用对象无效或返回值不符时，叶节点返回 `FAILURE`。 |
+
+Sequence 与 Selector 各自保存当前子节点的下标。推进使用显式栈，子节点返回 `RUNNING` 时保留下标，下一帧沿该分支继续。当前复合节点取得终态后，下次推进从首个子节点开始。调用方可以在黑板中保存动作进度，或在定制节点的运行时实例中保存执行所需的短期进度。
+
+一棵树独占其节点，从首次 `tick` 绑定字典身份，直到 `reset()` 或成功换根。不同字典即使内容相同也会被拒绝，已有断点及各节点计数继续保留。
+
+| 诊断码 | 触发条件 |
+|---|---|
+| `tree_too_deep` | `set_root` 拒绝超过 32 层的树。 |
+| `node_limit` | `set_root` 拒绝超过 512 个节点的树。 |
+| `tree_empty` | 空树的 `tick` 返回 `FAILURE`。 |
+| `context_mismatch` | `tick` 收到另一份字典并返回 `FAILURE`。 |
+| `invalid_child`、`node_reused` | 装配发现空子节点、重复节点或由另一棵树持有的节点。 |
+| `tree_busy` | 回调期间重入同一棵树的推进、重置或换根被拒绝。 |
+
+门禁覆盖真实帧间隔下的续跑、模拟时钟、边界及黑板身份。 [P5-02 门禁报告](../modules/P5-02-REPORT.md)
+
+## P5-03 动画桥与战斗决策
+
+`GmgfAnimationBridge` 是调用方持有的 `RefCounted` 实例，依赖 `GmgfDiagnostic`、提交信号及调用方注入的 sink。每个实例持有一份路径映射及一个来源，在主线程显式交付。配置和待交付队列均随实例释放。
+
+| 公共接口 | 行为 |
+|---|---|
+| `GmgfAnimationBridge.new(mapping: Dictionary, sink: Object)` | 复制映射容器。每个条目包含 `travel` 名称和可选的 `params` 路径字典。sink 在绑定和调用期间须有效，并实现 `travel(StringName)` 和 `set_param(StringName, Variant)`。 |
+| `bind(machine: Object) -> Error` | 订阅 `state_changed(path: StringName)`，从绑定后的首个通知开始接收。重复绑定同一来源有效。换源时丢弃旧来源未交付的通知。来源缺少信号或 sink 缺少方法时返回 `ERR_INVALID_PARAMETER`。 |
+| `flush() -> Array[GmgfDiagnostic]` | 按提交顺序逐项交付，包括连续的同路径重入。每项先 `travel`，再按参数路径排序执行 `set_param`。未映射时调用 `travel(&"")` 并返回一条 `animation_unmapped`，`subject` 为原路径。sink 调用期间收到的通知留给下一批。 |
+| `unbind() -> void` | 断开订阅并丢弃待交付通知。宿主停机前显式调用。 |
+
+`GmgfStateMachine.state_changed` 在根机启动和每次成功转换提交后发出，传当时最深的路径。`GmgfStackMachine.state_changed` 在启动、转换、直接或延迟压栈、弹栈成功后发出，传当时的栈顶。失败及停机均无进入通知。
+
+`examples/minimal_demo/reaction_demo.tscn` 以 `reaction_profile.tres` 在战斗配置上启用 `demo.ai`。决策实例通过装配根注入本轮计分服务及定义索引，并在退出时卸下树、清理黑板和释放依赖。清单要求 `demo.battle` 和 `demo.score`。配置覆盖可关闭 AI。场景进树前可注入 `animation_sink`，空值关闭桥接。每普通帧调用 `advance_battle_frame(delta)` 推进两域，再根据受击栈顶推进决策，最后交付动画通知。
+
+| 宿主 API | 行为 |
+|---|---|
+| `DemoBattle.receive_hit(context)`、`recover_hit(context) -> GmgfResult` | 在活动回合压入 `hit`，弹栈调用 `active.resume`。无活动回合或已受击时再压栈返回 `battle_not_active`，无受击层时弹栈返回 `stack_underflow`。成功结果含 `state`、`context`、`depth`。 |
+| `DemoBattle.reaction_snapshot()`、`can_decide()` | 返回底到顶的栈 ID 副本，并查询当前栈顶是否可推进决策。退出活动回合时清理栈。 |
+| `DemoBattle.state_changed(path)` | 将层级提交及临时压栈、恢复发布为同一组战斗路径。`battle.round.hit` 为临时表现路径。版本 1 快照继续保存 `battle.round.active`。 |
+| `DemoAI.decide(id: StringName) -> GmgfResult` | 接收已登记的动作定义。未启用或已有挂起决策时返回 `decision_unavailable`，未知定义返回 `missing_definition`。 |
+| `DemoAI.tick()`、`counters()` | 推进挂起决策及查询树、条件和扣分动作的累计 tick。`power >= 5` 时首个 tick 返回 `RUNNING`，第二个 tick 扣除定义分值。其余定义当帧加分。受击时保留原树和黑板，恢复后续跑。 |
+| `GmgfDemoScore.deduct(delta: int) -> int` | 通过计分服务扣除正整数并返回当前分数。未激活、分值无效或余额不足时保留原分数。 |
+
+战斗映射使用 `ready_pose`、`action_pose`、`hit_pose`，活动和受击分别设置 `pose/intensity` 为 `1.0` 和 `0.5`。动画仅验证参数与调用，未验证画面。 [Phase 5 门禁证据](../evidence/PHASE5.md)

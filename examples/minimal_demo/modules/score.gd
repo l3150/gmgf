@@ -30,6 +30,13 @@ func add(delta: int) -> int:
 	return _score
 
 
+## 返回扣分后的整数。未激活、分值越界或余额不足时保留原值。
+func deduct(delta: int) -> int:
+	if _active and delta > 0 and delta <= _score:
+		_score -= delta
+	return _score
+
+
 ## 查询当前分数。
 func value() -> int:
 	return _score

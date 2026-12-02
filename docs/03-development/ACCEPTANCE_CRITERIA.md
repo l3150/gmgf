@@ -66,3 +66,14 @@ Phase 1 由项目负责人在 A06、A07 均通过后确认收口。
 | A17 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration4` | 真实动作定义的 `power=3` 放行，`power=1` 拒绝。内层优先选中 `battle.round.resolve`。`abort` 冒泡到 `round` 并先执行 `active.exit`。各层均未命中时返回 `no_matching_transition`。 |
 | A18 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration4` | 战斗守卫抛错时，汇总诊断定位战斗域。流程域同帧完成转换，普通更新计数恰加 1，两域快照仍可保存和回读。 |
 | A19 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration4` | 版本 1 的战斗快照只含 `state` 字符串，值为最深路径 `battle.round.active`。新宿主只调用一次 `battle`、`round`、`active` 的 `enter`，`prepare` 和 `resolve` 的进入计数均为 0，读档后的 `resolve` 转换可达。 |
+
+## Phase 5 验收清单
+
+锁定 Godot 版本下运行 `integration5`，至少 25 条通过且失败为 0。聚合 `all` 检查前序通过数至少为 1242，总通过数至少为 1267。阶段门禁及独立 `compat`、`integration3`、`integration4` 均退出 0。 [Phase 5 门禁证据](../evidence/PHASE5.md)
+
+| 编号 | 验证命令 | 通过标准 |
+|---|---|---|
+| A20 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration5` | 压入 `hit` 的顺序为 `active.exit → hit.enter`，弹出为 `hit.exit → active.resume`。两次恢复后 `active.enter` 仍为 1，压栈和恢复结果含栈顶、上下文及层数。 |
+| A21 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration5` | 连续两帧推进 `RUNNING`，本次决策的前置 Condition 只执行一次。受击期间保留断点，恢复后继续扣分。相反条件走加分分支。 |
+| A22 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration5` | 纯逻辑夹具验证层级的最深路径和栈的栈顶、调用顺序与参数、同路径两次重入、批量提交、未映射的空 travel 与 `animation_unmapped` 诊断，以及解绑后的调用计数。 |
+| A23 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration5` | 实际战斗场景按固定顺序推进十帧。逐帧分数、栈深度、sink 调用数与预期一致，收尾为 `7 / 1 / 11`，受击帧调用 `hit_pose` 和 `pose/intensity=0.5`。 |

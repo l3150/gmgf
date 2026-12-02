@@ -2,6 +2,9 @@ class_name GmgfStateMachine
 extends RefCounted
 ## 由调用方驱动的表驱动状态机，状态可持有同类型子机。
 
+## 根机成功进入初始状态或提交转换后，通知当时最深的活动点路径。
+signal state_changed(path: StringName)
+
 ## 没有可登记或启动的状态。
 const NO_STATE: StringName = &"no_state"
 ## 状态 ID 已登记。
@@ -122,6 +125,8 @@ func start(initial: StringName, context: Variant = null) -> GmgfResult:
 		return checked
 	_busy = true
 	var result: GmgfResult = _start(initial, context)
+	if result.ok:
+		state_changed.emit(active_path())
 	_busy = false
 	return result
 
@@ -223,6 +228,8 @@ func _drain(batch: GmgfResult, records: Array[Dictionary]) -> void:
 					record["path"] = handler._qualified(selected.to_state)
 				records.append(record)
 				handler._remember(record)
+				var root: GmgfStateMachine = handler._root()
+				root.state_changed.emit(root.active_path())
 			else:
 				_trim_queues(checkpoint)
 		if not outcome.ok:

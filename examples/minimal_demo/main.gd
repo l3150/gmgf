@@ -2,11 +2,19 @@ extends CenterContainer
 ## Demo 的装配根，持有本轮宿主和表现订阅。
 
 const Actions = preload("res://examples/minimal_demo/data/actions.gd")
+const DemoAI = preload("res://examples/minimal_demo/modules/ai.gd")
 const DemoPhase = preload("res://examples/minimal_demo/modules/phase.gd")
 const DemoBattle = preload("res://examples/minimal_demo/modules/battle.gd")
 const _DEFINITION_ID: StringName = &"demo.complete_action"
 const _DEFAULT_SLOT: String = "demo"
 const _SHOW_COMPLETION: StringName = &"show_completion"
+const _BATTLE_ANIMATIONS: Dictionary = {
+	&"battle.round.prepare": {"travel": &"ready_pose"},
+	&"battle.round.active": {"travel": &"action_pose", "params": {&"pose/intensity": 1.0}},
+	&"battle.round.hit": {"travel": &"hit_pose", "params": {&"pose/intensity": 0.5}},
+	&"battle.round.resolve": {"travel": &"ready_pose"},
+	&"battle.ended": {"travel": &"ready_pose"},
+}
 
 ## 进树时使用的启动配置。
 @export var profile: GmgfProfile = preload("res://examples/minimal_demo/default_profile.tres")
@@ -25,8 +33,11 @@ var feature: GmgfFeatureConfig
 var definitions: GmgfDataRegistry
 ## 战斗配置启用时发布的命名状态域。
 var parallel: GmgfParallelMachine
+## 可在进树前注入战斗动画 sink，空值关闭桥接。
+var animation_sink: Object
 
 var _host: GmgfModuleHost
+var _animation_bridge: GmgfAnimationBridge
 var _score_for_injection: GmgfDemoScore
 var _power_override: int = 0
 var _save_manager: GmgfSaveManager
@@ -52,6 +63,7 @@ func _ready() -> void:
 		GmgfDemoAction.SERVICE: _create_action,
 		DemoPhase.SERVICE: _create_phase,
 		DemoBattle.SERVICE: _create_battle,
+		DemoAI.SERVICE: _create_ai,
 	})
 	start_result = _host.start()
 	_score_for_injection = null
@@ -113,14 +125,34 @@ func _start_domains(battle: DemoBattle, battle_initial: String, phase: DemoPhase
 	registered = phase.register_domain(parallel, &"phase")
 	if not registered.ok:
 		return registered
+	if animation_sink != null:
+		_animation_bridge = GmgfAnimationBridge.new(_BATTLE_ANIMATIONS, animation_sink)
+		if _animation_bridge.bind(battle) != OK:
+			return GmgfResult.failure(&"invalid_animation_sink", "战斗动画 sink 需要提供两项调用")
 	return parallel.start({&"battle": &"battle", &"phase": phase_initial})
 
 
 func _process(delta: float) -> void:
+	advance_battle_frame(delta)
+
+
+## 推进场景的一帧战斗、决策及动画调用。
+func advance_battle_frame(delta: float) -> GmgfResult:
+	if parallel == null:
+		return GmgfResult.failure(&"battle_unavailable", "战斗域尚未启动")
 	var frame: GmgfResult = parallel.tick(delta)
 	if not frame.ok:
 		_show_diagnostics("并行状态域推进失败", frame.errors)
+	var ai: DemoAI = start_result.entry.get_service(DemoAI.SERVICE) as DemoAI
+	if ai != null and _battle().can_decide():
+		ai.tick()
+		_score_label.text = str(_score().value())
+	if _animation_bridge != null:
+		var diagnostics: Array[GmgfDiagnostic] = _animation_bridge.flush()
+		if not diagnostics.is_empty():
+			_show_diagnostics("战斗动画映射缺失", diagnostics)
 	_sync_phase_controls(_phase())
+	return frame
 
 
 func _exit_tree() -> void:
@@ -144,6 +176,9 @@ func _exit_tree() -> void:
 
 func _stop_host() -> Array[GmgfDiagnostic]:
 	var errors: Array[GmgfDiagnostic] = []
+	if _animation_bridge != null:
+		_animation_bridge.unbind()
+		_animation_bridge = null
 	if parallel != null:
 		errors.append_array(parallel.stop().errors)
 		parallel = null
@@ -269,6 +304,10 @@ func _create_phase(_context: GmgfModuleContext) -> GmgfModuleInstance:
 
 func _create_battle(_context: GmgfModuleContext) -> GmgfModuleInstance:
 	return DemoBattle.new(definitions)
+
+
+func _create_ai(_context: GmgfModuleContext) -> GmgfModuleInstance:
+	return DemoAI.new(_score_for_injection, definitions)
 
 
 func _on_pressed() -> void:
