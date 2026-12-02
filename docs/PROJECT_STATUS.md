@@ -52,3 +52,10 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 范围（D09–D14）：Schema 校验 + 结果类型、DataLoader/DataRegistry、SaveManager（备份/校验和/迁移协调/未知模块保留）、数据驱动 Demo 端到端。四包顺序派发，脚本 `tools/run_phase2.sh`，账本 `docs/evidence/PHASE2-LEDGER.md`。不做通用 FSM（D14）。
 
 硬约束：Phase 1 的 330 条断言不缩水、`compat` 保持绿、addon 不许出现宿主引用。
+
+
+## Phase 3（已授权开工 2026-12-02）
+
+范围（D15–D18）：普通 FSM（状态基类、六字段转换表、请求入队与统一消化、当前状态只读、异步 token 失效）、与模块/数据/存档集成。三包顺序派发，脚本 `tools/run_phase3.sh`，账本 `docs/evidence/PHASE3-LEDGER.md`。不做 HFSM/Parallel/Stack/Animation（D15）。
+
+硬约束：Phase 1+2 的 607 条断言不缩水、`compat` 保持绿、addon 无宿主与业务状态名。
