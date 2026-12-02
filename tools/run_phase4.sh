@@ -45,10 +45,10 @@ echo "import exit=$?"
 
 for pkg in 01 02 03; do
   [ "$pkg" \< "$START" ] && continue
-  sheet="$ROOT/tasks/P3-$pkg.md"
-  clog="$LOGDIR/codex-P3-$pkg.log"
+  sheet="$ROOT/tasks/P4-$pkg.md"
+  clog="$LOGDIR/codex-P4-$pkg.log"
   suite="$(suite_of "$pkg")"
-  echo "=================== P3-$pkg ($suite) ==================="
+  echo "=================== P4-$pkg ($suite) ==================="
 
   prompt="你是 GMGF 的执行工程师。禁止 git commit。本次只做任务包 P4-$pkg，不要越界做后面的包。
 
