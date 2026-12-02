@@ -103,3 +103,10 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 范围（D23–D26）：栈式状态机（push/pop、pop 走 resume 不重放 enter、栈深 8、弹栈回调里的 push 排队）、行为树基础件（Sequence/Selector/Inverter/Repeat/Cooldown/Condition/Action，RUNNING 跨帧续跑，深度/节点上限，显式黑板）、动画桥（纯逻辑映射表 + sink，不自造动画状态机，真 AnimationTree 适配器可选且不进断言）。三包顺序派发，脚本 `tools/run_phase5.sh`，账本 `docs/evidence/PHASE5-LEDGER.md`。不做 BlendTree、可视化编辑器、感知、导航。
 
 硬约束：Phase 1–4 的 1152 条断言不缩水、`compat` 保持绿、addon 无宿主与业务名。动画仅验证参数与调用，未验证画面。
+
+
+## Phase 6（已授权开工 2026-12-02）
+
+范围（D27–D30）：真 `AnimationTree` 适配器（薄壳 sink，`travel`/参数写入，用引擎对象读回验证）、可见 Demo（`examples/visual_demo/`，零美术素材，HFSM `battle.round.active` + 受击压栈 + HUD）、画面证据（窗口模式 `--rendering-driver opengl3` 截图三张，存 `docs/evidence/visual/`）。脚本 `tools/run_phase6.sh`，账本 `docs/evidence/PHASE6-LEDGER.md`。
+
+硬约束：Phase 1–5 的 1492 条断言不缩水、`compat` 绿、addon 无宿主名；适配器不许有状态；截图不许用 headless 空白图冒充。
