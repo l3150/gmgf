@@ -1,6 +1,6 @@
 class_name GmgfStateMachine
 extends RefCounted
-## 由调用方持有并驱动的普通状态机，按转换表统一消化请求。
+## 由调用方驱动的表驱动状态机，状态可持有同类型子机。
 
 ## 没有可登记或启动的状态。
 const NO_STATE: StringName = &"no_state"
@@ -24,10 +24,19 @@ const GUARD_REJECTED: StringName = &"guard_rejected"
 const QUEUE_FULL: StringName = &"queue_full"
 ## 回调发生错误或操作与当前执行阶段冲突。
 const STATE_ERROR: StringName = &"state_error"
+## 子机初始 ID 为空或未登记。
+const UNKNOWN_CHILD: StringName = &"unknown_child"
+## 子机已使用，或当前状态无法再挂接子机。
+const CHILD_ALREADY_RUNNING: StringName = &"child_already_running"
+## 所属父状态未启动本子机。
+const PARENT_UNAVAILABLE: StringName = &"parent_unavailable"
 ## 同一实例最多保留的待处理请求数。
 const MAX_PENDING: int = 8
 
 const _MAX_HISTORY: int = 32
+
+static var _token_sequence: int = 0
+static var _token_lock: Mutex = Mutex.new()
 
 
 class CallbackErrorMonitor extends Logger:
@@ -48,29 +57,37 @@ var _states: Dictionary[StringName, GmgfState] = {}
 var _transitions: Array[GmgfTransition] = []
 var _pending: Array[Dictionary] = []
 var _history: Array[Dictionary] = []
+var _last_errors: Array[GmgfDiagnostic] = []
 var _active_id: StringName = &""
 var _active_context: Variant
-var _last_token: int = 0
 var _active_token: int = 0
 var _entering_token: int = 0
 var _busy: bool = false
+var _run_id: int = 0
+var _parent_state: WeakRef
+var _parent_machine: WeakRef
+var _parent_path: StringName
+var _parallel_owner: WeakRef
 
 
 ## 登记给定 ID 的状态实例。空输入或重复 ID 保留现有登记。
 func add_state(id: StringName, state: GmgfState) -> GmgfResult:
-	if _busy:
+	if _root()._busy:
 		return _failure(STATE_ERROR, "执行回调期间不能登记状态", id)
 	if id.is_empty() or state == null:
 		return _failure(NO_STATE, "登记需要非空 ID 和有效状态实例", id)
 	if _states.has(id):
 		return _failure(DUPLICATE_STATE, "状态 ID 已登记", id)
+	var child: GmgfStateMachine = state.child_machine()
+	if child != null and child._contains(self):
+		return _failure(STATE_ERROR, "状态登记会形成子机环", id)
 	_states[id] = state
 	return GmgfResult.success(null)
 
 
 ## 校验引用及唯一性并复制定义，自转换需要显式允许。
 func add_transition(t: GmgfTransition, allow_self: bool = false) -> GmgfResult:
-	if _busy:
+	if _root()._busy:
 		return _failure(STATE_ERROR, "执行回调期间不能登记转换", current())
 	if t == null:
 		return _failure(UNKNOWN_TRANSITION_STATE, "缺少转换定义", &"")
@@ -89,8 +106,10 @@ func add_transition(t: GmgfTransition, allow_self: bool = false) -> GmgfResult:
 	return GmgfResult.success(null)
 
 
-## 通过 can_enter 后进入初始状态，回调全部成功后才发布当前状态。
+## 启动根机。已挂接的子机由父状态自动启动。
 func start(initial: StringName, context: Variant = null) -> GmgfResult:
+	if _parent_state != null:
+		return _failure(PARENT_UNAVAILABLE, "子机由父状态启动", initial)
 	if _busy or is_running():
 		return _failure(STATE_ERROR, "状态机已启动或正在执行回调", initial)
 	if _states.is_empty():
@@ -98,27 +117,40 @@ func start(initial: StringName, context: Variant = null) -> GmgfResult:
 	if not _states.has(initial):
 		return _failure(UNKNOWN_STATE, "初始状态未登记", initial)
 
+	var checked: GmgfResult = _check_children(initial)
+	if not checked.ok:
+		return checked
 	_busy = true
-	var state: GmgfState = _states[initial]
-	var result: GmgfResult = _check_entry(state.can_enter, context, "can_enter", initial)
-	if result.ok:
-		result = _enter(state, context, "enter", initial)
-		if not result.ok:
-			var cleaned: GmgfResult = _invoke(state.exit, [], "exit（失败进入清理）", initial)
-			result.errors.append_array(cleaned.errors)
-	if result.ok:
-		_active_id = initial
-		_active_context = context
-	else:
-		_pending.clear()
+	var result: GmgfResult = _start(initial, context)
 	_busy = false
 	return result
 
 
-## 只向队尾加入请求。匹配及所有回调发生在消化队列时。
+func _start(initial: StringName, context: Variant, restored: Dictionary = {}) -> GmgfResult:
+	var state: GmgfState = _states[initial]
+	var result: GmgfResult = GmgfResult.success(null)
+	if restored.is_empty():
+		result = _check_entry(state.can_enter, context, "can_enter", initial)
+	if result.ok:
+		result = _enter(state, context, "enter", initial, restored)
+	if result.ok:
+		_active_id = initial
+		_active_context = context
+		_run_id = _active_token
+		if not restored.is_empty():
+			_run_id = restored["run_id"]
+			_pending.assign(restored["pending"])
+	else:
+		_pending.clear()
+	return result
+
+
+## 只向本机队尾加入请求，消化时从最深活动子机向上匹配。
 func request(trigger: StringName, context: Variant = null) -> GmgfResult:
 	# 启动回调也可请求后续转换，启动失败时由 start 清空。
-	if not is_running() and not _busy:
+	if _parent_state != null and _root()._parent_state != null:
+		return _failure(PARENT_UNAVAILABLE, "所属父状态尚未启动本子机", current())
+	if not is_running() and not _root()._busy:
 		return _failure(NOT_RUNNING, "状态机尚未运行", current())
 	if _pending.size() >= MAX_PENDING:
 		return _failure(QUEUE_FULL, "待处理请求已达上限 %d" % MAX_PENDING, trigger)
@@ -126,10 +158,17 @@ func request(trigger: StringName, context: Variant = null) -> GmgfResult:
 	return GmgfResult.success(null)
 
 
-## 消化调用开始时的请求，按当前可匹配的优先级降序及到达顺序处理。
-## 返回已提交的转换数组。若有失败，code 为首个失败码，errors 保留全部诊断。
+## 从根机开始消化整条活动分支，先处理子机队列。
+## 返回已提交的转换数组及本批诊断。
 func flush() -> GmgfResult:
 	var records: Array[Dictionary] = []
+	if _parent_state != null and _parent() == null:
+		var unavailable: GmgfResult = _failure(PARENT_UNAVAILABLE, "所属父状态尚未启动本子机", current())
+		unavailable.value = records
+		return unavailable
+	var root: GmgfStateMachine = _root()
+	if root != self:
+		return root.flush()
 	if _busy:
 		var rejected: GmgfResult = _failure(STATE_ERROR, "执行回调期间不能消化队列", current())
 		rejected.value = records
@@ -137,56 +176,94 @@ func flush() -> GmgfResult:
 
 	_busy = true
 	var batch: GmgfResult = GmgfResult.success(records)
-	for remaining: int in range(_pending.size(), 0, -1):
+	_drain(batch, records)
+	_busy = false
+	return batch
+
+
+func _drain(batch: GmgfResult, records: Array[Dictionary]) -> void:
+	var count: int = _pending.size()
+	var run_id: int = _run_id
+	var child: GmgfStateMachine = _active_child()
+	if child != null:
+		child._drain(batch, records)
+	for remaining: int in range(count, 0, -1):
+		# 冒泡的转换可能已退出本子机，此次进入的剩余请求随之清除。
+		if _run_id != run_id:
+			break
 		var index: int = 0
+		var handler: GmgfStateMachine
 		var selected: GmgfTransition
+		var selected_depth: int = -1
 		for candidate_index: int in range(remaining):
-			var candidate: GmgfTransition = _find_transition(_pending[candidate_index]["trigger"])
-			if candidate != null and (selected == null or candidate.priority > selected.priority):
+			var trigger: StringName = _pending[candidate_index]["trigger"]
+			var candidate_handler: GmgfStateMachine = _find_handler(trigger)
+			if candidate_handler == null:
+				continue
+			var candidate: GmgfTransition = candidate_handler._find_transition(trigger)
+			var depth: int = candidate_handler._depth()
+			if depth > selected_depth or (depth == selected_depth and candidate.priority > selected.priority):
 				selected = candidate
+				handler = candidate_handler
+				selected_depth = depth
 				index = candidate_index
 
 		var pending: Dictionary = _pending.pop_at(index)
-		var pending_count: int = _pending.size()
 		var outcome: GmgfResult
 		if selected == null:
 			outcome = _failure(NO_MATCHING_TRANSITION, "状态 %s 无此触发器" % current(), pending["trigger"])
 		else:
 			var record: Dictionary = selected.materialize(pending["context"])
-			outcome = _run_transition_callbacks(selected, record["context"])
+			var checkpoint: Dictionary = _queue_sizes()
+			outcome = handler._run_transition_callbacks(selected, record["context"])
 			if outcome.ok:
-				_active_id = selected.to_state
-				_active_context = record["context"]
+				handler._active_id = selected.to_state
+				handler._active_context = record["context"]
+				if handler._uses_paths():
+					record["path"] = handler._qualified(selected.to_state)
 				records.append(record)
-				_history.append(record.duplicate())
-				if _history.size() > _MAX_HISTORY:
-					_history.pop_front()
+				handler._remember(record)
+			else:
+				_trim_queues(checkpoint)
 		if not outcome.ok:
-			_pending.resize(pending_count)
 			if batch.ok:
 				batch.ok = false
 				batch.code = outcome.code
 				batch.message = outcome.message
-			batch.errors.append_array(outcome.errors)
-	_busy = false
-	return batch
+		batch.errors.append_array(outcome.errors)
 
 
-## 先消化队列，再更新当前状态。隐式消化及更新失败写入引擎日志。
+## 根机先消化队列，再从外到内更新活动状态。失败写入引擎日志和本轮诊断。
 func tick(delta: float) -> void:
-	if _busy or not is_running():
+	if _parent_state != null or _busy:
 		return
-	_report(flush())
-	var state: GmgfState = _states[_active_id]
-	_step(state.update, delta, "update")
+	_last_errors.clear()
+	if not is_running():
+		return
+	var batch: GmgfResult = flush()
+	_last_errors.append_array(batch.errors)
+	_report(batch)
+	_update_branch(delta, false)
 
 
-## 转发物理更新，待处理请求由 flush 或 tick 消化。
+## 根机从外到内转发物理更新，待处理请求由 flush 或 tick 消化。
 func physics_tick(delta: float) -> void:
-	if _busy or not is_running():
+	if _parent_state != null or _busy:
 		return
-	var state: GmgfState = _states[_active_id]
-	_step(state.physics_update, delta, "physics_update")
+	_last_errors.clear()
+	if is_running():
+		_update_branch(delta, true)
+
+
+## 返回根机最近一轮帧驱动的诊断数组副本，含活动子机的诊断。
+func last_errors() -> Array[GmgfDiagnostic]:
+	return _last_errors.duplicate()
+
+
+func _update_branch(delta: float, physics: bool) -> void:
+	_busy = true
+	_step_branch(delta, physics, _last_errors)
+	_busy = false
 
 
 ## 读取最后一次已提交的当前状态，停止时为空。
@@ -194,15 +271,26 @@ func current() -> StringName:
 	return _active_id
 
 
+## 读取最深活动状态的点路径，停机时为空。
+func active_path() -> StringName:
+	var child: GmgfStateMachine = _active_child()
+	if child != null:
+		return child.active_path()
+	return _qualified(_active_id) if is_running() else &""
+
+
 ## 查询是否已成功启动且尚未停止。
 func is_running() -> bool:
 	return not _active_id.is_empty()
 
 
-## 从本实例的单调序列签发新值。只有状态机提交的进入 token 可以通过校验。
+## 签发跨机器唯一的递增值。只有本机提交的进入 token 可以通过校验。
 func issue_token() -> int:
-	_last_token += 1
-	return _last_token
+	_token_lock.lock()
+	_token_sequence += 1
+	var token: int = _token_sequence
+	_token_lock.unlock()
+	return token
 
 
 
@@ -220,7 +308,7 @@ func active_token() -> int:
 
 
 
-## 按提交顺序复制最近 32 条成功转换的字典，上下文保留原引用。
+## 按提交顺序复制本机及其子树最近 32 条成功转换，上下文保留原引用。
 func history() -> Array:
 	var records: Array[Dictionary] = []
 	for record: Dictionary in _history:
@@ -228,23 +316,33 @@ func history() -> Array:
 	return records
 
 
-## 退出当前状态。成功后清除待处理请求，保留登记及历史。
+## 停止根机，先退出活动子机。成功后清除待处理请求，保留登记及历史。
 func stop() -> GmgfResult:
+	if _parent_state != null and is_running():
+		return _failure(PARENT_UNAVAILABLE, "子机由父状态停止", current())
 	if _busy:
 		return _failure(STATE_ERROR, "执行回调期间不能停止", current())
 	if not is_running():
 		return GmgfResult.success(null)
 	_busy = true
-	var pending_count: int = _pending.size()
+	var checkpoint: Dictionary = _queue_sizes()
+	var result: GmgfResult = _stop()
+	if not result.ok:
+		_trim_queues(checkpoint)
+	_busy = false
+	return result
+
+
+func _stop() -> GmgfResult:
 	var state: GmgfState = _states[_active_id]
-	var result: GmgfResult = _exit(state, _active_id)
+	var result: GmgfResult = _exit(state, _active_id, _child_snapshot())
 	if result.ok:
 		_active_id = &""
 		_active_context = null
 		_pending.clear()
-	else:
-		_pending.resize(pending_count)
-	_busy = false
+		_run_id = 0
+		_parent_machine = null
+		_parent_path = &""
 	return result
 
 
@@ -258,43 +356,243 @@ func _find_transition(trigger: StringName) -> GmgfTransition:
 	return selected
 
 
+func _find_handler(trigger: StringName) -> GmgfStateMachine:
+	var machine: GmgfStateMachine = self
+	var child: GmgfStateMachine = machine._active_child()
+	while child != null:
+		machine = child
+		child = machine._active_child()
+	while machine != null:
+		if machine._find_transition(trigger) != null:
+			return machine
+		machine = machine._parent()
+	return null
+
+
 func _run_transition_callbacks(t: GmgfTransition, context: Variant) -> GmgfResult:
 	if not t.guard.is_null():
-		var guarded: GmgfResult = _check_entry(t.guard, context, "guard", t.to_state)
+		var guarded: GmgfResult = _check_entry(t.guard, context, "guard", _qualified(t.to_state))
 		if not guarded.ok:
 			return guarded
 	var target: GmgfState = _states[t.to_state]
-	var allowed: GmgfResult = _check_entry(target.can_enter, context, "can_enter", t.to_state)
+	var allowed: GmgfResult = _check_entry(target.can_enter, context, "can_enter", _qualified(t.to_state))
 	if not allowed.ok:
 		return allowed
+	var checked: GmgfResult = _check_children(t.to_state)
+	if not checked.ok:
+		return checked
 
 	var source: GmgfState = _states[t.from_state]
-	var exited: GmgfResult = _exit(source, t.from_state)
+	var snapshot: Dictionary = {"child": _child_snapshot()}
+	var exited: GmgfResult = _exit(source, t.from_state, snapshot["child"])
 	if not exited.ok:
 		return exited
 	var entered: GmgfResult = _enter(target, context, "enter", t.to_state)
 	if not entered.ok:
-		# 失败的目标可能已经取得资源，来源也已经执行过退出。
-		var cleaned: GmgfResult = _invoke(target.exit, [], "exit（失败进入清理）", t.to_state)
-		var restored: GmgfResult = _enter(source, _active_context, "enter（恢复）", t.from_state)
-		entered.errors.append_array(cleaned.errors)
+		var restored: GmgfResult = _enter(source, _active_context, "enter（恢复）", t.from_state, snapshot)
 		entered.errors.append_array(restored.errors)
 	return entered
 
 
-func _enter(state: GmgfState, context: Variant, phase: String, id: StringName) -> GmgfResult:
+func _enter(state: GmgfState, context: Variant, phase: String, id: StringName, restored: Dictionary = {}) -> GmgfResult:
+	if restored.is_empty():
+		var checked: GmgfResult = _check_children(id)
+		if not checked.ok:
+			return checked
+	var path: StringName = _qualified(id)
+	state._entered = true
 	_entering_token = issue_token()
-	var result: GmgfResult = _invoke(state.enter, [context], phase, id)
-	if result.ok:
-		_active_token = _entering_token
+	var result: GmgfResult = _invoke(state.enter, [context], phase, path)
+	var token: int = _entering_token
 	_entering_token = 0
+	if not result.ok:
+		var cleaned: GmgfResult = _invoke(state.exit, [], "exit（失败进入清理）", path)
+		result.errors.append_array(cleaned.errors)
+		state._entered = false
+		return result
+	if restored.is_empty():
+		result.errors.append_array(_start_child(state, id, state._initial_child, context).errors)
+	else:
+		result.errors.append_array(_restore_child(state, id, restored["child"]).errors)
+	_active_token = token
 	return result
 
 
-func _exit(state: GmgfState, id: StringName) -> GmgfResult:
+func _exit(state: GmgfState, id: StringName, snapshot: Dictionary) -> GmgfResult:
+	var child: GmgfStateMachine = _active_child()
+	if child != null:
+		var stopped: GmgfResult = child._stop()
+		if not stopped.ok:
+			return stopped
 	# 即使退出失败而保留当前状态，退出前的异步任务也不可恢复写入。
 	_active_token = 0
-	return _invoke(state.exit, [], "exit", id)
+	var result: GmgfResult = _invoke(state.exit, [], "exit", _qualified(id))
+	if result.ok:
+		state._entered = false
+	else:
+		result.errors.append_array(_restore_child(state, id, snapshot).errors)
+	return result
+
+
+func _bind_parent(state: GmgfState, initial: StringName) -> GmgfResult:
+	if _parent_state != null or _has_parallel_owner() or _busy or is_running():
+		return _failure(CHILD_ALREADY_RUNNING, "子机已挂接或正在运行", initial)
+	if _contains(state):
+		return _failure(STATE_ERROR, "子机挂接会形成环", initial)
+	_parent_state = weakref(state)
+	return GmgfResult.success(null)
+
+
+func _bind_parallel(owner: RefCounted) -> bool:
+	if _parent_state != null or _has_parallel_owner() or _busy:
+		return false
+	_parallel_owner = weakref(owner)
+	return true
+
+
+func _has_parallel_owner() -> bool:
+	return _parallel_owner != null and _parallel_owner.get_ref() != null
+
+
+func _contains(node: RefCounted) -> bool:
+	if self == node:
+		return true
+	for state: GmgfState in _states.values():
+		if state == node:
+			return true
+		var child: GmgfStateMachine = state.child_machine()
+		if child != null and child._contains(node):
+			return true
+	return false
+
+
+func _check_children(id: StringName, path: StringName = &"") -> GmgfResult:
+	var state: GmgfState = _states[id]
+	var child: GmgfStateMachine = state.child_machine()
+	if child == null:
+		return GmgfResult.success(null)
+	if path.is_empty():
+		path = _qualified(id)
+	if child._parent() != null and child._parent() != self:
+		return _failure(CHILD_ALREADY_RUNNING, "子机正在另一父状态下运行", path)
+	var initial: StringName = state._initial_child
+	if initial.is_empty() or not child._states.has(initial):
+		return _failure(UNKNOWN_CHILD, "子机初始状态未登记：%s" % initial, path)
+	return child._check_children(initial, _join_path(path, initial))
+
+
+func _start_child(state: GmgfState, id: StringName, initial: StringName, context: Variant,
+		restored: Dictionary = {}) -> GmgfResult:
+	var child: GmgfStateMachine = state.child_machine()
+	if child == null:
+		return GmgfResult.success(null)
+	if child._parent_machine != null:
+		return _failure(CHILD_ALREADY_RUNNING, "子机已启动", _qualified(id))
+	var checkpoint: Dictionary = _queue_sizes()
+	child._parent_machine = weakref(self)
+	child._parent_path = _qualified(id)
+	var result: GmgfResult = child._start(initial, context, restored)
+	if not result.ok:
+		child._parent_machine = null
+		child._parent_path = &""
+		_trim_queues(checkpoint)
+	return result
+
+
+func _restore_child(state: GmgfState, id: StringName, snapshot: Dictionary) -> GmgfResult:
+	if snapshot.is_empty():
+		return GmgfResult.success(null)
+	return _start_child(state, id, snapshot["id"], snapshot["context"], snapshot)
+
+
+func _child_snapshot() -> Dictionary:
+	var child: GmgfStateMachine = _active_child()
+	if child == null:
+		return {}
+	return {
+		"id": child._active_id,
+		"context": child._active_context,
+		"pending": child._pending.duplicate(),
+		"run_id": child._run_id,
+		"child": child._child_snapshot(),
+	}
+
+
+func _active_child() -> GmgfStateMachine:
+	if not is_running():
+		return null
+	var child: GmgfStateMachine = _states[_active_id].child_machine()
+	if child != null and child._parent() == self and child.is_running():
+		return child
+	return null
+
+
+func _parent() -> GmgfStateMachine:
+	return _parent_machine.get_ref() as GmgfStateMachine if _parent_machine != null else null
+
+
+func _root() -> GmgfStateMachine:
+	var root: GmgfStateMachine = self
+	var ancestor: GmgfStateMachine = root._parent()
+	while ancestor != null:
+		root = ancestor
+		ancestor = root._parent()
+	return root
+
+
+func _depth() -> int:
+	var depth: int = 0
+	var ancestor: GmgfStateMachine = _parent()
+	while ancestor != null:
+		depth += 1
+		ancestor = ancestor._parent()
+	return depth
+
+
+func _uses_paths() -> bool:
+	if _parent_state != null or _has_parallel_owner():
+		return true
+	for state: GmgfState in _states.values():
+		if state.child_machine() != null:
+			return true
+	return false
+
+
+func _qualified(id: StringName) -> StringName:
+	return _join_path(_parent_path, id)
+
+
+static func _join_path(prefix: StringName, id: StringName) -> StringName:
+	return id if prefix.is_empty() else StringName("%s.%s" % [prefix, id])
+
+
+func _remember(record: Dictionary) -> void:
+	_history.append(record.duplicate())
+	if _history.size() > _MAX_HISTORY:
+		_history.pop_front()
+	var parent: GmgfStateMachine = _parent()
+	if parent != null:
+		parent._remember(record)
+
+
+func _queue_sizes() -> Dictionary:
+	var sizes: Dictionary = {}
+	var machine: GmgfStateMachine = self
+	while machine != null:
+		sizes[machine] = machine._pending.size()
+		machine = machine._active_child()
+	# 子机进入期间，祖先可能仍在进入，尚未出现在已提交的活动分支上。
+	machine = _parent()
+	while machine != null:
+		sizes[machine] = machine._pending.size()
+		machine = machine._parent()
+	return sizes
+
+
+static func _trim_queues(sizes: Dictionary) -> void:
+	for machine: GmgfStateMachine in sizes:
+		if machine._pending.size() > sizes[machine]:
+			machine._pending.resize(sizes[machine])
 
 
 func _check_entry(callback: Callable, context: Variant, phase: String, id: StringName) -> GmgfResult:
@@ -321,14 +619,19 @@ func _invoke(callback: Callable, arguments: Array, phase: String, id: StringName
 	return GmgfResult.success(value)
 
 
-func _step(callback: Callable, delta: float, phase: String) -> void:
-	_busy = true
-	var pending_count: int = _pending.size()
-	var outcome: GmgfResult = _invoke(callback, [delta], phase, _active_id)
+func _step_branch(delta: float, physics: bool, errors: Array[GmgfDiagnostic]) -> void:
+	var checkpoint: Dictionary = _queue_sizes()
+	var state: GmgfState = _states[_active_id]
+	var callback: Callable = state.physics_update if physics else state.update
+	var phase: String = "physics_update" if physics else "update"
+	var outcome: GmgfResult = _invoke(callback, [delta], phase, _qualified(_active_id))
 	if not outcome.ok:
-		_pending.resize(pending_count)
-	_busy = false
+		_trim_queues(checkpoint)
+		errors.append_array(outcome.errors)
 	_report(outcome)
+	var child: GmgfStateMachine = _active_child()
+	if child != null:
+		child._step_branch(delta, physics, errors)
 
 
 func _report(result: GmgfResult) -> void:
@@ -336,5 +639,5 @@ func _report(result: GmgfResult) -> void:
 		push_warning("%s [%s] %s" % [diagnostic.code, diagnostic.subject, diagnostic.message])
 
 
-func _failure(code: StringName, message: String, id: StringName) -> GmgfResult:
+static func _failure(code: StringName, message: String, id: StringName) -> GmgfResult:
 	return GmgfResult.failure(code, message, [GmgfDiagnostic.new(code, message, id)])

@@ -69,8 +69,17 @@ $(cat "$sheet")"
   gate_ok=1
   check "$suite" "$(min_of "$pkg")" || gate_ok=0
   ssumm="$SUMM"
-  check all "$(allmin_of "$pkg")" || gate_ok=0
-  asumm="$SUMM"
+  # all 红时复跑一次：并发负载下 OS.execute 子进程可能瞬时失败（P4-02 实测一次，无 SUMMARY 直接退出 1）。
+  # 复跑仍红才判红，两次结果都记账。
+  check all "$(allmin_of "$pkg")"
+  if [ $? -ne 0 ]; then
+    echo "  [all 红] 复跑一次以排除并发瞬时失败"
+    asumm="首次红（$SUMM）"
+    check all "$(allmin_of "$pkg")" || gate_ok=0
+    asumm="$asumm -> 复跑 $SUMM"
+  else
+    asumm="$SUMM"
+  fi
   if [ "$pkg" = "03" ]; then check compat 10 || gate_ok=0; fi
 
   printf '| P4-%s | %s | exit=%s | %s | %s | %s |\n' "$pkg" "$crc" "$([ $gate_ok -eq 1 ] && echo 0 || echo 1)" "${ssumm:-无}" "${asumm:-无}" "$(date '+%F %T')" >> "$LEDGER"

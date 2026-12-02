@@ -153,6 +153,8 @@ Demo 装配根先启动两模块，再用 `GmgfDataLoader` 读取 `actions.json`
 
 ## P3-01 普通状态机
 
+`GmgfStateMachine` 可通过状态挂接子机。下文描述纯普通状态机，层级行为见 [P4-01](#p4-01-层级状态机)。
+
 `GmgfStateMachine` 是独立的 `RefCounted` 对象。调用方创建实例、登记状态和转换，并显式调用启动、帧更新和停止。状态登记、转换表、请求队列及运行状态均由各机器实例持有。唯一的框架依赖是 `GmgfResult` 和 `GmgfDiagnostic`。创建并启动实例即可启用，无全局配置或场景树依赖。
 
 `GmgfState` 提供 `enter(context)`、`exit()`、`update(delta)`、`physics_update(delta)` 和 `can_enter(context)`。默认 `can_enter` 返回 `true`，其他回调为空。状态负责在 `exit()` 释放本轮取得的资源。`transition_requested(target_state)` 信号未桥接，外部通过 `request`。异步进入和 token 见 [P3-02](#p3-02-异步失效与运行期生命周期)。
@@ -180,7 +182,7 @@ Demo 装配根先启动两模块，再用 `GmgfDataLoader` 读取 `actions.json`
 
 | 公共接口 | 行为 |
 |---|---|
-| `issue_token() -> int` | 从当前机器实例的计数器签发下一个正整数。显式调用只取得唯一值，活动 token 由生命周期提交。停止和重启沿用计数器。 |
+| `issue_token() -> int` | 从进程内的共享递增序列签发跨机器唯一的正整数。显式调用只取得唯一值，活动 token 由所属机器的生命周期提交。停止和重启沿用序列。 |
 | `active_token() -> int` | 读取当前进入的 token。`enter()` 执行期间可捕获待提交值。其余时间在没有活动进入时返回 `0`。 |
 | `is_token_valid(token: int) -> bool` | 仅接受本机器当前已提交且尚未退出的非零 token。 |
 
@@ -204,3 +206,46 @@ Demo 装配根先启动两模块，再用 `GmgfDataLoader` 读取 `actions.json`
 动作按钮从 `idle` 触发 `acting`，进入时查询该定义的分值并捕获 token。等待两次 `process_frame` 后，先验证 token，再通过 `demo.score.add()` 写入。有效提交通过 `score_awarded` 通知标签更新。越过计分上限时分数保留原值。提前完成或停机撤销 token，恢复后的回调通过 `award_blocked` 报告拦截。宿主停机先停止机器，再释放注入依赖。
 
 流程场景默认使用 `phase_demo` 槽。退树时保存 `modules["demo.phase"].data.state` 和信封中的 `schema_version=1`。快照的数据字典只含 `state`，可取 `idle`、`acting` 或 `finished`。回读通过无动作上下文的 `start()` 调用对应 `enter` 一次，因此 `acting` 还原后可以按 registry 规则完成，挂起计分不会恢复。只有计分的旧档从 `idle` 开始；无效状态档显示诊断、从初始状态启动并保留原文件；关闭流程时 SaveManager 将该快照作为未知模块保留。 [Phase 3 门禁证据](../evidence/PHASE3.md)
+
+## P4-01 层级状态机
+
+父状态持有普通 `GmgfStateMachine` 实例作为子机。调用方登记各层状态与转换后启动根机，根机驱动活动分支。每层沿用本机的转换表、最多 8 条的待处理队列及独立的进入 token。父状态 `enter` 后向子机传入同一上下文。退出从最深层开始，各层在退出前撤销本层 token。根机的 `tick` 先消化队列，再与 `physics_tick` 一样从外到内调用各活动状态相应的更新回调。
+
+| 公共接口 | 行为 |
+|---|---|
+| `GmgfState.child_machine() -> GmgfStateMachine` | 返回已配置的子机，默认 `null`。 |
+| `GmgfState.set_child_machine(machine, initial_child) -> GmgfResult` | 为未进入的状态挂接唯一子机，拒绝重复挂接、共享已挂接子机和环。父状态进入前检查初始子状态。 |
+| `GmgfStateMachine.active_path() -> StringName` | 返回最深活动状态的完整点路径，如 `p.c.g`。单层活动路径为本层 ID，停机时为空。 `current()` 始终返回本机活动 ID。 |
+| `request(trigger, context)` | 只向接收机入队。消化时从最深活动机开始匹配，逐层向上直到根机。各层用本层活动 ID 匹配 `from`。找到转换后，守卫拒绝或报错会结束请求，两层或多层均无匹配时返回 `no_matching_transition`。 |
+| `flush()` | 对活动子机调用时由根机消化整条活动分支。子机队列先于父机队列，同队列逐次重算匹配，按匹配深度、优先级和到达顺序处理。回调中新加入的请求归入下一轮，已退出子机的待处理请求随退出清除。 |
+| `history()` | 返回本机及其子树最近 32 条成功转换记录的副本，按提交顺序排列。层级记录含 `path`、`from`、`to`、`trigger`、`guard`、`priority`、`context`。 |
+
+`path` 是发生转换的层级上目标状态的点路径。子机从 `c` 到 `d` 记录 `p.d`，根机从 `p` 切到 `z` 记录 `z`。进入目标后如果继续启动子机，`active_path()` 可比本次转换记录更深。独立运行的普通状态机的 `flush()` 和 `history()` 沿用 Phase 3 的六字段形状，转换定义的 `materialize()` 也沿用六字段。
+
+| 诊断码 | 行为 |
+|---|---|
+| `unknown_child` | 初始子状态 ID 为空或未登记时，在进入父状态前拒绝。启动保持停机，转换保留来源分支。 |
+| `child_already_running` | 拒绝重复挂接或挂接已使用的子机。有效的原配置继续生效。 |
+| `parent_unavailable` | 父状态未启动子机时，拒绝子机请求或消化。已挂接子机由父状态负责启动和停止。 |
+| `state_error` | 回调脚本错误保留诊断。守卫错误拒绝转换。子机进入错误时清理失败子状态，成功进入的父状态继续运行，返回结果为成功并附带子机诊断。父层退出或目标进入失败时，尝试恢复来源的原活动子路径、上下文及待处理队列，恢复进入签发新 token。 |
+
+Windows 无头门禁覆盖两层和三层生命周期、跨层队列顺序、点路径记录及真实脚本错误。 [P4-01 门禁报告](../modules/P4-01-REPORT.md)
+
+## P4-02 并行状态域
+
+`GmgfParallelMachine` 是由调用方持有的 `RefCounted`。在主线程登记并驱动各域，登记即启用域，启动后参与帧更新。每域使用一台独立的 `GmgfStateMachine` 根机，可为普通机或层级机。各域及其活动子机各自持有队列、状态、活动 token 和历史。依赖仅为现有状态机、`GmgfResult` 和 `GmgfDiagnostic`。
+
+| 公共接口 | 行为 |
+|---|---|
+| `add_domain(domain: StringName, machine: GmgfStateMachine) -> GmgfResult` | 登记非空且唯一的域名。重复名返回 `duplicate_domain` 并保留原登记。空名返回 `unknown_domain`。空机器、已挂接的子机、已登记到并行实例或正在执行回调的机器返回 `domain_failed`。 |
+| `domain(domain: StringName) -> GmgfStateMachine`、`domains() -> PackedStringArray` | 分别返回域的原机器引用以及按登记顺序排列的域名副本。未知域查询返回 `null`。 |
+| `start(initial: Dictionary) -> GmgfResult` | 每个已登记域需要一个非空初始状态 ID，键和值接受 `String` 和 `StringName`。先收集映射中的未知域、缺项和无效类型或空 ID，映射有效后按登记顺序尝试启动全部域。各域保留各自启动结果，成功启动的域可以继续运行。 |
+| `request(domain: StringName, trigger: StringName, context: Variant = null) -> GmgfResult` | 仅向指定域入队。未知域返回 `unknown_domain`。`queue_full`、`not_running` 等入队拒绝直接作为本次请求结果返回。 |
+| `tick(delta: float, physics: bool = false) -> GmgfResult` | 按登记顺序驱动各域一次，收集本轮全部域的诊断。普通帧先处理该域当批请求再更新；物理帧调用物理更新，待处理请求留给普通帧或显式 `flush()`。已停域的更新次数为零。 |
+| `stop() -> GmgfResult` | 按登记顺序尝试停止全部域。失败退出沿用状态机的恢复语义，失败域保留来源及原队列，其余域照常停止。调用方可单独重试失败域的停机。 |
+| `active_paths() -> Dictionary` | 返回域名到域内最深活动点路径的字典。未启动或已停域保留键，值为 `&""`。 |
+| `GmgfStateMachine.last_errors() -> Array[GmgfDiagnostic]` | 返回最近一次根机 `tick()` 或 `physics_tick()` 的原生诊断数组副本，包含活动子机的诊断。普通帧收集转换和更新诊断，物理帧收集物理更新诊断。每次根机驱动重置数组，包括已停时的空帧。 |
+
+并行启动、推进或停机收集到域内诊断时，结果使用 `domain_failed`。每条错误以 `domain_failed` 标记，`subject` 前缀为域名，`message` 保留原诊断码及说明。回调执行期间，向并行实例重入启动、推进、停机或登记会立即返回 `domain_failed`。回调仍可显式发出请求，入队时机沿用所属机器的规则。
+
+调用方通过并行实例驱动帧更新，可用 `domain(name).stop()` 停止单域。释放并行实例前显式调用 `stop()`，让各状态执行清理。登记后物化的转换含域内 `path` 和原六个转换字段，已有历史保持原形状。 [P4-02 门禁报告](../modules/P4-02-REPORT.md)
