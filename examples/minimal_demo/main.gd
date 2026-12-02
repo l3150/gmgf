@@ -3,6 +3,7 @@ extends CenterContainer
 
 const Actions = preload("res://examples/minimal_demo/data/actions.gd")
 const DemoPhase = preload("res://examples/minimal_demo/modules/phase.gd")
+const DemoBattle = preload("res://examples/minimal_demo/modules/battle.gd")
 const _DEFINITION_ID: StringName = &"demo.complete_action"
 const _DEFAULT_SLOT: String = "demo"
 const _SHOW_COMPLETION: StringName = &"show_completion"
@@ -22,6 +23,8 @@ var event_bus: GmgfEventBus
 var feature: GmgfFeatureConfig
 ## 本轮通过校验的动作定义索引，单条定义为只读。
 var definitions: GmgfDataRegistry
+## 战斗配置启用时发布的命名状态域。
+var parallel: GmgfParallelMachine
 
 var _host: GmgfModuleHost
 var _score_for_injection: GmgfDemoScore
@@ -38,6 +41,7 @@ var _completion_token: int = 0
 @onready var _diagnostics: Label = %Diagnostics
 
 func _ready() -> void:
+	set_process(false)
 	_action_button.disabled = true
 	_host = GmgfModuleHost.new()
 	event_bus = GmgfEventBus.new()
@@ -47,6 +51,7 @@ func _ready() -> void:
 		GmgfDemoScore.SERVICE: _create_score,
 		GmgfDemoAction.SERVICE: _create_action,
 		DemoPhase.SERVICE: _create_phase,
+		DemoBattle.SERVICE: _create_battle,
 	})
 	start_result = _host.start()
 	_score_for_injection = null
@@ -55,6 +60,7 @@ func _ready() -> void:
 		return
 
 	var phase: DemoPhase = _phase()
+	var battle: DemoBattle = _battle()
 	var selected_id: String = String(_DEFINITION_ID) if _action() != null or phase != null else ""
 	var loaded: GmgfResult = Actions.load_into(action_data_path, definitions, selected_id, _power_override)
 	if not loaded.ok:
@@ -65,14 +71,23 @@ func _ready() -> void:
 	_resolved_slot = save_slot
 	if _resolved_slot.is_empty() and get_tree().current_scene == self:
 		_resolved_slot = _DEFAULT_SLOT
-	var initial: StringName = DemoPhase.IDLE
+	var saved_states: Dictionary = {}
 	if score != null and not _resolved_slot.is_empty():
-		initial = _restore_save(score, phase)
-	if phase != null:
-		var started: GmgfResult = phase.start(initial)
+		saved_states = _restore_save(score, phase, battle)
+	var phase_initial: StringName = saved_states.get(DemoPhase.SERVICE, DemoPhase.IDLE)
+	if battle != null:
+		var battle_initial: String = saved_states.get(DemoBattle.SERVICE, DemoBattle.INITIAL_PATH)
+		var assembled: GmgfResult = _start_domains(battle, battle_initial, phase, phase_initial)
+		if not assembled.ok:
+			_fail_start("并行状态域启动失败", assembled.errors)
+			return
+		set_process(true)
+	elif phase != null:
+		var started: GmgfResult = phase.start(phase_initial)
 		if not started.ok:
 			_fail_start("流程启动失败", started.errors)
 			return
+	if phase != null:
 		phase.score_awarded.connect(_on_phase_score_awarded)
 		_finish_button.pressed.connect(_on_finish_pressed)
 		_finish_button.show()
@@ -90,12 +105,33 @@ func _ready() -> void:
 		_sync_phase_controls(phase)
 
 
+func _start_domains(battle: DemoBattle, battle_initial: String, phase: DemoPhase, phase_initial: StringName) -> GmgfResult:
+	parallel = GmgfParallelMachine.new()
+	var registered: GmgfResult = battle.register_domain(parallel, &"battle", battle_initial)
+	if not registered.ok:
+		return registered
+	registered = phase.register_domain(parallel, &"phase")
+	if not registered.ok:
+		return registered
+	return parallel.start({&"battle": &"battle", &"phase": phase_initial})
+
+
+func _process(delta: float) -> void:
+	var frame: GmgfResult = parallel.tick(delta)
+	if not frame.ok:
+		_show_diagnostics("并行状态域推进失败", frame.errors)
+	_sync_phase_controls(_phase())
+
+
 func _exit_tree() -> void:
 	if _save_on_exit:
 		var snapshots: Dictionary = {String(GmgfDemoScore.SERVICE): _score().snapshot()}
 		var phase: DemoPhase = _phase()
 		if phase != null:
 			snapshots[String(DemoPhase.SERVICE)] = phase.snapshot()
+		var battle: DemoBattle = _battle()
+		if battle != null:
+			snapshots[String(DemoBattle.SERVICE)] = battle.snapshot()
 		var saved: GmgfResult = _save_manager.save(_resolved_slot, snapshots)
 		if not saved.ok:
 			_show_diagnostics("存档保存失败", saved.errors)
@@ -103,42 +139,59 @@ func _exit_tree() -> void:
 	if _completion_token != 0:
 		event_bus.unsubscribe(_completion_token)
 		_completion_token = 0
-	_host.stop()
+	_stop_host()
 
 
-func _restore_save(score: GmgfDemoScore, phase: DemoPhase) -> StringName:
+func _stop_host() -> Array[GmgfDiagnostic]:
+	var errors: Array[GmgfDiagnostic] = []
+	if parallel != null:
+		errors.append_array(parallel.stop().errors)
+		parallel = null
+	errors.append_array(_host.stop())
+	return errors
+
+
+func _restore_save(score: GmgfDemoScore, phase: DemoPhase, battle: DemoBattle) -> Dictionary:
 	_save_manager = GmgfSaveManager.new()
 	_save_manager.register_module(String(GmgfDemoScore.SERVICE), GmgfDemoScore.SCHEMA_VERSION)
 	if phase != null:
 		_save_manager.register_module(String(DemoPhase.SERVICE), DemoPhase.SCHEMA_VERSION)
+	if battle != null:
+		_save_manager.register_module(String(DemoBattle.SERVICE), DemoBattle.SCHEMA_VERSION)
 	var loaded: GmgfResult = _save_manager.load(_resolved_slot)
 	if not loaded.ok:
 		if loaded.code == &"file_open_failed" and not _save_manager.list_slots().has(_resolved_slot):
 			_save_on_exit = true
 		else:
 			_show_diagnostics("存档读取失败", loaded.errors)
-		return DemoPhase.IDLE
+		return {}
 
 	var diagnostics: Array[GmgfDiagnostic] = loaded.value["diagnostics"]
 	var modules: Dictionary = loaded.value["modules"]
-	var initial: StringName = DemoPhase.IDLE
+	var states: Dictionary = {}
+	var state_errors: Array[GmgfDiagnostic] = []
 	if phase != null and modules.has(String(DemoPhase.SERVICE)):
 		var checked: GmgfResult = phase.read_state(modules[String(DemoPhase.SERVICE)], _resolved_slot)
-		if not checked.ok:
-			checked.errors.append_array(diagnostics)
-			_show_diagnostics("存档读取失败", checked.errors)
-			return DemoPhase.IDLE
-		initial = checked.value
+		state_errors.append_array(checked.errors)
+		states[DemoPhase.SERVICE] = checked.value
+	if battle != null and modules.has(String(DemoBattle.SERVICE)):
+		var checked: GmgfResult = battle.read_state(modules[String(DemoBattle.SERVICE)], _resolved_slot)
+		state_errors.append_array(checked.errors)
+		states[DemoBattle.SERVICE] = checked.value
+	if not state_errors.is_empty():
+		state_errors.append_array(diagnostics)
+		_show_diagnostics("存档读取失败", state_errors)
+		return {}
 	if modules.has(String(GmgfDemoScore.SERVICE)):
 		var restored: GmgfResult = score.restore(modules[String(GmgfDemoScore.SERVICE)], _resolved_slot)
 		if not restored.ok:
 			restored.errors.append_array(diagnostics)
 			_show_diagnostics("存档读取失败", restored.errors)
-			return DemoPhase.IDLE
+			return {}
 	_save_on_exit = true
 	if not diagnostics.is_empty():
 		_show_diagnostics("存档读取提示", diagnostics)
-	return initial
+	return states
 
 
 func _fail_start(heading: String, errors: Array[GmgfDiagnostic]) -> void:
@@ -146,7 +199,7 @@ func _fail_start(heading: String, errors: Array[GmgfDiagnostic]) -> void:
 	start_result.ok = false
 	start_result.entry = null
 	start_result.errors.append_array(errors)
-	start_result.errors.append_array(_host.stop())
+	start_result.errors.append_array(_stop_host())
 	_show_diagnostics(heading, start_result.errors)
 
 
@@ -185,6 +238,12 @@ func _phase() -> DemoPhase:
 	return start_result.entry.get_service(DemoPhase.SERVICE) as DemoPhase
 
 
+func _battle() -> DemoBattle:
+	if start_result == null or start_result.entry == null:
+		return null
+	return start_result.entry.get_service(DemoBattle.SERVICE) as DemoBattle
+
+
 func _create_score(_context: GmgfModuleContext) -> GmgfModuleInstance:
 	_score_for_injection = GmgfDemoScore.new()
 	return _score_for_injection
@@ -206,6 +265,10 @@ func _create_action(context: GmgfModuleContext) -> GmgfModuleInstance:
 
 func _create_phase(_context: GmgfModuleContext) -> GmgfModuleInstance:
 	return DemoPhase.new(_score_for_injection, definitions, String(_DEFINITION_ID), get_tree())
+
+
+func _create_battle(_context: GmgfModuleContext) -> GmgfModuleInstance:
+	return DemoBattle.new(definitions)
 
 
 func _on_pressed() -> void:

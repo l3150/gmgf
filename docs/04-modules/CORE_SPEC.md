@@ -249,3 +249,18 @@ Windows 无头门禁覆盖两层和三层生命周期、跨层队列顺序、点
 并行启动、推进或停机收集到域内诊断时，结果使用 `domain_failed`。每条错误以 `domain_failed` 标记，`subject` 前缀为域名，`message` 保留原诊断码及说明。回调执行期间，向并行实例重入启动、推进、停机或登记会立即返回 `domain_failed`。回调仍可显式发出请求，入队时机沿用所属机器的规则。
 
 调用方通过并行实例驱动帧更新，可用 `domain(name).stop()` 停止单域。释放并行实例前显式调用 `stop()`，让各状态执行清理。登记后物化的转换含域内 `path` 和原六个转换字段，已有历史保持原形状。 [P4-02 门禁报告](../modules/P4-02-REPORT.md)
+
+## P4-03 战斗层级、并行与存档
+
+`examples/minimal_demo/battle_demo.tscn` 使用 `battle_profile.tres` 装配 `demo.score`、`demo.action`、`demo.phase` 和 `demo.battle`。清单要求 `demo.phase` 提供并行配对域。战斗模块本身由装配根显式注入本轮动作定义索引，持有本轮战斗根机。默认计分场景和 Phase 3 流程场景沿用原有配置。战斗配置可设置 `demo.battle=false`，此时原流程单独启动，旧战斗快照由 SaveManager 作为未知模块保留。
+
+| 宿主 API | 行为 |
+|---|---|
+| `DemoBattle.register_domain(parallel, domain, initial_path) -> GmgfResult` | 校验最深路径，配置各父状态的初始子状态，再登记战斗根机。启动与更新由装配根持有的并行实例驱动。 |
+| `DemoBattle.lifecycle_trace() -> Array[String]` | 返回本轮实际进入和退出调用的顺序副本。 |
+| `DemoBattle.snapshot()`、`read_state(data, slot)` | 导出运行中最深状态路径，回读时校验字符串类型和完整路径。无效值返回 `invalid_battle_state`，定位到槽位及 `modules["demo.battle"].data.state`。 |
+| `DemoPhase.register_domain(parallel, domain)`、`tick_count()` | 将原普通状态机登记到并行实例，查询普通更新回调的实际执行次数。 |
+
+战斗宿主通过 `parallel.request(&"battle", &"begin", action_id)` 入队，`action_id` 为定义 ID 字符串。守卫查询 P2 索引，已登记定义的 `power >= 3` 时从 `prepare` 进入 `active`。`active` 的 `resolve` 目标为 `battle.round.resolve`，父层 `round` 的同名转换和 `abort` 的目标为 `battle.ended`。场景每普通帧按 `battle`、`phase` 的登记顺序推进。推进失败时场景显示带域名的诊断。退树时先保存快照，再停止并行实例和模块，释放战斗根机及注入的定义索引。
+
+战斗场景默认槽位为 `battle_demo`。存档 `modules["demo.battle"]` 使用 `schema_version=1`，`data` 只含 `state` 字符串。有效路径为 `battle.round.prepare`、`battle.round.active`、`battle.round.resolve` 和 `battle.ended`。没有战斗快照的旧档从 `battle.round.prepare` 开始，原流程及分数按各自协议还原。读档按已校验的路径配置初始分支，根机 `start()` 逐层调用 `enter`，转换历史从空开始。无效路径使本档快照整体回退到默认值，场景显示诊断并保留档案原文。 [Phase 4 门禁证据](../evidence/PHASE4.md)

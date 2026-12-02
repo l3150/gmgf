@@ -55,3 +55,14 @@ Phase 1 由项目负责人在 A06、A07 均通过后确认收口。
 | A13 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=fsm` | 当前状态通过 `current()` 查询。测试检查公开方法、属性及属性写入，确认外部无法直接修改当前状态。 |
 | A14 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=fsm_async` 和 `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration3` | 有效进入等待两帧后提交 registry 定义的分数。转换离开 `acting` 或宿主停机使旧 token 失效，恢复后的回调无法写分或发布计分结果。 |
 | A15 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration3` | 版本 1 的流程快照只含字符串状态 ID。新宿主直接启动到该状态并只调用一次 `enter`。还原 `acting` 时等待两帧，分数及异步活动均无变化。 |
+
+## Phase 4 验收清单
+
+`integration4` 至少通过 20 条，`all` 至少通过 970 条，`integration3` 的 56 条原有断言全绿。阶段门禁、独立兼容宿主与 `compat` 全部退出 0，addon 业务名字面量及宿主引用扫描命中 0。 [Phase 4 门禁证据](../evidence/PHASE4.md)
+
+| 编号 | 验证命令 | 通过标准 |
+|---|---|---|
+| A16 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration4` | 无档宿主同时装配两域，战斗域按 `battle.enter → round.enter → prepare.enter` 进入。退出时由最深层开始，每层调用恰好一次。 |
+| A17 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration4` | 真实动作定义的 `power=3` 放行，`power=1` 拒绝。内层优先选中 `battle.round.resolve`。`abort` 冒泡到 `round` 并先执行 `active.exit`。各层均未命中时返回 `no_matching_transition`。 |
+| A18 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration4` | 战斗守卫抛错时，汇总诊断定位战斗域。流程域同帧完成转换，普通更新计数恰加 1，两域快照仍可保存和回读。 |
+| A19 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration4` | 版本 1 的战斗快照只含 `state` 字符串，值为最深路径 `battle.round.active`。新宿主只调用一次 `battle`、`round`、`active` 的 `enter`，`prepare` 和 `resolve` 的进入计数均为 0，读档后的 `resolve` 转换可达。 |

@@ -14,7 +14,7 @@
 | `core.diagnostics` | 启动诊断与失败位置 | Phase 1，[核心规格](CORE_SPEC.md) |
 | `core.service_registry` | 服务登记、可见性与注入 | Phase 1 用私有装配索引和显式注入 |
 | `core.event_bus` | 跨领域结果通知 | Phase 1 直接用 Signal，事件路由为候选 |
-| `core.state_machine` | 普通状态机、守卫、请求队列和异步进入 token | Phase 3，[状态机公共契约](CORE_SPEC.md#p3-01-普通状态机) |
+| `core.state_machine` | 普通状态机、守卫、请求队列、异步进入 token、层级和并行域 | Phase 3–4，[普通状态机](CORE_SPEC.md#p3-01-普通状态机)、[层级状态机](CORE_SPEC.md#p4-01-层级状态机)、[并行状态域](CORE_SPEC.md#p4-02-并行状态域) |
 | `core.command` | 操作路由、请求和结果 | 直接用领域 API，集中路由为候选 |
 | `core.tags` | 能力、实体与状态标签 | 候选 |
 | `core.scheduler` | 延迟、周期与调度 | 原生 Timer，跨对象调度为候选 |
@@ -22,6 +22,7 @@
 | `demo.score` | 计分持有、累加、查询和快照还原 | Phase 2 宿主模块，[数据驱动计分与存档](CORE_SPEC.md#p2-04-数据驱动计分与存档) |
 | `demo.action` | 查询定义、完成一次动作并通知 | Phase 2 宿主模块，依赖 `demo.score`，[数据驱动计分与存档](CORE_SPEC.md#p2-04-数据驱动计分与存档) |
 | `demo.phase` | 驱动演示流程、校验延迟计分及导出状态快照 | Phase 3 宿主模块，依赖 `demo.score`，[流程与存档契约](CORE_SPEC.md#p3-03-演示流程与存档) |
+| `demo.battle` | 驱动战斗回合层级、按动作分值放行并保存最深状态路径 | Phase 4 宿主模块，战斗配置依赖 `demo.phase`，[战斗与并行存档契约](CORE_SPEC.md#p4-03-战斗层级并行与存档) |
 
 ## 通用服务
 

@@ -1,0 +1,8 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="PackedScene" path="res://examples/minimal_demo/main.tscn" id="1"]
+[ext_resource type="Resource" path="res://examples/minimal_demo/battle_profile.tres" id="2"]
+
+[node name="BattleDemo" instance=ExtResource("1")]
+profile = ExtResource("2")
+save_slot = "battle_demo"

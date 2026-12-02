@@ -19,17 +19,23 @@ const _MIN_FINISH_POWER: int = 3
 class PhaseState extends GmgfState:
 	var _id: StringName
 	var _on_enter: Callable
+	var _on_update: Callable
 
-	func _init(id: StringName, on_enter: Callable) -> void:
+	func _init(id: StringName, on_enter: Callable, on_update: Callable) -> void:
 		_id = id
 		_on_enter = on_enter
+		_on_update = on_update
 
 	func enter(context: Variant) -> void:
 		_on_enter.call(_id, context)
 
+	func update(_delta: float) -> void:
+		_on_update.call()
+
 
 var _machine: GmgfStateMachine = GmgfStateMachine.new()
 var _entered: PackedStringArray = []
+var _ticks: int = 0
 var _score: GmgfDemoScore
 var _definitions: GmgfDataRegistry
 var _definition_id: String
@@ -47,7 +53,7 @@ func _init(score: GmgfDemoScore, definitions: GmgfDataRegistry, definition_id: S
 ## 登记状态和转换。装配根读取数据和快照之后显式启动。
 func activate() -> Error:
 	for id: StringName in _STATES:
-		if not _machine.add_state(id, PhaseState.new(id, _on_enter)).ok:
+		if not _machine.add_state(id, PhaseState.new(id, _on_enter, _on_update)).ok:
 			return ERR_INVALID_DATA
 	var transitions: Array[GmgfTransition] = [
 		GmgfTransition.create(IDLE, ACTING, &"begin", _has_action),
@@ -82,6 +88,16 @@ func start(initial: StringName) -> GmgfResult:
 	if _tree == null:
 		return GmgfResult.failure(GmgfStateMachine.NOT_RUNNING, "流程模块已停止")
 	return _machine.start(initial)
+
+
+## 将本模块持有的普通状态机登记给装配根的并行实例。
+func register_domain(parallel: GmgfParallelMachine, domain: StringName) -> GmgfResult:
+	return parallel.add_domain(domain, _machine)
+
+
+## 已实际执行的普通状态更新次数。
+func tick_count() -> int:
+	return _ticks
 
 
 ## 请求开始选中的动作，入队后显式消化并返回结果。
@@ -135,6 +151,10 @@ func _can_finish(context: Variant) -> bool:
 		return false
 	var definition: Dictionary = _definitions.get(context)
 	return definition["power"] >= _MIN_FINISH_POWER
+
+
+func _on_update() -> void:
+	_ticks += 1
 
 
 func _on_enter(id: StringName, context: Variant) -> void:
