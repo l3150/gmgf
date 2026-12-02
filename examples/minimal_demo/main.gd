@@ -2,6 +2,7 @@ extends CenterContainer
 ## Demo 的装配根，持有本轮宿主和表现订阅。
 
 const Actions = preload("res://examples/minimal_demo/data/actions.gd")
+const DemoPhase = preload("res://examples/minimal_demo/modules/phase.gd")
 const _DEFINITION_ID: StringName = &"demo.complete_action"
 const _DEFAULT_SLOT: String = "demo"
 const _SHOW_COMPLETION: StringName = &"show_completion"
@@ -32,6 +33,7 @@ var _completion_token: int = 0
 
 @onready var _score_label: Label = %ScoreLabel
 @onready var _action_button: Button = %ActionButton
+@onready var _finish_button: Button = %FinishButton
 @onready var _status: RichTextLabel = %Status
 @onready var _diagnostics: Label = %Diagnostics
 
@@ -44,6 +46,7 @@ func _ready() -> void:
 	_host.configure(profile, {
 		GmgfDemoScore.SERVICE: _create_score,
 		GmgfDemoAction.SERVICE: _create_action,
+		DemoPhase.SERVICE: _create_phase,
 	})
 	start_result = _host.start()
 	_score_for_injection = null
@@ -51,22 +54,28 @@ func _ready() -> void:
 		_show_diagnostics("演示启动失败", start_result.errors)
 		return
 
-	var selected_id: String = String(_DEFINITION_ID) if _action() != null else ""
+	var phase: DemoPhase = _phase()
+	var selected_id: String = String(_DEFINITION_ID) if _action() != null or phase != null else ""
 	var loaded: GmgfResult = Actions.load_into(action_data_path, definitions, selected_id, _power_override)
 	if not loaded.ok:
-		start_result.ok = false
-		start_result.entry = null
-		start_result.errors.append_array(loaded.errors)
-		start_result.errors.append_array(_host.stop())
-		_show_diagnostics("动作数据加载失败", start_result.errors)
+		_fail_start("动作数据加载失败", loaded.errors)
 		return
 
 	var score: GmgfDemoScore = _score()
 	_resolved_slot = save_slot
 	if _resolved_slot.is_empty() and get_tree().current_scene == self:
 		_resolved_slot = _DEFAULT_SLOT
+	var initial: StringName = DemoPhase.IDLE
 	if score != null and not _resolved_slot.is_empty():
-		_restore_score(score)
+		initial = _restore_save(score, phase)
+	if phase != null:
+		var started: GmgfResult = phase.start(initial)
+		if not started.ok:
+			_fail_start("流程启动失败", started.errors)
+			return
+		phase.score_awarded.connect(_on_phase_score_awarded)
+		_finish_button.pressed.connect(_on_finish_pressed)
+		_finish_button.show()
 
 	if score != null:
 		_score_label.text = str(score.value())
@@ -77,11 +86,17 @@ func _ready() -> void:
 		_action_button.pressed.connect(_on_pressed)
 		if feature.get_flag(_SHOW_COMPLETION, true):
 			_completion_token = event_bus.subscribe(DemoEvents.ACTION_COMPLETED, _on_action_completed)
+	if phase != null:
+		_sync_phase_controls(phase)
 
 
 func _exit_tree() -> void:
 	if _save_on_exit:
-		var saved: GmgfResult = _save_manager.save(_resolved_slot, {"demo.score": _score().snapshot()})
+		var snapshots: Dictionary = {String(GmgfDemoScore.SERVICE): _score().snapshot()}
+		var phase: DemoPhase = _phase()
+		if phase != null:
+			snapshots[String(DemoPhase.SERVICE)] = phase.snapshot()
+		var saved: GmgfResult = _save_manager.save(_resolved_slot, snapshots)
 		if not saved.ok:
 			_show_diagnostics("存档保存失败", saved.errors)
 			push_warning(_diagnostics.text)
@@ -91,29 +106,48 @@ func _exit_tree() -> void:
 	_host.stop()
 
 
-func _restore_score(score: GmgfDemoScore) -> void:
+func _restore_save(score: GmgfDemoScore, phase: DemoPhase) -> StringName:
 	_save_manager = GmgfSaveManager.new()
 	_save_manager.register_module(String(GmgfDemoScore.SERVICE), GmgfDemoScore.SCHEMA_VERSION)
+	if phase != null:
+		_save_manager.register_module(String(DemoPhase.SERVICE), DemoPhase.SCHEMA_VERSION)
 	var loaded: GmgfResult = _save_manager.load(_resolved_slot)
 	if not loaded.ok:
 		if loaded.code == &"file_open_failed" and not _save_manager.list_slots().has(_resolved_slot):
 			_save_on_exit = true
 		else:
 			_show_diagnostics("存档读取失败", loaded.errors)
-		return
+		return DemoPhase.IDLE
 
 	var diagnostics: Array[GmgfDiagnostic] = loaded.value["diagnostics"]
 	var modules: Dictionary = loaded.value["modules"]
-	if modules.has("demo.score"):
-		var restored: GmgfResult = score.restore(modules["demo.score"], _resolved_slot)
+	var initial: StringName = DemoPhase.IDLE
+	if phase != null and modules.has(String(DemoPhase.SERVICE)):
+		var checked: GmgfResult = phase.read_state(modules[String(DemoPhase.SERVICE)], _resolved_slot)
+		if not checked.ok:
+			checked.errors.append_array(diagnostics)
+			_show_diagnostics("存档读取失败", checked.errors)
+			return DemoPhase.IDLE
+		initial = checked.value
+	if modules.has(String(GmgfDemoScore.SERVICE)):
+		var restored: GmgfResult = score.restore(modules[String(GmgfDemoScore.SERVICE)], _resolved_slot)
 		if not restored.ok:
-			var errors: Array[GmgfDiagnostic] = restored.errors
-			errors.append_array(diagnostics)
-			_show_diagnostics("存档读取失败", errors)
-			return
+			restored.errors.append_array(diagnostics)
+			_show_diagnostics("存档读取失败", restored.errors)
+			return DemoPhase.IDLE
 	_save_on_exit = true
 	if not diagnostics.is_empty():
 		_show_diagnostics("存档读取提示", diagnostics)
+	return initial
+
+
+func _fail_start(heading: String, errors: Array[GmgfDiagnostic]) -> void:
+	_save_on_exit = false
+	start_result.ok = false
+	start_result.entry = null
+	start_result.errors.append_array(errors)
+	start_result.errors.append_array(_host.stop())
+	_show_diagnostics(heading, start_result.errors)
 
 
 func _show_diagnostics(heading: String, diagnostics: Array[GmgfDiagnostic]) -> void:
@@ -145,6 +179,12 @@ func _action() -> GmgfDemoAction:
 	return start_result.entry.get_service(GmgfDemoAction.SERVICE) as GmgfDemoAction
 
 
+func _phase() -> DemoPhase:
+	if start_result == null or start_result.entry == null:
+		return null
+	return start_result.entry.get_service(DemoPhase.SERVICE) as DemoPhase
+
+
 func _create_score(_context: GmgfModuleContext) -> GmgfModuleInstance:
 	_score_for_injection = GmgfDemoScore.new()
 	return _score_for_injection
@@ -164,7 +204,15 @@ func _create_action(context: GmgfModuleContext) -> GmgfModuleInstance:
 	return GmgfDemoAction.new(_score_for_injection, event_bus, definitions, _DEFINITION_ID)
 
 
+func _create_phase(_context: GmgfModuleContext) -> GmgfModuleInstance:
+	return DemoPhase.new(_score_for_injection, definitions, String(_DEFINITION_ID), get_tree())
+
+
 func _on_pressed() -> void:
+	var phase: DemoPhase = _phase()
+	if phase != null:
+		_show_phase_outcome(phase, phase.begin())
+		return
 	var result: GmgfActionResult = perform_action()
 	if result.ok:
 		_score_label.text = str(result.new_score)
@@ -174,3 +222,25 @@ func _on_pressed() -> void:
 
 func _on_action_completed(_event: GmgfEvent) -> void:
 	_status.text = "动作已完成"
+
+
+func _on_finish_pressed() -> void:
+	var phase: DemoPhase = _phase()
+	if phase != null:
+		_show_phase_outcome(phase, phase.finish())
+
+
+func _show_phase_outcome(phase: DemoPhase, result: GmgfResult) -> void:
+	_status.text = "" if result.ok else result.message
+	_sync_phase_controls(phase)
+
+
+func _sync_phase_controls(phase: DemoPhase) -> void:
+	_action_button.disabled = phase.current() != DemoPhase.IDLE
+	_finish_button.disabled = phase.current() != DemoPhase.ACTING
+
+
+func _on_phase_score_awarded(new_score: int) -> void:
+	_score_label.text = str(new_score)
+	if feature.get_flag(_SHOW_COMPLETION, true):
+		_status.text = "计分已提交"

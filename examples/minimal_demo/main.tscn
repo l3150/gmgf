@@ -28,6 +28,12 @@ custom_minimum_size = Vector2(0, 44)
 layout_mode = 2
 text = "完成动作"
 
+[node name="FinishButton" type="Button" parent="Controls"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+text = "结束流程"
+
 [node name="Status" type="RichTextLabel" parent="Controls"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 28)

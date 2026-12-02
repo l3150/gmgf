@@ -44,3 +44,14 @@ Phase 1 由项目负责人在 A06、A07 均通过后确认收口。
 | A09 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration2` | 索引命中两条定义，查询所得 `power` 与实际 JSON 一致。临时副本改变 `power` 后，新实例得分随之改变。每条定义路径在进程内只解析一次。 |
 | A10 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration2` | 场景退出写出 `user://saves/p2demo.json`，`demo.score` 信封包含分数和 `schema_version=1`。重存时保留 `gameplay.ghost` 的数据及版本。 |
 | A11 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration2` | 新宿主从同槽读回分数并显示在 UI。主档损坏时从备份恢复并显示错误摘要。双档损坏时仍可启动，Label 定位两个文件，退出保留损坏文件。 |
+
+## Phase 3 验收清单
+
+以下命令在仓库根执行，`$G` 使用同一锁定引擎。所有条目已通过。 [Phase 3 门禁证据](../evidence/PHASE3.md#最终门禁)
+
+| ID | 实际命令 | 通过判据 |
+|---|---|---|
+| A12 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=fsm` | 同一帧提交的三个请求在 `flush()` 前保持当前状态。消化时逐跳应用优先级与到达顺序，实际 `enter`、`exit` 顺序及六字段转换记录符合预期。 |
+| A13 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=fsm` | 当前状态通过 `current()` 查询。测试检查公开方法、属性及属性写入，确认外部无法直接修改当前状态。 |
+| A14 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=fsm_async` 和 `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration3` | 有效进入等待两帧后提交 registry 定义的分数。转换离开 `acting` 或宿主停机使旧 token 失效，恢复后的回调无法写分或发布计分结果。 |
+| A15 | `& $G --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=integration3` | 版本 1 的流程快照只含字符串状态 ID。新宿主直接启动到该状态并只调用一次 `enter`。还原 `acting` 时等待两帧，分数及异步活动均无变化。 |

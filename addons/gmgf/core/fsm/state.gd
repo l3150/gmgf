@@ -1,0 +1,32 @@
+class_name GmgfState
+extends RefCounted
+## 由调用方创建并登记到状态机的状态实例。
+
+## 请求目标状态的信号，由调用方按需要监听和映射到触发器。
+signal transition_requested(target_state: StringName)
+
+
+## 进入状态，接收本次进入的上下文。
+## 若需 await，挂起前捕获所属机器的 active_token()，恢复后校验才可写数据。
+func enter(_context: Variant) -> void:
+	pass
+
+
+## 退出状态，释放本次进入所持有的资源。
+func exit() -> void:
+	pass
+
+
+## 响应状态机的普通更新。
+func update(_delta: float) -> void:
+	pass
+
+
+## 响应状态机的物理更新。
+func physics_update(_delta: float) -> void:
+	pass
+
+
+## 检查当前上下文能否进入本状态，默认允许。
+func can_enter(_context: Variant) -> bool:
+	return true

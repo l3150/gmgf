@@ -150,3 +150,57 @@ Demo 装配根先启动两模块，再用 `GmgfDataLoader` 读取 `actions.json`
 `demo.action` 注入本轮的计分服务、通知通道、定义索引和 `definition_id`。执行时查询定义的 `power`，计分提交后发送原完成事件。按钮文案来自定义的 `label`。Phase 1 的 `score_per_action` 显式覆盖作用于本轮索引中的独立定义副本，JSON 解析缓存保持原值。完成提示开关及重复请求语义沿用 P1-05。
 
 `demo.score` 拥有计分状态，`snapshot()` 导出 `{"score": int}`，`restore(data, slot)` 只接受 0～100 的整数分数。装配根登记模块版本 1，在 UI 绑定前读取快照，退出时将快照交给本轮 `GmgfSaveManager`。作为主场景时使用 `demo` 槽位，嵌入宿主可用 `save_slot` 指定槽位，空槽使用实例内计分。无档从 0 开始，备份恢复会显示提示并在退出时重存。无法还原的档案保留原文件，界面展示诊断。未知模块由存档管理器保留。 [P2-04 门禁证据](../evidence/PHASE2.md)
+
+## P3-01 普通状态机
+
+`GmgfStateMachine` 是独立的 `RefCounted` 对象。调用方创建实例、登记状态和转换，并显式调用启动、帧更新和停止。状态登记、转换表、请求队列及运行状态均由各机器实例持有。唯一的框架依赖是 `GmgfResult` 和 `GmgfDiagnostic`。创建并启动实例即可启用，无全局配置或场景树依赖。
+
+`GmgfState` 提供 `enter(context)`、`exit()`、`update(delta)`、`physics_update(delta)` 和 `can_enter(context)`。默认 `can_enter` 返回 `true`，其他回调为空。状态负责在 `exit()` 释放本轮取得的资源。`transition_requested(target_state)` 信号未桥接，外部通过 `request`。异步进入和 token 见 [P3-02](#p3-02-异步失效与运行期生命周期)。
+
+`GmgfTransition.create(from_state, to_state, trigger, guard, priority)` 创建定义。守卫缺省为空，有守卫时接收实际上下文并返回 `bool`。优先级缺省为 0，数值越大越优先。`materialize(actual_context)` 生成包含 `from`、`to`、`trigger`、`guard`、`priority`、`context` 的字典。请求上下文为 `null` 时回退到定义的 `context`，缺省也为 `null`。守卫、目标的 `can_enter` 和 `enter` 使用同一个实际值。
+
+| 公共接口 | 行为 |
+|---|---|
+| `add_state(id, state) -> GmgfResult` | 登记非空 ID 及状态实例，重复 ID 保留原登记。 |
+| `add_transition(t, allow_self = false) -> GmgfResult` | 校验来源及目标。按来源、触发器和优先级判重。复制定义字段，自转换需要显式启用。 |
+| `start(initial, context = null) -> GmgfResult` | 调用初始状态的 `can_enter` 和 `enter`。成功后提交当前状态。 |
+| `request(trigger, context = null) -> GmgfResult` | 只入队。最多保留 8 个待处理请求。运行中和执行启动回调时可入队。 |
+| `flush() -> GmgfResult` | 消化调用开始时的请求。`value` 始终为本批已提交的六字段记录数组。批次有失败时，`code` 为首个失败码，`errors` 包含各失败的定位诊断。空队列返回成功和空数组。 |
+| `tick(delta) -> void` | 运行时先消化队列，再更新当时的当前状态。隐式消化及更新的诊断写入引擎日志。 |
+| `physics_tick(delta) -> void` | 将物理更新转发给当前状态，队列仍由 `flush` 或 `tick` 消化。 |
+| `current() -> StringName`、`is_running() -> bool` | 只读查询最后提交的当前状态及运行标志。停止时当前状态 ID 为空。 |
+| `history() -> Array` | 按提交顺序返回最近 32 条成功转换。返回的是记录字典副本，其中上下文沿用原值或引用。 |
+| `stop() -> GmgfResult` | 成功退出后清除当前状态和队列，保留状态、转换登记及历史，可用同一实例重启。重复停止成功。 |
+
+每次取出请求前，按当时的当前状态重新匹配。在可匹配的转换中优先处理最高优先级，同级按到达顺序。没有任何可匹配项时，按到达顺序取出请求并诊断。选中转换后依次调用守卫、目标 `can_enter`、来源 `exit` 和目标 `enter`。守卫或目标拒绝时，本次请求结束。成功的回调中新入队的请求留待下次消化，失败回调链产生的请求被丢弃。回调执行期间禁止重入启动、停止、登记或消化。
+
+稳定诊断码为 `no_state`、`duplicate_state`、`unknown_state`、`unknown_transition_state`、`self_transition_forbidden`、`duplicate_transition`、`not_running`、`no_matching_transition`、`guard_rejected`、`queue_full`、`state_error`。失败请求保持原有的已提交状态及历史，本批其他请求继续处理。目标进入报错时，尝试调用目标 `exit` 清理，并以原上下文重新进入来源。初始进入报错也尝试调用 `exit` 清理。回调造成的外部副作用由调用方管理，回调错误同时保留在引擎日志。验证见 [P3-01 门禁报告](../modules/P3-01-REPORT.md)。
+
+## P3-02 异步失效与运行期生命周期
+
+| 公共接口 | 行为 |
+|---|---|
+| `issue_token() -> int` | 从当前机器实例的计数器签发下一个正整数。显式调用只取得唯一值，活动 token 由生命周期提交。停止和重启沿用计数器。 |
+| `active_token() -> int` | 读取当前进入的 token。`enter()` 执行期间可捕获待提交值。其余时间在没有活动进入时返回 `0`。 |
+| `is_token_valid(token: int) -> bool` | 仅接受本机器当前已提交且尚未退出的非零 token。 |
+
+状态机在调用 `enter()` 前分配候选 token。状态可在第一次 `await` 前调用所属机器的 `active_token()`，把候选值保存到本次调用的局部变量。`enter()` 的同步部分成功返回或挂起时，状态机提交此 token。每次 `await` 恢复后，状态应以原机器和原 token 调用 `is_token_valid()`，校验通过才可写入数据。校验约束写入，已挂起的回调仍可恢复。释放等待与资源由状态负责。进入错误或清理期间，候选 token 失效。自转换、恢复时重新进入来源，以及同实例重启均签发新 token。
+
+机器在调用 `exit()` 前撤销当前 token。按照 Phase 3 契约，来源退出报错时 `flush()` 返回 `state_error` 并保留当前状态，其他待处理请求仍可执行。失败的 `stop()` 同样返回 `state_error` 并保留当前状态及原队列。两种情况下 `active_token()` 均为 `0`，之后一次成功的进入会发布新 token。正常停止清空当前状态和待处理请求，重复停止成功。守卫返回 `false` 时报告 `guard_rejected`。守卫抛错时报告 `state_error`，本次转换按拒绝处理，活动 token 保持有效。
+
+由调用方每普通帧驱动一次 `tick(delta)`，每物理帧驱动一次 `physics_tick(delta)`。`tick()` 先消化本批请求，再调用当前状态的一次 `update(delta)`。`physics_tick()` 只调用当前状态的一次 `physics_update(delta)`。更新回调的同步执行抛错时，机器记录含状态 ID 和回调名的 `state_error`，丢弃错误回调产生的请求，并允许下一轮继续。挂起后恢复的脚本由引擎执行，其错误由状态自身处理并保留在引擎日志。停机时两种驱动均直接返回。验证见 [P3-02 门禁报告](../modules/P3-02-REPORT.md)。
+
+## P3-03 演示流程与存档
+
+`demo.phase` 由宿主装配并持有每轮独立的 `GmgfStateMachine`。打开 `examples/minimal_demo/phase_demo.tscn`，其 Profile 装配 `demo.score`、`demo.action`、`demo.phase`。流程清单硬依赖 `demo.score`。装配根另外注入本轮动作定义 registry、所选动作 ID 和 `SceneTree`；按钮显式调用流程服务。`phase_profile.tres` 可用 `demo.phase=false` 关闭，关闭时动作按钮使用原计分入口。默认项目主场景使用双模块 Profile。
+
+| 宿主流程 API | 行为 |
+|---|---|
+| `start(initial) -> GmgfResult` | 装配根完成数据加载和读档后调用。状态机直接进入指定状态，重复启动由状态机拒绝，已释放实例返回 `not_running`。 |
+| `begin()`、`finish() -> GmgfResult` | 请求入队后显式 `flush()`。开始需要 registry 中存在所选动作，完成需要所选定义的 `power >= 3`。守卫拒绝报告 `guard_rejected`，返回当前转换批次的诊断。 |
+| `current() -> StringName`、`enter_trace() -> PackedStringArray` | 查询已提交状态 ID 及实际进入顺序。进入顺序返回副本。 |
+| `snapshot() -> Dictionary`、`read_state(data, slot) -> GmgfResult` | 导出字符串 ID，回读时校验类型和已登记 ID。无效数据报告 `invalid_phase_state`，位置为槽位及 `modules["demo.phase"].data.state`。 |
+
+动作按钮从 `idle` 触发 `acting`，进入时查询该定义的分值并捕获 token。等待两次 `process_frame` 后，先验证 token，再通过 `demo.score.add()` 写入。有效提交通过 `score_awarded` 通知标签更新。越过计分上限时分数保留原值。提前完成或停机撤销 token，恢复后的回调通过 `award_blocked` 报告拦截。宿主停机先停止机器，再释放注入依赖。
+
+流程场景默认使用 `phase_demo` 槽。退树时保存 `modules["demo.phase"].data.state` 和信封中的 `schema_version=1`。快照的数据字典只含 `state`，可取 `idle`、`acting` 或 `finished`。回读通过无动作上下文的 `start()` 调用对应 `enter` 一次，因此 `acting` 还原后可以按 registry 规则完成，挂起计分不会恢复。只有计分的旧档从 `idle` 开始；无效状态档显示诊断、从初始状态启动并保留原文件；关闭流程时 SaveManager 将该快照作为未知模块保留。 [Phase 3 门禁证据](../evidence/PHASE3.md)

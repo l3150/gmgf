@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="GmgfProfile" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://addons/gmgf/core/config/profile.gd" id="1"]
+[ext_resource type="Script" path="res://addons/gmgf/core/manifest/module.gd" id="2"]
+[ext_resource type="Resource" path="res://examples/minimal_demo/modules/action.tres" id="3"]
+[ext_resource type="Resource" path="res://examples/minimal_demo/modules/score.tres" id="4"]
+[ext_resource type="Resource" path="res://examples/minimal_demo/modules/phase.tres" id="5"]
+
+[resource]
+script = ExtResource("1")
+modules = Array[ExtResource("2")]([ExtResource("3"), ExtResource("4"), ExtResource("5")])
+name = "状态机演示"

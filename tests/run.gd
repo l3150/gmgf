@@ -7,7 +7,7 @@ const EventsSuite = preload("res://tests/unit/events/events_suite.gd")
 const DemoSuite = preload("res://tests/integration/demo/demo_suite.gd")
 const CompatSuite = preload("res://tests/compatibility/compat_suite.gd")
 # data 会清空全局加载缓存，须在任何 Demo 宿主读取定义前运行。
-const SUITES: Array[String] = ["probe", "assembly", "lifecycle", "events", "schema", "data", "demo", "compat", "save", "integration2"]
+const SUITES: Array[String] = ["probe", "assembly", "lifecycle", "events", "schema", "data", "demo", "compat", "save", "integration2", "fsm", "fsm_async", "integration3"]
 
 
 class ScriptErrorLogger extends Logger:
@@ -90,6 +90,13 @@ func _run_suite(suite: String) -> void:
 		"integration2":
 			var earlier_passes: int = _pass if _suite_argument() == "all" else -1
 			preload("res://tests/integration/p2/integration_suite.gd").run(self, _record, earlier_passes)
+		"fsm":
+			preload("res://tests/unit/fsm/fsm_suite.gd").run(_record)
+		"fsm_async":
+			await preload("res://tests/unit/fsm_async/fsm_async_suite.gd").run(self, _record)
+		"integration3":
+			var earlier_passes: int = _pass if _suite_argument() == "all" else -1
+			await preload("res://tests/integration/p3/integration_suite.gd").run(self, _record, earlier_passes)
 		_:
 			_record(false, "未知 suite：%s" % suite)
 	if _pass + _fail == previous_count:
