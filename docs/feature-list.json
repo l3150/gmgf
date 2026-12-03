@@ -495,12 +495,19 @@
         "成功释放后进入冷却并按配置扣除消耗"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F025",
         "F026"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 2985,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T15:01:09Z"
+      }
     },
     {
       "id": "F028",

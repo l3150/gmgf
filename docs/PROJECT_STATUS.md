@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F027 已实现，全量与兼容门禁通过**。`gameplay.ability` 提供每个施放者独立的整数余额和冷却，显式注入游戏时钟和可选目标校验器。F027-A1 冷却拒绝时返回 `cooldown` 和 `2.5` 秒。F027-A2 非法目标返回 `invalid_target`，两项余额保持 `8` 和 `5`。F027-A3 成功后两项余额从 `11` 和 `2` 降到 `8` 和 `0`，冷却为 `6.0` 秒。宿主按需创建组件，并在停用时释放余额、冷却和依赖引用。宿主在收到成功结果后调用伤害或效果逻辑。新增接口只使用运行时状态，兼容既有调用和存档。 [技能契约](../addons/gmgf/gameplay/ability/README.md) · [复核断言](../tests/unit/ability/ability_suite.gd)
+
+Windows x64 build 26300／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`ability` 通过 37 条，`all` 通过 2985 条（比工作区基线 2948 多 37，比要求的 2911 多 74），`compat` 通过 10 条。三项均为 0 失败、0 跳过、退出 0。全量日志重现已有探针输出。验证覆盖 Windows 无头执行，独立复核入口为 `ability` 的 F027-A1 至 A3。
+
 更新日期为 2026-12-03。**F049 已实现，全量与兼容门禁通过**。属性集、生命组件、伤害管线和效果容器新增 `bind_events(bus)`，由宿主在装配时注入共享总线，缺省继续使用私有总线。共享总线实测收到属性变化、生命变化、死亡、伤害结算和效果结束，统一编号为 1 至 5。组件释放后，四组订阅捕获的弱引用均失效，宿主和另一属性集仍可收取事件。注入 `null` 返回 `ERR_INVALID_PARAMETER`，注入已关闭的总线返回 `ERR_UNAVAILABLE`。总线新增按发布者订阅和关闭接口。原有结算、事件载荷与存档契约兼容。 [注入契约](../addons/gmgf/gameplay/event_bus_injection/README.md) · [复核断言](../tests/integration/event_bus_injection/event_bus_injection_suite.gd)
 
 Windows x64 build 26300／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=all` 和 `--suite=compat`，实测 `all` 通过 2948 条（基线 2911 条，新增 37 条），`compat` 通过 10 条，均为 0 失败、0 跳过、退出 0。全量日志重现基线中的探针错误输出。当前验证覆盖 Windows 无头运行，复核入口为 `event_bus_injection` 的 F049-A1 至 A4。
