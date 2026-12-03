@@ -2,6 +2,7 @@ extends SceneTree
 
 const Workloads = preload("res://tests/support/bench_fixtures/workloads.gd")
 const OUTPUT_DIR: String = "res://docs/evidence/bench"
+const SNAPSHOTS_TO_KEEP: int = 10
 
 
 func _initialize() -> void:
@@ -42,7 +43,27 @@ func _run() -> void:
 		quit(1)
 		return
 	var written: bool = _write_report(archive_path, source) and _write_report(OUTPUT_DIR.path_join("latest.json"), source)
-	quit(0 if written else 1)
+	quit(0 if written and _prune_snapshots() else 1)
+
+
+func _prune_snapshots() -> bool:
+	var directory: DirAccess = DirAccess.open(OUTPUT_DIR)
+	if directory == null:
+		printerr("无法读取基准报告目录 %s，错误 %s。" % [OUTPUT_DIR, error_string(DirAccess.get_open_error())])
+		return false
+	var timestamped: RegEx = RegEx.create_from_string("^[0-9]{8}-[0-9]{6}\\.json$")
+	var snapshots: PackedStringArray = []
+	for filename: String in directory.get_files():
+		if timestamped.search(filename) != null:
+			snapshots.append(filename)
+	snapshots.sort()
+	for index: int in range(snapshots.size() - SNAPSHOTS_TO_KEEP):
+		var filename: String = snapshots[index]
+		var removed: Error = directory.remove(filename)
+		if removed != OK and directory.file_exists(filename):
+			printerr("无法删除旧基准快照 %s，错误 %s。" % [filename, error_string(removed)])
+			return false
+	return true
 
 
 func _write_report(path: String, source: String) -> bool:

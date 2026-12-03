@@ -1,0 +1,27 @@
+[gd_resource type="Resource" script_class="GmgfProfile" load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://addons/gmgf/core/config/profile.gd" id="1"]
+[ext_resource type="Script" path="res://addons/gmgf/core/manifest/module.gd" id="2"]
+
+[sub_resource type="Resource" id="Battle"]
+script = ExtResource("2")
+id = "vis.battle"
+version = "0.1.0"
+provides = PackedStringArray("vis.battle")
+
+[sub_resource type="Resource" id="Reaction"]
+script = ExtResource("2")
+id = "vis.reaction"
+version = "0.1.0"
+provides = PackedStringArray("vis.reaction")
+
+[sub_resource type="Resource" id="Score"]
+script = ExtResource("2")
+id = "vis.score"
+version = "0.1.0"
+provides = PackedStringArray("vis.score")
+
+[resource]
+script = ExtResource("1")
+modules = Array[ExtResource("2")]([SubResource("Battle"), SubResource("Reaction"), SubResource("Score")])
+name = "可见 Demo"

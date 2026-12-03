@@ -1,5 +1,5 @@
 extends Control
-## 装配可见演示的状态、原生动画和可选截图序列。
+## 装配可见演示的状态、原生动画、Inspector 和可选截图序列。
 
 ## 发布已提交的状态 ID，供动画桥消费。
 signal state_changed(state_id: StringName)
@@ -16,18 +16,32 @@ const SEQUENCE_STEP: float = 1.0 / 60.0
 const STABLE_FRAMES: int = 12
 const MAX_STEP_FRAMES: int = 120
 const HIT_SECONDS: float = 0.6
+const BattleModule = preload("res://examples/visual_demo/modules/battle.gd")
+const ReactionModule = preload("res://examples/visual_demo/modules/reaction.gd")
+const ScoreModule = preload("res://examples/visual_demo/modules/score.gd")
+const DEFAULT_PROFILE: GmgfProfile = preload("res://examples/visual_demo/modules/default_profile.tres")
+const STATE_TOPIC: StringName = &"vis.state_changed"
+const SCORE_TOPIC: StringName = &"vis.score_changed"
+const INSPECTOR_MARGIN: float = 16.0
+const STAGE_CLEARANCE: float = 8.0
+
+## 启动时读取。战斗和反应栈为必需服务，计分可以禁用。
+@export var module_profile: GmgfProfile = DEFAULT_PROFILE
 
 @onready var _facing: Node2D = $Stage/Facing
+@onready var _square: Polygon2D = $Stage/Facing/Character/Square
 @onready var _hud: Label = $HUD
 @onready var _tree: AnimationTree = $AnimationTree
 
-var _battle: GmgfStateMachine = GmgfStateMachine.new()
-var _reactions: GmgfStackMachine = GmgfStackMachine.new()
+var _host: GmgfModuleHost = GmgfModuleHost.new()
+var _start_result: GmgfStartResult
+var _battle: GmgfStateMachine
+var _reactions: GmgfStackMachine
+var _score: ScoreModule
 var _bridge: GmgfAnimationBridge
 var _sink: GmgfAnimationTreeSink
 var _published_state: StringName = &""
 var _hit_remaining: float = 0.0
-var _score: int = 0
 var _input_action: StringName = &""
 var _direction: int = 1
 var _sequence: PackedStringArray
@@ -35,6 +49,12 @@ var _sequence_index: int = 0
 var _step_frames: int = 0
 var _stable_frames: int = 0
 var _capture: bool = false
+var _capture_inspector: bool = false
+var _bus: GmgfEventBus = GmgfEventBus.new()
+var _inspector_model: GmgfInspectorModel = GmgfInspectorModel.new()
+var _inspector_panel: GmgfInspectorPanel
+var _inspector_surface: Panel
+var _inspector_tokens: Array[int] = []
 
 
 func _ready() -> void:
@@ -43,43 +63,100 @@ func _ready() -> void:
 	if not _sink.is_ready() or _bridge.bind(self) != OK:
 		_fail("无法绑定动画桥")
 		return
-	if _configure_states():
+	if _start_modules():
+		_start_inspector()
 		advance_frame(0.0)
 		if is_processing():
 			_start_sequence(OS.get_cmdline_user_args())
+			if _inspector_panel.visible:
+				_print_inspector_layout()
 
 
 func _exit_tree() -> void:
+	for token: int in _inspector_tokens:
+		_bus.unsubscribe(token)
+	_inspector_tokens.clear()
 	if _bridge != null:
 		_bridge.unbind()
-	_reactions.stop()
-	_battle.stop()
+	for diagnostic: GmgfDiagnostic in _host.stop():
+		printerr("可见 Demo 模块停止 [%s] %s：%s" % [
+			diagnostic.code, diagnostic.subject, diagnostic.message,
+		])
+	_battle = null
+	_reactions = null
+	_score = null
 
 
-func _configure_states() -> bool:
-	var rounds: GmgfStateMachine = GmgfStateMachine.new()
-	var steps: GmgfStateMachine = GmgfStateMachine.new()
-	var battle: GmgfState = GmgfState.new()
-	var round_state: GmgfState = GmgfState.new()
-	var configured: Array[GmgfResult] = [
-		steps.add_state(&"active", GmgfState.new()),
-		round_state.set_child_machine(steps, &"active"),
-		rounds.add_state(&"round", round_state),
-		battle.set_child_machine(rounds, &"round"),
-		_battle.add_state(&"battle", battle),
-		_battle.add_state(&"standby", GmgfState.new()),
-		_battle.add_transition(GmgfTransition.create(&"battle", &"standby", &"toggle")),
-		_battle.add_transition(GmgfTransition.create(&"standby", &"battle", &"toggle")),
-		_reactions.add_state(&"active", GmgfState.new()),
-		_reactions.add_state(&"move", GmgfState.new()),
-		_reactions.add_state(&"hit", GmgfState.new()),
-		_reactions.add_transition(GmgfTransition.create(&"active", &"move", &"move")),
-		_reactions.add_transition(GmgfTransition.create(&"move", &"active", &"idle")),
+func _start_modules() -> bool:
+	var factories: Dictionary = {
+		BattleModule.SERVICE: func(_context: GmgfModuleContext) -> GmgfModuleInstance: return BattleModule.new(),
+		ReactionModule.SERVICE: func(_context: GmgfModuleContext) -> GmgfModuleInstance: return ReactionModule.new(),
+		ScoreModule.SERVICE: func(_context: GmgfModuleContext) -> GmgfModuleInstance: return ScoreModule.new(),
+	}
+	var configured: Error = _host.configure(module_profile, factories)
+	if configured != OK:
+		_fail("无法配置模块宿主：%s" % error_string(configured))
+		return false
+	_start_result = _host.start()
+	if not _start_result.ok:
+		for diagnostic: GmgfDiagnostic in _start_result.errors:
+			printerr("[%s] %s：%s" % [diagnostic.code, diagnostic.subject, diagnostic.message])
+		_fail("模块宿主启动失败")
+		return false
+	_battle = _start_result.entry.get_service(BattleModule.SERVICE) as GmgfStateMachine
+	_reactions = _start_result.entry.get_service(ReactionModule.SERVICE) as GmgfStackMachine
+	_score = _start_result.entry.get_service(ScoreModule.SERVICE) as ScoreModule
+	if _battle == null or _reactions == null:
+		_fail("Profile 缺少战斗状态机或反应栈服务")
+		return false
+	return true
+
+
+func _start_inspector() -> void:
+	_inspector_model.set_module_count(_start_result.started.size())
+	_inspector_tokens = [
+		_bus.subscribe(STATE_TOPIC, _observe_event),
+		_bus.subscribe(SCORE_TOPIC, _observe_event),
 	]
-	for result: GmgfResult in configured:
-		if not _check(result):
-			return false
-	return _check(_battle.start(&"battle")) and _check(_reactions.start(&"active"))
+	print("VISUAL_INSPECTOR topics=", [STATE_TOPIC, SCORE_TOPIC])
+	_inspector_panel = GmgfInspectorPanel.new(_inspector_model)
+	_inspector_panel.name = &"InspectorPanel"
+	add_child(_inspector_panel)
+	_inspector_surface = _inspector_panel.get_node("Inspector") as Panel
+	resized.connect(_layout_inspector)
+	_layout_inspector()
+
+
+func _observe_event(event: GmgfEvent) -> void:
+	_inspector_model.record_event(event.name, &"VisualDemo")
+
+
+func _layout_inspector() -> void:
+	# 角色的呼吸缩放可越过视口中线，面板底边在中线上再留出间距。
+	var available_width: float = maxf(0.0, size.x - 2.0 * INSPECTOR_MARGIN)
+	var available_height: float = maxf(0.0, size.y * 0.5 - INSPECTOR_MARGIN - STAGE_CLEARANCE)
+	var panel_size: Vector2 = _inspector_surface.size
+	var fit: float = minf(1.0, minf(available_width / panel_size.x, available_height / panel_size.y))
+	_inspector_surface.scale = Vector2.ONE * fit
+	_inspector_surface.position = Vector2(size.x - panel_size.x * fit - INSPECTOR_MARGIN, INSPECTOR_MARGIN)
+
+
+## 返回角色多边形在视口坐标中的包围盒，包含朝向和动画位移、缩放。
+func character_rect() -> Rect2:
+	var vertices: PackedVector2Array = _square.polygon
+	var transform_to_viewport: Transform2D = _square.get_global_transform_with_canvas()
+	var bounds: Rect2 = Rect2(transform_to_viewport * vertices[0], Vector2.ZERO)
+	for vertex: Vector2 in vertices:
+		bounds = bounds.expand(transform_to_viewport * vertex)
+	return bounds
+
+
+func _print_inspector_layout() -> bool:
+	var panel_rect: Rect2 = _inspector_surface.get_global_transform_with_canvas() * Rect2(Vector2.ZERO, _inspector_surface.size)
+	var actor_rect: Rect2 = character_rect()
+	var overlaps: bool = panel_rect.intersects(actor_rect)
+	print("VISUAL_INSPECTOR panel_rect=%s character_rect=%s overlap=%s" % [panel_rect, actor_rect, overlaps])
+	return not overlaps
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -109,6 +186,7 @@ func _process(delta: float) -> void:
 
 ## 推进一帧。键盘、脚本序列与无头测试使用同一组状态命令。
 func advance_frame(delta: float, action: StringName = &"", direction: int = 1) -> void:
+	var score_before: int = _score.value() if _score != null else 0
 	var was_hit: bool = _hit_remaining > 0.0
 	if not _apply_action(action, direction):
 		return
@@ -121,7 +199,8 @@ func advance_frame(delta: float, action: StringName = &"", direction: int = 1) -
 	var state_id: StringName = _reactions.top()
 	if state_id.is_empty():
 		state_id = _battle.active_path()
-	if state_id != _published_state:
+	var changed: bool = state_id != _published_state
+	if changed:
 		_published_state = state_id
 		state_changed.emit(state_id)
 		for diagnostic: GmgfDiagnostic in _bridge.flush():
@@ -133,9 +212,17 @@ func advance_frame(delta: float, action: StringName = &"", direction: int = 1) -
 	_tree.advance(delta)
 	var stack: Array[StringName] = _reactions.snapshot()
 	var stack_text: String = "-" if stack.is_empty() else " → ".join(PackedStringArray(stack))
+	var score: int = _score.value() if _score != null else 0
 	_hud.text = "HFSM 路径  %s\n反应栈  %s\n分数  %d\n动画节点  %s" % [
-		_battle.active_path(), stack_text, _score, _sink.current_state(),
+		_battle.active_path(), stack_text, score, _sink.current_state(),
 	]
+	if changed and _bus.publish(STATE_TOPIC, {"state": state_id}) != OK:
+		_fail("无法发布已提交的状态")
+		return
+	if score != score_before and _bus.publish(SCORE_TOPIC, {"score": score}) != OK:
+		_fail("无法发布已提交的分数")
+		return
+	_inspector_panel.refresh()
 
 
 func _apply_action(action: StringName, direction: int) -> bool:
@@ -160,7 +247,8 @@ func _apply_action(action: StringName, direction: int) -> bool:
 			if top == &"active":
 				if not _change_reaction(action):
 					return false
-				_score += 1
+				if _score != null:
+					_score.add_point()
 		&"idle":
 			if top == &"move":
 				return _change_reaction(action)
@@ -228,6 +316,8 @@ func _start_sequence(arguments: PackedStringArray) -> void:
 		_fail("无法创建截图目录 %s，错误码 %d" % [CAPTURE_DIRECTORY, error])
 		return
 	_capture = true
+	_capture_inspector = "--inspector" in arguments
+	_inspector_panel.visible = _capture_inspector
 
 
 func _advance_sequence() -> void:
@@ -246,7 +336,7 @@ func _advance_sequence() -> void:
 	else:
 		_stable_frames = 0
 	if _stable_frames == STABLE_FRAMES:
-		if _capture:
+		if _capture and (not _capture_inspector or _sequence_index == _sequence.size() - 1):
 			set_process(false)
 			RenderingServer.frame_post_draw.connect(_save_capture, CONNECT_ONE_SHOT)
 		else:
@@ -256,7 +346,11 @@ func _advance_sequence() -> void:
 
 
 func _save_capture() -> void:
-	var path: String = "%s/%s.png" % [CAPTURE_DIRECTORY, _sequence[_sequence_index]]
+	if _capture_inspector and (not _inspector_panel.visible or not _print_inspector_layout()):
+		_fail("截图要求 Inspector 可见且不遮挡角色")
+		return
+	var filename: String = "inspector" if _capture_inspector else _sequence[_sequence_index]
+	var path: String = "%s/%s.png" % [CAPTURE_DIRECTORY, filename]
 	var image: Image = get_viewport().get_texture().get_image()
 	if image == null or image.is_empty():
 		_fail("窗口未返回可保存的像素：%s" % path)
@@ -265,6 +359,7 @@ func _save_capture() -> void:
 	if error != OK:
 		_fail("save_png 失败，路径 %s，错误码 %d" % [path, error])
 		return
+	print("VISUAL_CAPTURE saved=%s.png" % filename)
 	_finish_step()
 
 
@@ -288,6 +383,7 @@ func _check(result: GmgfResult) -> bool:
 
 
 func _fail(message: String) -> void:
+	_inspector_model.record_error(&"visual_demo_failed")
 	set_process(false)
 	printerr("可见 Demo：", message)
 	get_tree().quit(1)

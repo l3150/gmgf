@@ -376,3 +376,23 @@ Sequence 与 Selector 各自保存当前子节点的下标。推进使用显式�
 | `param_missing` | 树未声明请求的参数，定位字段为完整参数路径。 |
 
 适配器沿用动画桥的两个 sink 方法，桥接调用的失败可通过 `sink.errors()` 查询。待交付通知由调用方在断开桥接时清理。 [P6-01 门禁报告](../modules/P6-01-REPORT.md)
+
+## P7-02 Runtime Inspector
+
+`GmgfInspectorModel` 为单个运行会话保存诊断数据，可独立于场景树使用。调用方创建实例，提供已提交的事件、模块数和异常，负责会话结束时清空或释放实例。启用方式是显式创建和接线。事件订阅由调用方持有 token 并在结束时解除。
+
+| 公共接口 | 行为 |
+|---|---|
+| `GmgfInspectorModel.new(capacity: int = 200, clock: Callable = Callable())` | 容量最小为 1。默认使用 `Time.get_ticks_usec()`。可传入有效的无参时钟，返回同一时间基准下的单调微秒数，时钟对象由调用方持有。 |
+| `set_module_count(n: int)`、`module_count() -> int` | 设置及读取当前运行模块数。负数按 0 处理。 |
+| `record_event(topic: StringName, source: StringName, tick_us: int = -1)` | 将事件追加到环形缓冲，满时覆盖最旧条目。非负时间戳直接写入，负值读取时钟。序号从 1 开始，按写入顺序递增。 |
+| `record_error(code: StringName)`、`error_count() -> int` | 每调用一次便累计一个异常，包括重复错误码。异常计数独立于事件总量。 |
+| `events_total() -> int`、`overwrites() -> int` | 分别返回本会话累计收到的事件数和因容量被覆盖的事件数。 |
+| `events_per_second(window_us: int = 1_000_000) -> int` | 返回仍保留且时间戳落在 `(当前时刻 - 窗口, 当前时刻]` 的条数。非正窗口返回 0。窗口内发生覆盖时，读数至多为容量。 |
+| `timeline() -> Array[Dictionary]` | 返回按写入顺序从旧到新排列的副本。每条含 `seq`、`topic`、`source`、`tick_us`。返回的数组和条目均可独立修改。 |
+| `snapshot() -> Dictionary` | 返回 `modules`、`events_total`、`eps`、`errors`、`timeline_size`、`overwrites`、`capacity`。其中 `eps` 使用默认一秒窗口。 |
+| `clear()` | 清空计数和时间线，保留容量和时钟，下次记录从序号 1 开始。 |
+
+`GmgfInspectorPanel` 是调用方可添加到场景中的 `CanvasLayer`。用 `new(model)` 或 `bind(model)` 绑定查询并立即显示读数。调用方持有 model 并显式调用 `refresh()`，面板显示三项计数和最近五条事件，顺序由旧到新。每行显示序号、主题、来源。传入 `null` 可解除绑定。绑定缺失或 model 已释放时，面板显示 `-` 并清空旧的时间线文字。
+
+面板依赖 model 的查询接口与 Godot 内置控件，事件采集由调用方装配。 [P7-02 门禁报告](../modules/P7-02-REPORT.md)

@@ -254,10 +254,9 @@ func _roundtrip(index: int, manager: GmgfSaveManager, slots: PackedStringArray, 
 
 
 func _inspector_record(iters: int) -> int:
-	var context: GmgfModuleContext = GmgfModuleContext.new()
-	return _measure(iters, func(_index: int) -> bool:
-		context.diagnostics.append(GmgfDiagnostic.new(&"bench_record", "基准记录", "bench.event"))
-		if context.diagnostics.size() > 32:
-			context.diagnostics.pop_front()
+	var model: GmgfInspectorModel = GmgfInspectorModel.new()
+	var elapsed_us: int = _measure(iters, func(_index: int) -> bool:
+		model.record_event(&"bench.record", &"bench")
 		return true
 	)
+	return elapsed_us if model.events_total() == iters else -1

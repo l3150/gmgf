@@ -18,7 +18,9 @@ allmin_of(){ case "$1" in 01) echo 1648 ;; 02) echo 1688 ;; 03) echo 1713 ;; esa
 num() { sed -n "s/.*$1=\\([0-9]*\\).*/\\1/p" | tail -1; }
 
 run_suite() {
-  local suite="$1" log="$LOGDIR/gate-$suite.log"
+  local suite="$1"
+  local log="$LOGDIR/gate-$suite.log"
+  checked_logs["$log"]=1
   "$GODOT" --headless --path "$PARENT" -s res://tests/run.gd -- --suite="$suite" > "$log" 2>&1
   SET_EXIT=$?
   SUMM=$(grep -h "^SUMMARY " "$log" | tail -1)
@@ -42,6 +44,7 @@ check() {
 "$GODOT" --headless --path "$PARENT" --import > "$LOGDIR/import.log" 2>&1
 echo "import exit=$?"
 
+declare -A checked_logs=()
 for pkg in 01 02 03; do
   [ "$pkg" \< "$START" ] && continue
   sheet="$ROOT/tasks/P7-$pkg.md"
@@ -66,6 +69,7 @@ $(cat "$sheet")"
   fi
 
   gate_ok=1
+  checked_logs=()
   check "$suite" "$(min_of "$pkg")" || gate_ok=0
   ssumm="$SUMM"
 
@@ -105,7 +109,7 @@ $(cat "$sheet")"
   fi
 
   printf '| P7-%s | %s | exit=%s | %s | %s | %s |\n' "$pkg" "$crc" "$([ $gate_ok -eq 1 ] && echo 0 || echo 1)" "${ssumm:-无}" "${asumm:-无}" "$(date '+%F %T')" >> "$LEDGER"
-  grep -hE "^SUMMARY" "$LOGDIR"/gate-*.log | tail -4
+  grep -hE "^SUMMARY" "${!checked_logs[@]}"
 
   if [ $gate_ok -ne 1 ] || [ "$crc" -ne 0 ]; then
     echo "P7-$pkg 门禁未过，停止链（后续包依赖它）"; exit 1

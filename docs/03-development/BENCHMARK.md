@@ -35,7 +35,7 @@ $G = 'C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe'
 | `save_roundtrip` | 把单模块快照写入新槽位，再读取并核对值 | 100 | 329.92 | 3299.23 |
 | `inspector_record` | 在模块上下文中追加一条 `GmgfDiagnostic`，保留最近 32 条 | 100000 | 230.43 | 2.30 |
 
-`data_load` 每次只清除本夹具的加载缓存，整个 1000 条批次计为一次操作。`save_roundtrip` 在隔离的 `user://` 临时目录读写真实文件，新槽位走首次写入路径。`inspector_record` 当前使用现有诊断路径，Inspector model 的实测留给 P7-02。
+`data_load` 每次只清除本夹具的加载缓存，整个 1000 条批次计为一次操作。`save_roundtrip` 在隔离的 `user://` 临时目录读写真实文件，新槽位走首次写入路径。表中的 `inspector_record` 是 P7-01 的诊断列表负载，真实 model 的数据见本页 P7-02 结果。
 
 ## 上限为什么分档
 
@@ -96,3 +96,16 @@ SUMMARY suite=all pass=1743 fail=3 skip=0
 `bench` 和 `all` 各复测两轮，均有 11 项且名称集合 `diff = 0`。四轮 `BENCH_GATE` 的最慢门禁项均为 `save_roundtrip`。`bench` 两轮耗时 2,477.44 和 2,616.73 µs，`all` 两轮耗时 2,409.96 和 2,268.76 µs。
 
 边界探针确认耗时达到 500、5,000 和 20,000 µs 时，对应档位均报失败并打印上限，低于各自上限时通过。冷启动在探针中取 30,000 µs，仍仅记录。
+
+## P7-02 Runtime Inspector 复测
+
+`inspector_record` 现在测量 `GmgfInspectorModel.record_event()`。每轮新建默认容量 200 的 model，在计时区内记录 100,000 条带引擎时间戳的事件，覆盖满环后继续写入。计时结束后核对累计写入数。其余指标、三轮取中位数和分档上限沿用现有门禁。
+
+2026-12-03 在 Windows 上用 Godot `4.5.stable.official.876b29033` 运行 `--suite=all`，其中两个独立基准进程均退出 0。两次均得到完整 11 项，名称集合 `diff = 0`，每份运行报告与对应的 UTC 归档一致。
+
+| 基准进程 | `inspector_record` 中位数（ms） | `inspector_record`（µs/次） | 最慢门禁项 `save_roundtrip`（µs/次） | 归档 |
+|---|---:|---:|---:|---|
+| 1 | 123.028 | 1.23028 | 2,729.64 | [10:34:08 UTC](../evidence/bench/20261203-103408.json) |
+| 2 | 121.457 | 1.21457 | 2,738.94 | [10:34:34 UTC](../evidence/bench/20261203-103434.json) |
+
+两次 Inspector 记录都低于 500 µs/次。第二次报告写入 [latest.json](../evidence/bench/latest.json)。P7-01 的同名指标使用了不同的写入路径，历史数据保留供查证。
