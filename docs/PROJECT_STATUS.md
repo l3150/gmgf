@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F028 已实现，全量与兼容门禁通过**。`gameplay.turn` 由宿主按需创建并配置单场对局的参与者顺序，支持常规回合、跳过、额外回合、同步插入行动和轮次查询。F028-A1 实测常规末位结束后回到 `first`，轮次 `1 → 2`。F028-A2 实测跳过首位和末位都保留轮次 `1`。F028-A3 实测 `insert_a`、`insert_b` 按入队顺序在当前回合退出之后、下一个回合就绪之前执行。宿主停用时调用 `dispose()`，取消待执行工作并释放行动引用。组件可独立运行，兼容现有调用与存档。 [回合契约](../addons/gmgf/gameplay/turn/README.md) · [复核断言](../tests/unit/turn/turn_suite.gd)
+
+Windows 11 x64 build 26300／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`turn` 通过 36 条，`all` 通过 3021 条（比实测基线 2985 多 36，比要求参照的 2911 多 110），`compat` 通过 10 条。三项均为 0 失败、0 跳过、退出 0。全量日志重现已有探针及守卫诊断。验证覆盖 Windows 无头执行，其他平台和图形模式未运行。独立复核入口为 `turn` 的 F028-A1 至 A3。
+
 更新日期为 2026-12-03。**F027 已实现，全量与兼容门禁通过**。`gameplay.ability` 提供每个施放者独立的整数余额和冷却，显式注入游戏时钟和可选目标校验器。F027-A1 冷却拒绝时返回 `cooldown` 和 `2.5` 秒。F027-A2 非法目标返回 `invalid_target`，两项余额保持 `8` 和 `5`。F027-A3 成功后两项余额从 `11` 和 `2` 降到 `8` 和 `0`，冷却为 `6.0` 秒。宿主按需创建组件，并在停用时释放余额、冷却和依赖引用。宿主在收到成功结果后调用伤害或效果逻辑。新增接口只使用运行时状态，兼容既有调用和存档。 [技能契约](../addons/gmgf/gameplay/ability/README.md) · [复核断言](../tests/unit/ability/ability_suite.gd)
 
 Windows x64 build 26300／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`ability` 通过 37 条，`all` 通过 2985 条（比工作区基线 2948 多 37，比要求的 2911 多 74），`compat` 通过 10 条。三项均为 0 失败、0 跳过、退出 0。全量日志重现已有探针输出。验证覆盖 Windows 无头执行，独立复核入口为 `ability` 的 F027-A1 至 A3。

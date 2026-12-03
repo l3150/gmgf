@@ -51,7 +51,7 @@
 | `gameplay.ability` | 施放前目标与余额检查、提交扣费及游戏时间冷却 | F027，显式注入时间服务和可选目标校验器，[技能契约与验收入口](../../addons/gmgf/gameplay/ability/README.md) |
 | `gameplay.effect` | 同源持续效果合并、游戏时间到期及结束通知 | F026，显式注入时间服务，[效果契约与验收入口](../../addons/gmgf/gameplay/effect/README.md) |
 | `gameplay.event_bus_injection` | 汇集属性、生命、伤害与效果通知 | F049，由宿主显式注入领域事件总线，[注入契约与验收入口](../../addons/gmgf/gameplay/event_bus_injection/README.md) |
-| `gameplay.turn` | 回合状态、推进和行动窗口 | 项目应用流程 |
+| `gameplay.turn` | 常规与额外回合、跳过、插入行动和轮次 | F028，显式配置参与者顺序，[回合契约与验收入口](../../addons/gmgf/gameplay/turn/README.md) |
 | `gameplay.card` | 牌库、手牌、抽弃、卡牌操作 | 卡牌定义，应用协调回合 |
 | `gameplay.inventory` | 物品存放、堆叠和槽位容量 | F030，显式声明物品定义，[背包契约与验收入口](../../addons/gmgf/gameplay/inventory/README.md) |
 | `gameplay.equipment` | 类型化装备槽、加成应用及穿脱变化明细 | F031，依赖属性集及物品定义，[装备契约与验收入口](../../addons/gmgf/gameplay/equipment/README.md) |
