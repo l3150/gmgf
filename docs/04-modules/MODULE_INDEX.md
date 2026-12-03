@@ -53,7 +53,7 @@
 | `gameplay.turn` | 回合状态、推进和行动窗口 | 项目应用流程 |
 | `gameplay.card` | 牌库、手牌、抽弃、卡牌操作 | 卡牌定义，应用协调回合 |
 | `gameplay.inventory` | 物品存放、堆叠和槽位容量 | F030，显式声明物品定义，[背包契约与验收入口](../../addons/gmgf/gameplay/inventory/README.md) |
-| `gameplay.equipment` | 装备槽与装备操作 | 物品定义、库存契约 |
+| `gameplay.equipment` | 类型化装备槽、加成应用及穿脱变化明细 | F031，依赖属性集及物品定义，[装备契约与验收入口](../../addons/gmgf/gameplay/equipment/README.md) |
 | `gameplay.progression` | 经验、等级和成长规则 | 成长定义 |
 | `gameplay.loot` | 掉落表和奖励生成 | 定义、确定性随机流 |
 | `gameplay.currency` | 货币余额、扣减和支付 | 货币定义 |

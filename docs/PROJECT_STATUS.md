@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F031 已实现，待独立复核**。`gameplay.equipment` 复用物品定义和属性修改器，为单个所有者提供类型化槽位、穿脱及同槽替换，操作返回旧装备、新装备和受影响属性的前后值。F031-A1 实测类型不符返回 `slot_type_mismatch`，已穿戴的 `first` 及属性值 `13.0` 得以保留。F031-A2 实测穿戴时两项属性从 `20.0 → 26.0` 和 `5.0 → 3.0`，脱下后恢复为 `20.0` 和 `5.0`。F031-A3 实测槽位从 `first` 换为 `second`，旧装备专属加成被移除，另一槽位加成保留。由调用方选择启用组件并负责背包转移。组件释放会移除自身加成并清理属性集引用。代码新增两个公开类型，复用既有依赖和接口，兼容既有调用及存档。 [装备契约](../addons/gmgf/gameplay/equipment/README.md) · [复核断言](../tests/unit/equipment/equipment_suite.gd)
+
+Windows 11 x64／Godot `4.5.stable.official.876b29033` 运行 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`equipment` 通过 32 条，`all` 通过 2911 条（比改动前的 2879 多 32 条，比要求的 2802 多 109 条），`compat` 通过 10 条。三个套件均为 0 失败、0 跳过且退出 0。`all` 重现了改动前的探针错误输出。验证覆盖 Windows 无头环境。独立复核入口为 `equipment` 套件的 F031-A1 至 A3。
+
 更新日期为 2026-12-03。**F026 已实现，待独立复核**。`gameplay.effect` 为单个实体维护持续效果，显式注入 `GmgfTimeService`，到期先移除再发布 `effect_ended`。F026-A1 实测同一效果 ID 和来源 ID 合并为 1 项、2 层、1 个计时器。F026-A2 实测到期后效果和计时器各剩 0，结束事件为 1 条。F026-A3 实测暂停前后剩余时间均为 4.0 秒。同源重挂会增加一层至上限并刷新整项时长。启用由调用方按需创建容器，释放后自有计时器、时钟及订阅引用均清除。新增 API 和事件兼容既有调用与存档。 [效果契约](../addons/gmgf/gameplay/effect/README.md) · [复核断言](../tests/unit/effect/effect_suite.gd)
 
 Windows 11 x64／Godot `4.5.stable.official.876b29033` 运行 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`effect` 通过 37 条，`all` 通过 2879 条（比改动前的 2842 多 37 条，比要求的 2802 多 77 条），`compat` 通过 10 条。三项均为 0 失败、0 跳过且退出 0。`all` 重现了改动前已有的探针错误输出。其他平台及图形模式未验证。独立复核入口为 `effect` 套件的 F026-A1 至 A3。
