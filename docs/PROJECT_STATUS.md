@@ -126,3 +126,10 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 范围（D27–D30）：真 `AnimationTree` 适配器（薄壳 sink，`travel`/参数写入，用引擎对象读回验证）、可见 Demo（`examples/visual_demo/`，零美术素材，HFSM `battle.round.active` + 受击压栈 + HUD）、画面证据（窗口模式 `--rendering-driver opengl3` 截图三张，存 `docs/evidence/visual/`）。脚本 `tools/run_phase6.sh`，账本 `docs/evidence/PHASE6-LEDGER.md`。
 
 硬约束：Phase 1–5 的 1492 条断言不缩水、`compat` 绿、addon 无宿主名；适配器不许有状态；截图不许用 headless 空白图冒充。
+
+
+## Phase 7（已授权开工 2026-12-02）
+
+范围（D31–D34）：性能基准（`tools/bench.gd`，11 项固定指标、3 轮取中位数、写 `docs/evidence/bench/latest.json`，门禁只卡 500µs/次宽松上限）、Runtime Inspector（`GmgfInspectorModel` 纯逻辑环形缓冲 + `GmgfInspectorPanel` 代码构造面板）、真实 Demo 接线与第四张截图 `inspector.png`。脚本 `tools/run_phase7.sh`，账本 `docs/evidence/PHASE7-LEDGER.md`。
+
+硬约束：1626 条断言不缩水、`compat` 绿、Inspector 只读、断言打 model 不打像素、面板零外部素材。
