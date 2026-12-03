@@ -52,7 +52,7 @@
 | `gameplay.effect` | 持续效果、增减益、叠层 | 状态拥有者、计时输入 |
 | `gameplay.turn` | 回合状态、推进和行动窗口 | 项目应用流程 |
 | `gameplay.card` | 牌库、手牌、抽弃、卡牌操作 | 卡牌定义，应用协调回合 |
-| `gameplay.inventory` | 物品存放、堆叠和容量 | 物品定义 |
+| `gameplay.inventory` | 物品存放、堆叠和槽位容量 | F030，显式声明物品定义，[背包契约与验收入口](../../addons/gmgf/gameplay/inventory/README.md) |
 | `gameplay.equipment` | 装备槽与装备操作 | 物品定义、库存契约 |
 | `gameplay.progression` | 经验、等级和成长规则 | 成长定义 |
 | `gameplay.loot` | 掉落表和奖励生成 | 定义、确定性随机流 |
