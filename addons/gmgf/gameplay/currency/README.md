@@ -6,7 +6,7 @@
 |---|---|
 | `declare(definition: GmgfCurrencyDefinition) -> GmgfResult` | 登记具有非空 ID 的定义，初始余额为零。成功结果的 `value` 为登记的 ID。钱包只复制 ID。 |
 | `credit(currency_id: StringName, amount: int) -> GmgfResult` | 给已登记币种入账正整数。成功结果的 `value` 为新余额。 |
-| `pay(costs: Dictionary[StringName, int]) -> GmgfResult` | 接收至少一个币种，每项费用为正整数。按币种 ID 排序校验，全部满足后一次扣减。成功结果的 `value` 为独立字典，包含本次扣款币种的扣款后余额。 |
+| `pay(costs: Dictionary[StringName, int]) -> GmgfResult` | 接收至少一个币种，每项费用为正整数。按币种 ID 的文本字典序校验，遇到首项错误即返回，全部满足后一次扣减。成功结果的 `value` 为独立字典，按相同顺序包含本次扣款币种的扣款后余额。 |
 | `balance(currency_id: StringName) -> int` | 查询单币种余额，未知币种及释放后的查询返回零。 |
 | `snapshot() -> Dictionary[StringName, int]` | 返回所有已登记币种的运行时余额副本，含零余额。 |
 | `dispose() -> void` | 清空余额与登记并永久关闭钱包。可重复调用。 |
@@ -25,3 +25,4 @@
 宿主根据支付结果继续应用流程。余额副本用于运行时查询，既有 API、事件和存档协议均兼容。
 
 `--suite=currency` 的 `F034-A1` 至 `F034-A3` 打印单币种拒绝、多币种整笔拒绝和成功精确扣减的实测值。
+同套件的 `F034-D1` 至 `F034-D4` 验证反序请求的错误文本和三币种的全部六种请求顺序。`--suite=currency_source` 递归扫描 addon 的 GDScript 源码，检查显式声明为 `Array[StringName]` 的接收者是否直接调用 `.sort()`。

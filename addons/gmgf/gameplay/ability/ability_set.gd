@@ -57,7 +57,7 @@ func try_cast(definition: GmgfAbilityDefinition, target_id: StringName = &"") ->
 		return GmgfAbilityResult.new(ERR_INVALID_PARAMETER, &"invalid_cooldown")
 	var costs: Dictionary[StringName, int] = definition.costs.duplicate()
 	var resources: Array[StringName] = costs.keys()
-	resources.sort()
+	resources.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	for resource_id: StringName in resources:
 		if resource_id.is_empty() or costs[resource_id] <= 0:
 			return GmgfAbilityResult.new(ERR_INVALID_PARAMETER, &"invalid_cost", 0.0, resource_id)

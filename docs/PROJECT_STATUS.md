@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F034 重开修复已通过全量与兼容门禁**。钱包和技能的费用检查改按 ID 的文本字典序。`F034-D1` 实测反序请求 `{beta: 1, alpha: 7}` 返回 `货币 alpha 需要 7，余额 6`。`F034-D2` 至 `F034-D4` 覆盖三币种的六种请求顺序，验证首项失败、整笔余额保留和补足后的精确扣款。`F034-D5` 和 `F034-D6` 验证技能的首项余额不足和首项无效消耗。`F034-D9` 在修复前命中两处直接排序，修复后扫描 103 个脚本，命中 0 处。对外签名、功能开关、依赖、事件和存档协议兼容。 [货币契约](../addons/gmgf/gameplay/currency/README.md) · [技能契约](../addons/gmgf/gameplay/ability/README.md) · [源码扫描](../tests/unit/currency/currency_source_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 通过 3288 条（较实测基线 3264 新增 24 条），`compat` 通过 10 条，`currency` 通过 51 条，`currency_source` 通过 3 条，`ability` 通过 39 条。各套件均为 0 失败、0 跳过且退出 0。复核入口为 `currency` 和 `currency_source`。验证覆盖 Windows 无头运行，图形交互和其他平台未验证。源码扫描覆盖显式类型声明与同文件中同名接收者的直接调用。
+
 更新日期为 2026-12-04。**F037 已实现，全量与兼容门禁通过**。宿主按需创建 `GmgfDialogue`，传入对话定义、F015 本地化服务及当前条件值。`F037-A1` 实测选择 `ask` 后从 `entry` 推进到 `details`。`F037-A2` 实测条件为假或缺失时选项为 `[ask, skip]`，为真时为 `[ask, access, skip]`。`F037-A3` 实测选择 `finish` 后会话关闭，节点 ID、台词和选项清空。正常关闭和 `dispose()` 都解除对图和本地化服务的引用。新增 API 可由宿主独立接入，兼容现有调用、事件和存档协议。 [对话契约](../addons/gmgf/gameplay/dialogue/README.md) · [复核断言](../tests/unit/dialogue/dialogue_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`dialogue` 通过 33 条，`all` 通过 3264 条（较改动前实测 3231 多 33 条，较指定参照 3155 多 109 条），`compat` 通过 10 条。三套件均为 0 失败、0 跳过且退出 0。全量日志中的诊断与改动前一致。验证覆盖 Windows 无头运行与独立兼容宿主，图形交互和其他平台未验证。复核入口为 `dialogue` 套件。

@@ -4,6 +4,7 @@ extends RefCounted
 static func run(record: Callable) -> void:
 	_check_single_rejection(record)
 	_check_atomic_payment(record)
+	_check_payment_order(record)
 	_check_exact_amounts(record)
 	_check_validation(record)
 	_check_lifecycle(record)
@@ -55,6 +56,44 @@ static func _check_atomic_payment(record: Callable) -> void:
 	var second: GmgfResult = wallet.pay({&"alpha": 7, &"beta": 1})
 	_expect(record, "多项不足时按稳定 ID 报告首个失败",
 		[first.message, second.message], ["货币 alpha 需要 7，余额 6", "货币 alpha 需要 7，余额 6"])
+	_expect(record, "F034-D1 反序请求 beta=1、alpha=7 仍先报告 alpha",
+		[first.ok, first.code, first.message, first.value],
+		[false, &"insufficient_balance", "货币 alpha 需要 7，余额 6", null])
+
+
+static func _check_payment_order(record: Callable) -> void:
+	const ALPHA: StringName = &"alpha"
+	const BETA: StringName = &"beta"
+	const GAMMA: StringName = &"gamma"
+	const ORDERS: Array[Array] = [
+		[ALPHA, BETA, GAMMA], [ALPHA, GAMMA, BETA],
+		[BETA, ALPHA, GAMMA], [BETA, GAMMA, ALPHA],
+		[GAMMA, ALPHA, BETA], [GAMMA, BETA, ALPHA],
+	]
+	var initial: Dictionary[StringName, int] = {GAMMA: 5, BETA: 1, ALPHA: 6}
+	var amounts: Dictionary[StringName, int] = {ALPHA: 7, BETA: 2, GAMMA: 3}
+	var paid: Dictionary[StringName, int] = {ALPHA: 0, BETA: 0, GAMMA: 2}
+	for order: Array in ORDERS:
+		var wallet: GmgfWallet = GmgfWallet.new()
+		for id: StringName in initial:
+			wallet.declare(_definition(id))
+			wallet.credit(id, initial[id])
+		var costs: Dictionary[StringName, int] = {}
+		for id: StringName in order:
+			costs[id] = amounts[id]
+		var result: GmgfResult = wallet.pay(costs)
+		_expect(record, "F034-D2 请求顺序 %s 的首项不足按 ID 文本确定" % str(order),
+			[result.ok, result.code, result.message, result.value],
+			[false, &"insufficient_balance", "货币 alpha 需要 7，余额 6", null])
+		_expect(record, "F034-D3 请求顺序 %s 被拒后保留全部余额" % str(order),
+			wallet.snapshot(), initial)
+		wallet.credit(ALPHA, 1)
+		wallet.credit(BETA, 1)
+		result = wallet.pay(costs)
+		var returned_ids: Array = result.value.keys() if result.value is Dictionary else []
+		_expect(record, "F034-D4 请求顺序 %s 补足后精确扣款并按 ID 返回余额" % str(order),
+			[result.ok, result.value, returned_ids, wallet.snapshot()],
+			[true, paid, [ALPHA, BETA, GAMMA], paid])
 
 
 static func _check_exact_amounts(record: Callable) -> void:

@@ -649,11 +649,18 @@
         "支付成功后余额精确减少"
       ],
       "estimated_scope": "small",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F030"
       ],
-      "reopen_reason": "all 偶发 1 红：多项不足时首个失败报 beta 而非 alpha。根因 wallet.gd:50 对 Array[StringName] 调 .sort()（StringName 比较按内部驻留顺序，非字典序；探针 SORTED=[gamma,alpha,beta] vs BY_STRING=[alpha,beta,gamma]）。要求：wallet.gd + ability_set.gd:60 改 sort_custom(按 String)；加反序请求断言；加源码扫描禁 StringName 数组直接 .sort()；all 与 currency 都绿。"
+      "reopen_reason": "all 偶发 1 红：多项不足时首个失败报 beta 而非 alpha。根因 wallet.gd:50 对 Array[StringName] 调 .sort()（StringName 比较按内部驻留顺序，非字典序；探针 SORTED=[gamma,alpha,beta] vs BY_STRING=[alpha,beta,gamma]）。要求：wallet.gd + ability_set.gd:60 改 sort_custom(按 String)；加反序请求断言；加源码扫描禁 StringName 数组直接 .sort()；all 与 currency 都绿。",
+      "awaiting_review": true,
+      "gate": {
+        "all": 3288,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T18:49:41Z"
+      }
     },
     {
       "id": "F035",

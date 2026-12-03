@@ -10,6 +10,7 @@ static func run(record: Callable) -> void:
 	_check_cooldown(record)
 	_check_target(record)
 	_check_payment(record)
+	_check_cost_order(record)
 	_check_invalid_configuration(record)
 	_check_callback_boundary(record)
 	_check_lifecycle(record)
@@ -104,6 +105,22 @@ static func _check_payment(record: Callable) -> void:
 		[abilities.try_cast(definition).reason, abilities.remaining_cooldown(ABILITY)], [&"cooldown", 6.0])
 	abilities.dispose()
 	other.dispose()
+
+
+static func _check_cost_order(record: Callable) -> void:
+	var abilities: GmgfAbilitySet = GmgfAbilitySet.new(GmgfTimeService.new())
+	var definition: GmgfAbilityDefinition = _definition(1.0, false, {TOKEN: 2, CHARGE: 3})
+	var shortfall: GmgfAbilityResult = abilities.try_cast(definition)
+	_expect(record, "F034-D5 技能多项余额不足时按 ID 文本报告首个资源",
+		[shortfall.status, shortfall.reason, shortfall.resource_id, abilities.remaining_cooldown(ABILITY)],
+		[ERR_UNAVAILABLE, &"insufficient_balance", CHARGE, 0.0])
+	definition.costs[TOKEN] = 0
+	definition.costs[CHARGE] = -1
+	var invalid: GmgfAbilityResult = abilities.try_cast(definition)
+	_expect(record, "F034-D6 技能多项消耗无效时按 ID 文本报告首个资源",
+		[invalid.status, invalid.reason, invalid.resource_id, abilities.remaining_cooldown(ABILITY)],
+		[ERR_INVALID_PARAMETER, &"invalid_cost", CHARGE, 0.0])
+	abilities.dispose()
 
 
 static func _check_invalid_configuration(record: Callable) -> void:

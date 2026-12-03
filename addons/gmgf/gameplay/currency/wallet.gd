@@ -47,7 +47,7 @@ func pay(costs: Dictionary[StringName, int]) -> GmgfResult:
 		return GmgfResult.failure(GmgfResult.MISSING_FIELD, "支付至少需要一个币种")
 
 	var currency_ids: Array[StringName] = costs.keys()
-	currency_ids.sort()
+	currency_ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
 	var remaining: Dictionary[StringName, int] = {}
 	for currency_id: StringName in currency_ids:
 		if not _balances.has(currency_id):
