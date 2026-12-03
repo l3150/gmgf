@@ -43,7 +43,7 @@ while [ "$n" -lt "$MAX" ]; do
   BASE=$(baseline)
   echo "=================== $FID (baseline all=$BASE) ==================="
   ST=$($PY -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f['status'] for f in d['features'] if f['id']=='$FID'][0])")
-  if [ "$ST" = "in_progress" ]; then
+  if [ "$ST" = "in_progress" ] && [ "$(python -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f.get('awaiting_review',False) for f in d['features'] if f['id']=='$FID'][0])")" = "False" ]; then
     echo "  $FID 已在 in_progress（上次跑到一半），跳过 start，直接跑门禁"
     SKIP_CODEX=1
   else

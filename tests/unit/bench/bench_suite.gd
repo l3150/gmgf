@@ -1,6 +1,7 @@
 extends RefCounted
 
-const REPORT_DIR: String = "res://docs/evidence/bench"
+const PROBE_DIR: String = "user://bench_probe"
+const REPORT_DIR: String = PROBE_DIR
 const LATEST: String = REPORT_DIR + "/latest.json"
 const EXPECTED_NAMES: Array[String] = [
 	"host_start", "service_resolve", "event_publish", "fsm_tick", "hfsm_convert",
@@ -44,6 +45,7 @@ static func _run_cli(record: Callable, round_index: int) -> Dictionary:
 	var output: Array[String] = []
 	var exit_code: int = OS.execute(OS.get_executable_path(), [
 		"--headless", "--path", ProjectSettings.globalize_path("res://"), "-s", "res://tools/bench.gd",
+		"--", "--out=" + PROBE_DIR,
 	], output, true)
 	record.call(exit_code == 0, "基准进程 %d 退出码 %d" % [round_index, exit_code])
 	if exit_code != 0:

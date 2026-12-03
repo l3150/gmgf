@@ -73,7 +73,7 @@ def eligible(d):
 
 
 def cmd_next(d):
-    wip = [f for f in d["features"] if f["status"] == "in_progress"]
+    wip = [f for f in d["features"] if f["status"] == "in_progress" and not f.get("awaiting_review")]
     if wip:
         print(wip[0]["id"])
         return
@@ -90,6 +90,7 @@ def cmd_start(d, fid):
     if miss:
         sys.exit(f"{fid} 依赖未完成：{miss}")
     f["status"] = "in_progress"
+    f.pop("awaiting_review", None)
     save(IDX, d)
     append_progress(f"\n### {now()} - {fid} 开始\n\n当前工作：\n\n{fid} - {f['title']}\n")
 
@@ -98,6 +99,9 @@ def cmd_await(d, fid, args):
     f = find(d, fid)
     if f["status"] != "in_progress":
         sys.exit(f"{fid} 不是 in_progress")
+    f["awaiting_review"] = True
+    f["gate"] = {"all": args.all, "compat": args.compat, "note": args.note, "at": now()}
+    save(IDX, d)
     d2 = detail(fid) or {}
     d2["notes"] = (d2.get("notes") or "").strip()
     rec = f"门禁证据 {now()}：all={args.all} compat={args.compat}；{args.note or '待独立复核'}"
@@ -111,6 +115,7 @@ def cmd_accept(d, fid, args):
     if f["status"] != "in_progress":
         sys.exit(f"{fid} 不是 in_progress")
     f["status"] = "done"
+    f.pop("awaiting_review", None)
     f["completed_at"] = now()
     save(IDX, d)
     d2 = detail(fid) or {}
@@ -126,6 +131,8 @@ def cmd_reject(d, fid, args):
     if f["status"] != "in_progress":
         sys.exit(f"{fid} 不是 in_progress")
     f["status"] = "pending"
+    f.pop("awaiting_review", None)
+    f.pop("gate", None)
     save(IDX, d)
     append_progress(f"\n### {now()} - {fid} 打回复核\n\n原因：{args.reason}\n")
 
@@ -159,6 +166,9 @@ def cmd_audit(d):
     for f in d["features"]:
         if f["status"] == "done" and not f["completed_at"]:
             problems.append(f"{f['id']} done 但无 completed_at")
+    for f in d["features"]:
+        if f.get("awaiting_review") and f["status"] != "in_progress":
+            problems.append(f"{f['id']} awaiting_review 但状态是 {f['status']}")
     print("\n".join(problems) if problems else f"AUDIT OK ({len(ids)} features)")
     return 1 if problems else 0
 

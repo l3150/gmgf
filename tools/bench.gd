@@ -1,15 +1,28 @@
 extends SceneTree
 
 const Workloads = preload("res://tests/support/bench_fixtures/workloads.gd")
-const OUTPUT_DIR: String = "res://docs/evidence/bench"
+const DEFAULT_OUTPUT_DIR: String = "res://docs/evidence/bench"
 const SNAPSHOTS_TO_KEEP: int = 10
+
+
+var _output_dir: String = DEFAULT_OUTPUT_DIR
 
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 
+## 允许用 `-- --out=user://...` 把报告写到仓库外：基准套件在 `all` 里会跑三次，
+## 每次都往 res://docs/evidence/bench 写快照会让每次门禁都改动工作区。
+func _resolve_output_dir() -> String:
+	for argument: String in OS.get_cmdline_user_args():
+		if argument.begins_with("--out="):
+			return argument.trim_prefix("--out=")
+	return DEFAULT_OUTPUT_DIR
+
+
 func _run() -> void:
+	_output_dir = _resolve_output_dir()
 	var items: Array[Dictionary] = Workloads.new().run()
 	if items.is_empty():
 		quit(1)
@@ -32,24 +45,24 @@ func _run() -> void:
 		"items": items,
 	}
 	var source: String = JSON.stringify(report, "\t", false, true) + "\n"
-	var directory_error: Error = DirAccess.make_dir_recursive_absolute(OUTPUT_DIR)
+	var directory_error: Error = DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(_output_dir))
 	if directory_error != OK:
-		printerr("无法创建基准报告目录 %s，错误 %s。" % [OUTPUT_DIR, error_string(directory_error)])
+		printerr("无法创建基准报告目录 %s，错误 %s。" % [_output_dir, error_string(directory_error)])
 		quit(1)
 		return
-	var archive_path: String = OUTPUT_DIR.path_join(stamp + ".json")
+	var archive_path: String = _output_dir.path_join(stamp + ".json")
 	if FileAccess.file_exists(archive_path):
 		printerr("已有同一 UTC 秒的基准报告 %s。" % archive_path)
 		quit(1)
 		return
-	var written: bool = _write_report(archive_path, source) and _write_report(OUTPUT_DIR.path_join("latest.json"), source)
+	var written: bool = _write_report(archive_path, source) and _write_report(_output_dir.path_join("latest.json"), source)
 	quit(0 if written and _prune_snapshots() else 1)
 
 
 func _prune_snapshots() -> bool:
-	var directory: DirAccess = DirAccess.open(OUTPUT_DIR)
+	var directory: DirAccess = DirAccess.open(_output_dir)
 	if directory == null:
-		printerr("无法读取基准报告目录 %s，错误 %s。" % [OUTPUT_DIR, error_string(DirAccess.get_open_error())])
+		printerr("无法读取基准报告目录 %s，错误 %s。" % [_output_dir, error_string(DirAccess.get_open_error())])
 		return false
 	var timestamped: RegEx = RegEx.create_from_string("^[0-9]{8}-[0-9]{6}\\.json$")
 	var snapshots: PackedStringArray = []

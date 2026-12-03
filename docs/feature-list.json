@@ -298,7 +298,14 @@
       "depends_on": [
         "F005"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 2586,
+        "compat": 10,
+        "note": "command 29/0 独立复跑通过",
+        "at": "2026-12-03T13:06:19Z"
+      }
     },
     {
       "id": "F020",
