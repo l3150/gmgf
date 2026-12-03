@@ -7,5 +7,5 @@
     "反序释放后全部解析不到"
   ],
   "source": "infrastructure",
-  "notes": ""
+  "notes": "验收 2026-12-03T12:50:21Z by hermes：integration8 101/0 独立复跑；服务行逐字断言 服务 8/7/0；截图 5 张哈希互异；service_demo.png 57653 字节"
 }

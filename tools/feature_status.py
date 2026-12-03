@@ -23,7 +23,7 @@ BASE = os.path.join(DOCS, "evidence", "feature-baseline.json")
 
 
 def now():
-    return datetime.datetime.utcnow().strftime("%Y-%m-%dT%H:%M:%SZ")
+    return datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def load(path, default=None):

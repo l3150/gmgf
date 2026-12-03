@@ -23,3 +23,41 @@ Phase 8（八个 `service.*` 服务）正在执行；Feature 计划已建立，�
 - 按 yaya-loop 的 schema 拆出 48 条 Feature：core 11、service 10、gameplay 20、扩展包 6、外加 integration8。
 - 生成 `docs/feature-list.json`、`docs/features/F0XX.json`（48 个）、`docs/feature-list-revisions.json`、`docs/methodology-config.json`。
 - 新增 `tools/feature_status.py`（start/await/accept/reject/audit）与 `tools/run_features.sh`（按索引顺序派活）。
+
+### 2026-12-03T12:50:14Z - F014 验收通过（hermes）
+
+Phase 8 独立复核通过（F014 对应服务：门禁复跑 + 关键语义静态核对）
+
+### 2026-12-03T12:50:14Z - F015 验收通过（hermes）
+
+Phase 8 独立复核通过（F015 对应服务：门禁复跑 + 关键语义静态核对）
+
+### 2026-12-03T12:50:20Z - F016 开始
+
+当前工作：
+
+F016 - 提供音频播放请求管理
+
+### 2026-12-03T12:50:21Z - F016 验收通过（hermes）
+
+Phase 8 独立复核通过：svc_host 148/0 复跑；audio 严格大于才抢占、scene swapping 拒 cancel、D36 扫描零命中
+
+### 2026-12-03T12:50:21Z - F017 开始
+
+当前工作：
+
+F017 - 提供场景切换流程
+
+### 2026-12-03T12:50:21Z - F017 验收通过（hermes）
+
+Phase 8 独立复核通过：svc_host 148/0 复跑；audio 严格大于才抢占、scene swapping 拒 cancel、D36 扫描零命中
+
+### 2026-12-03T12:50:21Z - F018 开始
+
+当前工作：
+
+F018 - 验证八个服务可在同一宿主中协同
+
+### 2026-12-03T12:50:21Z - F018 验收通过（hermes）
+
+integration8 101/0 独立复跑；服务行逐字断言 服务 8/7/0；截图 5 张哈希互异；service_demo.png 57653 字节

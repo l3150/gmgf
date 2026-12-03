@@ -215,9 +215,9 @@
         "重绑定到已占用键时行为确定"
       ],
       "estimated_scope": "small",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [],
-      "completed_at": null
+      "completed_at": "2026-12-03T12:50:14Z"
     },
     {
       "id": "F015",
@@ -229,9 +229,9 @@
         "占位符替换缺失时保留原样"
       ],
       "estimated_scope": "small",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [],
-      "completed_at": null
+      "completed_at": "2026-12-03T12:50:14Z"
     },
     {
       "id": "F016",
@@ -243,9 +243,9 @@
         "无 sink 时逻辑照常不崩溃"
       ],
       "estimated_scope": "small",
-      "status": "pending",
+      "status": "done",
       "depends_on": [],
-      "completed_at": null
+      "completed_at": "2026-12-03T12:50:21Z"
     },
     {
       "id": "F017",
@@ -257,9 +257,9 @@
         "交换阶段取消被拒绝"
       ],
       "estimated_scope": "small",
-      "status": "pending",
+      "status": "done",
       "depends_on": [],
-      "completed_at": null
+      "completed_at": "2026-12-03T12:50:21Z"
     },
     {
       "id": "F018",
@@ -271,7 +271,7 @@
         "反序释放后全部解析不到"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "F010",
         "F011",
@@ -282,7 +282,7 @@
         "F016",
         "F017"
       ],
-      "completed_at": null
+      "completed_at": "2026-12-03T12:50:21Z"
     },
     {
       "id": "F019",

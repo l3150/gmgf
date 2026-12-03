@@ -87,6 +87,11 @@ while [ "$n" -lt "$MAX" ]; do
   fi
 
   $PY tools/feature_status.py await "$FID" --all "$AALL" --compat 10 --note "自动门禁通过，待 Hermes 独立复核"
+  # 门禁通过即由调度侧提交（codex 自己禁止 commit），日志留在 _logs/features
+  FTITLE=$($PY -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f['title'] for f in d['features'] if f['id']=='$FID'][0])")
+  git add -A >/dev/null 2>&1
+  git -c user.name=hermes -c user.email=hermes@local commit -q -m "feat($FID): $FTITLE（all $AALL/0，compat 10/0）" 2>/dev/null
+  echo "$FID 已提交：$(git log --oneline -1)"
   echo "$FID 待复核（不改 done，等独立复核）"
   n=$((n + 1))
 done
