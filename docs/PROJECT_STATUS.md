@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F044 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.rpgkit.module` 并解析 `kit.rpgkit`。单角色会话组合装备、成长、技能和任务，复用共享属性集和宿主的 `service.time`。实测 `F044-A1-chain` 穿戴 `sabre` 后属性为 `14.0`，升级至 2 级后为 `17.0`，技能施放成功，目标进度为 `[1, 1]`，任务已交付。`F044-A2-unload` 实测停机诊断为 0，RPGKit 与时间服务均解析不到，时间服务登记表为空。旧会话拒绝写入，已释放的会话及时钟弱引用均失效。技能以等级作门槛，任务事实与奖励由宿主管理。现有组件 API、通知及存档协议兼容。 [RPGKit 契约](../addons/gmgf/kits/rpgkit/README.md) · [复核断言](../tests/integration/rpgkit/rpg_kit_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3505`，比指定参照 3441 多 64 条，比 F043 记录多 30 条。`compat` 为 `pass=10`，`rpgkit` 为 `pass=30`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志复现已有的五条探针及守卫诊断。验证覆盖 Windows 无头运行与独立兼容宿主，图形界面和其他平台未执行。独立复核入口为 `rpgkit`。
+
 更新日期为 2026-12-04。**F043 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.cardkit.module`，从启动入口解析 `kit.cardkit`。CardKit 使用现有随机和时间服务，组合 F029 牌堆、F028 回合、F027 技能和 F026 效果。`F043-A1` 实测抽到 `strike`，出牌后手牌为 0、弃牌为 1、余额为 1、技能冷却为 1 秒。结算后目标有 1 层效果，双方结束回合后进入第 2 轮。`F043-A2` 实测省略或禁用 CardKit 时构造次数均为 0。省略、禁用和启用三种装配的随机抽样均为 28，游戏时间均推进至 0.75 秒。关闭时取消自有计时器并释放会话引用。现有 API、事件和存档协议兼容。 [CardKit 契约](../addons/gmgf/kits/cardkit/README.md) · [复核断言](../tests/integration/cardkit/card_kit_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。`--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 的 `all` 为 `pass=3475`，比 3441 多 34 条。`compat` 为 `pass=10`，`cardkit` 为 `pass=34`。三个套件均为 `fail=0 skip=0` 且退出 0。全量日志复现了基线的五条探针及守卫诊断。验证覆盖 Windows 无头运行与独立兼容宿主。图形界面和其他平台未执行，复核入口为 `cardkit`。

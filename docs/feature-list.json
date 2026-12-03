@@ -868,14 +868,21 @@
         "卸载后相关服务全部解析不到"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F031",
         "F027",
         "F035",
         "F032"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 3505,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T19:57:22Z"
+      }
     },
     {
       "id": "F045",
