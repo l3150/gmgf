@@ -1,0 +1,11 @@
+{
+  "id": "F036",
+  "description": "商店有库存与价格，买卖双向，交易失败不留半成品状态。",
+  "acceptance_criteria": [
+    "买入后库存减少且货币减少",
+    "库存不足时买入被拒绝且货币不变",
+    "卖出后库存增加且货币增加"
+  ],
+  "source": "product/gameplay.md#shop",
+  "notes": ""
+}

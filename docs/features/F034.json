@@ -1,0 +1,11 @@
+{
+  "id": "F034",
+  "description": "多种货币独立记账，支付要么全成功要么全不变。",
+  "acceptance_criteria": [
+    "余额不足时支付被拒绝且余额不变",
+    "多币种支付任一不足则全部回滚",
+    "支付成功后余额精确减少"
+  ],
+  "source": "product/gameplay.md#currency",
+  "notes": ""
+}

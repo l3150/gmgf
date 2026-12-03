@@ -1,0 +1,11 @@
+{
+  "id": "F033",
+  "description": "掉落表按权重抽取，必掉与可选掉落区分，结果可重放。",
+  "acceptance_criteria": [
+    "必掉条目一定出现在结果中",
+    "同种子两次抽取结果一致",
+    "空掉落表返回空列表而不是报错"
+  ],
+  "source": "product/gameplay.md#loot",
+  "notes": ""
+}

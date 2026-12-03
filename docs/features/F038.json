@@ -1,0 +1,11 @@
+{
+  "id": "F038",
+  "description": "配方校验材料、扣料、产出，材料不足要报出缺哪一样。",
+  "acceptance_criteria": [
+    "材料充足时产出物品且材料被扣除",
+    "材料不足时被拒绝并列出缺口",
+    "同一配方连续制作结果一致"
+  ],
+  "source": "product/gameplay.md#crafting",
+  "notes": ""
+}

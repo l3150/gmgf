@@ -1,0 +1,11 @@
+{
+  "id": "F001",
+  "description": "宿主按 Profile 装载模块，按依赖顺序初始化，任何一个失败则整体回滚并给出可定位诊断。",
+  "acceptance_criteria": [
+    "5 个模块的 Profile 能启动成功并返回 started 列表",
+    "某模块 initialize 失败时已初始化模块被反序清理，started 为空",
+    "失败诊断包含模块 ID 与阶段"
+  ],
+  "source": "product/core.md#bootstrap",
+  "notes": ""
+}

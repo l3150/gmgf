@@ -1,0 +1,10 @@
+{
+  "id": "F003",
+  "description": "模块激活时注册服务，其它模块按名字解析，不直接互相 new。",
+  "acceptance_criteria": [
+    "解析未注册服务返回 null 并计数",
+    "注册同名服务被拒绝"
+  ],
+  "source": "product/core.md#service-registry",
+  "notes": ""
+}

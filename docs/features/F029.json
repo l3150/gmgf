@@ -1,0 +1,11 @@
+{
+  "id": "F029",
+  "description": "卡牌在牌库/手牌/弃牌堆之间按规则流转，洗牌使用可播种随机。",
+  "acceptance_criteria": [
+    "抽牌从牌库顶部取且牌库减少一张",
+    "牌库空时抽牌返回空并触发洗牌或失败策略",
+    "同种子洗牌顺序完全一致"
+  ],
+  "source": "product/gameplay.md#card",
+  "notes": ""
+}

@@ -1,0 +1,11 @@
+{
+  "id": "F032",
+  "description": "经验累积按曲线判定升级，一次加经验可连升多级，每级触发一次事件。",
+  "acceptance_criteria": [
+    "一次加大量经验连升多级且每级事件各一次",
+    "满级后经验不再增加",
+    "等级提升带来的属性变化可查"
+  ],
+  "source": "product/gameplay.md#progression",
+  "notes": ""
+}

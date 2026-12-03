@@ -1,0 +1,10 @@
+{
+  "id": "F004",
+  "description": "Profile 与功能开关从 .tres/.json 加载，字段缺失或类型不符时一次收集全部错误。",
+  "acceptance_criteria": [
+    "字段类型错误一次报出全部问题而非只报第一个",
+    "合法配置加载后可直接被宿主使用"
+  ],
+  "source": "product/core.md#config",
+  "notes": ""
+}

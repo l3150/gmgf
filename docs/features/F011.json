@@ -1,0 +1,11 @@
+{
+  "id": "F011",
+  "description": "游戏时间与真实时间分离，可暂停、可倍速，计时器可一次性或重复。",
+  "acceptance_criteria": [
+    "暂停时游戏时间冻结而真实时间继续",
+    "2 倍速下推进 1 秒游戏时间增加 2 秒",
+    "取消后的计时器不再触发"
+  ],
+  "source": "product/service.md#time",
+  "notes": ""
+}

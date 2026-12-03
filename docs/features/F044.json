@@ -1,0 +1,10 @@
+{
+  "id": "F044",
+  "description": "把装备、技能、任务、成长组合成角色养成骨架。",
+  "acceptance_criteria": [
+    "装载 RPGKit 后能完成穿戴-升级-交付任务一条链",
+    "卸载后相关服务全部解析不到"
+  ],
+  "source": "product/kits.md#rpgkit",
+  "notes": ""
+}

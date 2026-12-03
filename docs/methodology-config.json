@@ -1,0 +1,14 @@
+{
+  "document_language": "zh-CN",
+  "engine": "godot-4.5-stable",
+  "language": "gdscript",
+  "static_check_cmd": "\"C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe\" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=all",
+  "compat_check_cmd": "\"C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe\" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=compat",
+  "dispatch_cmd": "bash tools/run_features.sh --max 1",
+  "kit_version": "yaya-loop-schema-0.2",
+  "local_deviations": [
+    "每个 Feature 一次 codex 会话；--max 控制一批推进几个（默认 1），Feature 粒度不变",
+    "done 只能由 tools/feature_status.py accept 写入，runner 只写 in_progress 与门禁证据（AI 不自标完成）",
+    "门禁只卡两条：all 不许缩水且比上一 Feature 至少多 20 条、compat 必须绿；不设绝对性能目标"
+  ]
+}

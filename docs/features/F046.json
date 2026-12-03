@@ -1,0 +1,10 @@
+{
+  "id": "F046",
+  "description": "把采集、制作、饥饿、天气、建造组合成生存骨架。",
+  "acceptance_criteria": [
+    "饥饿值随时间下降且归零产生后果",
+    "采集与制作串成一条可用链"
+  ],
+  "source": "product/kits.md#survivalkit",
+  "notes": ""
+}

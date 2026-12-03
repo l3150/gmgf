@@ -1,0 +1,11 @@
+{
+  "id": "F010",
+  "description": "服务持有自己的随机状态，可播种、可快照、可重放，绝不使用全局随机。",
+  "acceptance_criteria": [
+    "同种子两次实例的前 100 次抽样完全一致",
+    "快照恢复后序列与快照时刻完全接续",
+    "加权选择比例在容差内"
+  ],
+  "source": "product/service.md#random",
+  "notes": ""
+}

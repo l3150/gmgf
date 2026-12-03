@@ -1,0 +1,11 @@
+{
+  "id": "F017",
+  "description": "加载计划与过渡状态机，可取消、可失败回退，切换动作交给 sink。",
+  "acceptance_criteria": [
+    "完整一次切换的状态序列固定",
+    "淡出阶段取消后不会发生场景交换",
+    "交换阶段取消被拒绝"
+  ],
+  "source": "product/service.md#scene",
+  "notes": ""
+}

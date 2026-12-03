@@ -1,0 +1,11 @@
+{
+  "id": "F030",
+  "description": "容器有容量与堆叠规则，放入失败要说明是容量还是规则原因。",
+  "acceptance_criteria": [
+    "超过容量放入被拒绝并返回原因",
+    "同物品堆叠到上限后新占一格",
+    "移除不存在的物品被拒绝"
+  ],
+  "source": "product/gameplay.md#inventory",
+  "notes": ""
+}

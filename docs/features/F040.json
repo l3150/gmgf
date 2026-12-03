@@ -1,0 +1,11 @@
+{
+  "id": "F040",
+  "description": "统计计数器累积，成就按阈值解锁且只解锁一次。",
+  "acceptance_criteria": [
+    "计数累积到阈值时成就解锁且只发一次事件",
+    "未达阈值不解锁",
+    "统计数据可快照与恢复"
+  ],
+  "source": "product/gameplay.md#achievement",
+  "notes": ""
+}

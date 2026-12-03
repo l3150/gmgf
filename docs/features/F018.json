@@ -1,0 +1,11 @@
+{
+  "id": "F018",
+  "description": "八个服务同时装载、各自可解析、可被反序释放，Inspector 可见。",
+  "acceptance_criteria": [
+    "宿主启动后 started 数量等于服务模块数",
+    "八服务全部可从注册表解析",
+    "反序释放后全部解析不到"
+  ],
+  "source": "infrastructure",
+  "notes": ""
+}

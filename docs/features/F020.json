@@ -1,0 +1,11 @@
+{
+  "id": "F020",
+  "description": "标签用于分类与匹配（阵营、状态、物品类型），支持层级与互斥。",
+  "acceptance_criteria": [
+    "注册重复标签被拒绝",
+    "层级标签父级匹配子级",
+    "互斥标签不能同时挂载"
+  ],
+  "source": "product/core.md#tags",
+  "notes": ""
+}

@@ -1,0 +1,25 @@
+# 项目进度
+
+## 当前工作
+
+Phase 8（八个 `service.*` 服务）正在执行；Feature 计划已建立，尚未切换到 Feature 驱动。
+
+## 进度
+
+- F001–F017 已完成（core 7 个 + service.data/save + Phase 8 的 random/time/settings/pool）。
+- F014/F015（input/localization）处于 in_progress，跑在 `tools/run_phase8.sh` 里。
+- F018–F047 待做：integration8、core 工具层 4 个、gameplay 20 个、扩展包 6 个。
+
+## 上下文备注
+
+- 交付方式：每个 Feature 一次 codex 会话，`tools/run_features.sh` 按 `depends_on` 顺序推进，跑完只写"待复核"，由 Hermes 独立复跑后 `accept`。
+- 门禁不看绝对性能数字，只看 `all` 增长与 `compat` 绿；bench 单独看，不进门禁。
+- Phase 1–7 的契约（`docs/PHASE*-CONTRACT.md`）继续有效，冲突时以最新文件为准。
+
+## 历史
+
+### 2026-12-03T12:00:00Z - 建立 Feature 计划
+
+- 按 yaya-loop 的 schema 拆出 48 条 Feature：core 11、service 10、gameplay 20、扩展包 6、外加 integration8。
+- 生成 `docs/feature-list.json`、`docs/features/F0XX.json`（48 个）、`docs/feature-list-revisions.json`、`docs/methodology-config.json`。
+- 新增 `tools/feature_status.py`（start/await/accept/reject/audit）与 `tools/run_features.sh`（按索引顺序派活）。

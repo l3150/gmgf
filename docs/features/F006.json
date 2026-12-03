@@ -1,0 +1,12 @@
+{
+  "id": "F006",
+  "description": "四种状态机共享同一套状态与转换语义：请求入队、tick 消化、守卫拒绝、活动路径可查。",
+  "acceptance_criteria": [
+    "FSM 转换在 tick 后生效且进入/退出顺序正确",
+    "HFSM 内层优先，未命中才冒泡父层",
+    "并行域互不干扰",
+    "栈机器弹出走 resume 且不重复 enter"
+  ],
+  "source": "product/core.md#state-machine",
+  "notes": ""
+}

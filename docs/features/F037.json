@@ -1,0 +1,11 @@
+{
+  "id": "F037",
+  "description": "对话按节点推进，选项有条件判断，条件不满足的选项不出现。",
+  "acceptance_criteria": [
+    "按选项推进到下一节点",
+    "条件不满足的选项不出现",
+    "走到结束节点时对话关闭"
+  ],
+  "source": "product/gameplay.md#dialogue",
+  "notes": ""
+}

@@ -1,0 +1,10 @@
+{
+  "id": "F007",
+  "description": "统一诊断码、严重级别与上下文，可被 Inspector 读取。",
+  "acceptance_criteria": [
+    "同一诊断码在不同模块中产生结构相同的记录",
+    "诊断可带定位路径"
+  ],
+  "source": "product/core.md#diagnostics",
+  "notes": ""
+}

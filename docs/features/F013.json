@@ -1,0 +1,11 @@
+{
+  "id": "F013",
+  "description": "对象借还复用，容量受限，能报告借出未还数量。",
+  "acceptance_criteria": [
+    "借满容量后继续借返回 null 且不再创建对象",
+    "重复归还未归还对象被拒绝",
+    "释放时报告未归还数量"
+  ],
+  "source": "product/service.md#pool",
+  "notes": ""
+}

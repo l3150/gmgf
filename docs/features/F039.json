@@ -1,0 +1,11 @@
+{
+  "id": "F039",
+  "description": "按波次配置生成单位，波次间隔与上限可配，进度可查。",
+  "acceptance_criteria": [
+    "按配置数量生成且不超过上限",
+    "波次间隔未到时不再生成",
+    "全部波次结束后状态为完成"
+  ],
+  "source": "product/gameplay.md#spawn",
+  "notes": ""
+}

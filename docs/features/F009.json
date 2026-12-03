@@ -1,0 +1,10 @@
+{
+  "id": "F009",
+  "description": "单文件 JSON 存档，带 schema_version，写入用临时文件加原子替换。",
+  "acceptance_criteria": [
+    "写入中途失败时旧存档仍可用",
+    "低版本存档读入后按模块 migrate 升级"
+  ],
+  "source": "product/service.md#save",
+  "notes": ""
+}

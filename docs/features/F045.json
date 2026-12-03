@@ -1,0 +1,10 @@
+{
+  "id": "F045",
+  "description": "把随机地图、奖励选择、局内外成长组合成一局流程骨架。",
+  "acceptance_criteria": [
+    "一局可完成：进入、若干房间奖励、结算",
+    "局内成长在结算时按规则转为局外资源"
+  ],
+  "source": "product/kits.md#roguelikekit",
+  "notes": ""
+}

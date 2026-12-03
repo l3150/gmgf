@@ -1,0 +1,10 @@
+{
+  "id": "F048",
+  "description": "把网格、行动点、寻路、战术单位组合成回合策略骨架。",
+  "acceptance_criteria": [
+    "单位移动受行动点约束",
+    "寻路结果与阻挡一致"
+  ],
+  "source": "product/kits.md#strategykit",
+  "notes": ""
+}

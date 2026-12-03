@@ -1,0 +1,11 @@
+{
+  "id": "F012",
+  "description": "设置项声明式定义类型与默认值，写入做严格类型校验，变更可监听。",
+  "acceptance_criteria": [
+    "int 键写入 float 被拒绝且返回错误码",
+    "同值重复写入只触发一次变更回调",
+    "快照只包含已声明键"
+  ],
+  "source": "product/service.md#settings",
+  "notes": ""
+}

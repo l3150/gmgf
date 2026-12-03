@@ -1,0 +1,11 @@
+{
+  "id": "F021",
+  "description": "按游戏时间延迟或周期执行任务，暂停时冻结，可取消。",
+  "acceptance_criteria": [
+    "延迟任务在时间未到时不被执行",
+    "暂停期间已到期任务不执行，恢复后补执行一次",
+    "取消后不再执行"
+  ],
+  "source": "product/core.md#scheduler",
+  "notes": ""
+}

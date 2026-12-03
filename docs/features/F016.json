@@ -1,0 +1,11 @@
+{
+  "id": "F016",
+  "description": "声道预算、优先级抢占、总线音量与淡入淡出计划，全部通过 sink 交付引擎。",
+  "acceptance_criteria": [
+    "预算满时高优先级抢占低优先级并先 stop 后 play",
+    "同优先级不抢占",
+    "无 sink 时逻辑照常不崩溃"
+  ],
+  "source": "product/service.md#audio",
+  "notes": ""
+}

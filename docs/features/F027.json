@@ -1,0 +1,11 @@
+{
+  "id": "F027",
+  "description": "技能有消耗、冷却、目标要求，释放失败必须给出具体原因。",
+  "acceptance_criteria": [
+    "冷却中释放被拒绝并返回剩余时间",
+    "目标不合法时释放被拒绝且不扣消耗",
+    "成功释放后进入冷却并按配置扣除消耗"
+  ],
+  "source": "product/gameplay.md#ability",
+  "notes": ""
+}

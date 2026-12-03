@@ -1,0 +1,11 @@
+{
+  "id": "F015",
+  "description": "按语言与回退链查文本，缺键降级为键本身并记录。",
+  "acceptance_criteria": [
+    "当前语言缺键时回退链命中",
+    "全链缺键返回键本身且计入缺失列表",
+    "占位符替换缺失时保留原样"
+  ],
+  "source": "product/service.md#localization",
+  "notes": ""
+}

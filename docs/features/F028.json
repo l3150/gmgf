@@ -1,0 +1,11 @@
+{
+  "id": "F028",
+  "description": "回合按顺序推进，支持跳过、额外回合与插入行动，轮次计数可查。",
+  "acceptance_criteria": [
+    "一轮结束回到首位且轮次计数加一",
+    "跳过回合不改变轮次计数",
+    "插入行动在当前回合结束后立即执行"
+  ],
+  "source": "product/gameplay.md#turn",
+  "notes": ""
+}

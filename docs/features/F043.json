@@ -1,0 +1,10 @@
+{
+  "id": "F043",
+  "description": "把卡牌、回合、效果、技能组合成可直接用的牌组玩法骨架。",
+  "acceptance_criteria": [
+    "装载 CardKit 后能完成抽牌-出牌-结算一轮",
+    "不装载 CardKit 时核心与其它模块不受影响"
+  ],
+  "source": "product/kits.md#cardkit",
+  "notes": ""
+}

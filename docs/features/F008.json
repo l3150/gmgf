@@ -1,0 +1,10 @@
+{
+  "id": "F008",
+  "description": "声明式数据文件一次加载、建索引、全量校验，错误一次收集全部。",
+  "acceptance_criteria": [
+    "1000 条定义加载后可按 ID 索引命中",
+    "缺字段的定义被拒绝且报出文件与字段名"
+  ],
+  "source": "product/service.md#data",
+  "notes": ""
+}

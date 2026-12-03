@@ -1,0 +1,11 @@
+{
+  "id": "F035",
+  "description": "任务有目标与状态，目标进度由事件驱动，可重复接取的任务能重置。",
+  "acceptance_criteria": [
+    "目标达成后任务状态自动进入完成",
+    "同一事件重复上报不会重复计数",
+    "重置后进度归零且状态回到可接取"
+  ],
+  "source": "product/gameplay.md#quest",
+  "notes": ""
+}

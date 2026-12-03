@@ -1,0 +1,10 @@
+{
+  "id": "F022",
+  "description": "模块声明自己提供与需要的能力，宿主据此判断能否装配。",
+  "acceptance_criteria": [
+    "缺少必需能力的 Profile 在启动前被拒绝并列出缺口",
+    "可选能力缺失只产生警告不阻断启动"
+  ],
+  "source": "product/core.md#capability",
+  "notes": ""
+}

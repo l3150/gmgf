@@ -1,0 +1,10 @@
+{
+  "id": "F047",
+  "description": "把修炼、境界、突破、功法、灵根组合成修仙骨架。",
+  "acceptance_criteria": [
+    "修炼累积到阈值可突破，突破失败有明确后果",
+    "功法与灵根对属性修正可查"
+  ],
+  "source": "product/kits.md#cultivationkit",
+  "notes": ""
+}

@@ -1,0 +1,11 @@
+{
+  "id": "F031",
+  "description": "装备槽有类型限制，穿戴与脱下会同步修改属性并给出变化明细。",
+  "acceptance_criteria": [
+    "类型不符的装备无法穿戴",
+    "穿戴后属性按装备加成变化，脱下后完全还原",
+    "同槽位替换时旧装备被正确移除"
+  ],
+  "source": "product/gameplay.md#equipment",
+  "notes": ""
+}

@@ -1,0 +1,773 @@
+{
+  "meta": {
+    "generated_from": [
+      "docs/GMGF-DESIGN-BASELINE.md",
+      "docs/PHASE8-CONTRACT.md",
+      "docs/05-adr/*.md"
+    ],
+    "generated_at": "2026-12-03T12:00:00Z",
+    "total_features": 48,
+    "details_dir": "docs/features/",
+    "revisions_file": "docs/feature-list-revisions.json",
+    "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。"
+  },
+  "features": [
+    {
+      "id": "F001",
+      "title": "提供框架启动与模块生命周期",
+      "source": "product/core.md#bootstrap",
+      "acceptance_criteria": [
+        "5 个模块的 Profile 能启动成功并返回 started 列表",
+        "某模块 initialize 失败时已初始化模块被反序清理，started 为空",
+        "失败诊断包含模块 ID 与阶段"
+      ],
+      "estimated_scope": "medium",
+      "status": "done",
+      "depends_on": [],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F002",
+      "title": "提供模块注册与生命周期管理",
+      "source": "product/core.md#module-manager",
+      "acceptance_criteria": [
+        "同一 ID 重复注册被拒绝并返回错误码",
+        "停用后服务从注册表消失，激活后重新出现"
+      ],
+      "estimated_scope": "small",
+      "status": "done",
+      "depends_on": [
+        "F001"
+      ],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F003",
+      "title": "提供服务注册与依赖注入",
+      "source": "product/core.md#service-registry",
+      "acceptance_criteria": [
+        "解析未注册服务返回 null 并计数",
+        "注册同名服务被拒绝"
+      ],
+      "estimated_scope": "medium",
+      "status": "done",
+      "depends_on": [
+        "F002"
+      ],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F004",
+      "title": "提供配置加载与校验",
+      "source": "product/core.md#config",
+      "acceptance_criteria": [
+        "字段类型错误一次报出全部问题而非只报第一个",
+        "合法配置加载后可直接被宿主使用"
+      ],
+      "estimated_scope": "small",
+      "status": "done",
+      "depends_on": [
+        "F001"
+      ],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F005",
+      "title": "提供领域事件总线",
+      "source": "product/core.md#event-bus",
+      "acceptance_criteria": [
+        "发布后订阅者按注册顺序收到且收到同一份数据",
+        "取消订阅后不再收到",
+        "订阅者抛错被收集为诊断而不是中断其它订阅者"
+      ],
+      "estimated_scope": "medium",
+      "status": "done",
+      "depends_on": [
+        "F003"
+      ],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F006",
+      "title": "提供通用状态机（FSM/HFSM/并行/栈）",
+      "source": "product/core.md#state-machine",
+      "acceptance_criteria": [
+        "FSM 转换在 tick 后生效且进入/退出顺序正确",
+        "HFSM 内层优先，未命中才冒泡父层",
+        "并行域互不干扰",
+        "栈机器弹出走 resume 且不重复 enter"
+      ],
+      "estimated_scope": "medium",
+      "status": "done",
+      "depends_on": [
+        "F005"
+      ],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F007",
+      "title": "提供日志与运行诊断",
+      "source": "product/core.md#diagnostics",
+      "acceptance_criteria": [
+        "同一诊断码在不同模块中产生结构相同的记录",
+        "诊断可带定位路径"
+      ],
+      "estimated_scope": "small",
+      "status": "done",
+      "depends_on": [
+        "F001"
+      ],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F008",
+      "title": "提供数据加载、索引与校验",
+      "source": "product/service.md#data",
+      "acceptance_criteria": [
+        "1000 条定义加载后可按 ID 索引命中",
+        "缺字段的定义被拒绝且报出文件与字段名"
+      ],
+      "estimated_scope": "medium",
+      "status": "done",
+      "depends_on": [
+        "F003"
+      ],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F009",
+      "title": "提供存档、读档与迁移",
+      "source": "product/service.md#save",
+      "acceptance_criteria": [
+        "写入中途失败时旧存档仍可用",
+        "低版本存档读入后按模块 migrate 升级"
+      ],
+      "estimated_scope": "medium",
+      "status": "done",
+      "depends_on": [
+        "F008"
+      ],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F010",
+      "title": "提供可控随机数与种子",
+      "source": "product/service.md#random",
+      "acceptance_criteria": [
+        "同种子两次实例的前 100 次抽样完全一致",
+        "快照恢复后序列与快照时刻完全接续",
+        "加权选择比例在容差内"
+      ],
+      "estimated_scope": "small",
+      "status": "done",
+      "depends_on": [],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F011",
+      "title": "提供游戏时间与计时器",
+      "source": "product/service.md#time",
+      "acceptance_criteria": [
+        "暂停时游戏时间冻结而真实时间继续",
+        "2 倍速下推进 1 秒游戏时间增加 2 秒",
+        "取消后的计时器不再触发"
+      ],
+      "estimated_scope": "small",
+      "status": "done",
+      "depends_on": [],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F012",
+      "title": "提供用户设置读写",
+      "source": "product/service.md#settings",
+      "acceptance_criteria": [
+        "int 键写入 float 被拒绝且返回错误码",
+        "同值重复写入只触发一次变更回调",
+        "快照只包含已声明键"
+      ],
+      "estimated_scope": "small",
+      "status": "done",
+      "depends_on": [],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F013",
+      "title": "提供对象池",
+      "source": "product/service.md#pool",
+      "acceptance_criteria": [
+        "借满容量后继续借返回 null 且不再创建对象",
+        "重复归还未归还对象被拒绝",
+        "释放时报告未归还数量"
+      ],
+      "estimated_scope": "small",
+      "status": "done",
+      "depends_on": [],
+      "completed_at": "2026-12-03T00:00:00Z"
+    },
+    {
+      "id": "F014",
+      "title": "提供输入映射与绑定",
+      "source": "product/service.md#input",
+      "acceptance_criteria": [
+        "两个动作绑定同一键时冲突被报出",
+        "死区内输出 0，死区外按归一化公式输出",
+        "重绑定到已占用键时行为确定"
+      ],
+      "estimated_scope": "small",
+      "status": "in_progress",
+      "depends_on": [],
+      "completed_at": null
+    },
+    {
+      "id": "F015",
+      "title": "提供多语言文本查表",
+      "source": "product/service.md#localization",
+      "acceptance_criteria": [
+        "当前语言缺键时回退链命中",
+        "全链缺键返回键本身且计入缺失列表",
+        "占位符替换缺失时保留原样"
+      ],
+      "estimated_scope": "small",
+      "status": "in_progress",
+      "depends_on": [],
+      "completed_at": null
+    },
+    {
+      "id": "F016",
+      "title": "提供音频播放请求管理",
+      "source": "product/service.md#audio",
+      "acceptance_criteria": [
+        "预算满时高优先级抢占低优先级并先 stop 后 play",
+        "同优先级不抢占",
+        "无 sink 时逻辑照常不崩溃"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [],
+      "completed_at": null
+    },
+    {
+      "id": "F017",
+      "title": "提供场景切换流程",
+      "source": "product/service.md#scene",
+      "acceptance_criteria": [
+        "完整一次切换的状态序列固定",
+        "淡出阶段取消后不会发生场景交换",
+        "交换阶段取消被拒绝"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [],
+      "completed_at": null
+    },
+    {
+      "id": "F018",
+      "title": "验证八个服务可在同一宿主中协同",
+      "source": "infrastructure",
+      "acceptance_criteria": [
+        "宿主启动后 started 数量等于服务模块数",
+        "八服务全部可从注册表解析",
+        "反序释放后全部解析不到"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F010",
+        "F011",
+        "F012",
+        "F013",
+        "F014",
+        "F015",
+        "F016",
+        "F017"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F019",
+      "title": "提供操作请求协议",
+      "source": "product/core.md#command",
+      "acceptance_criteria": [
+        "命令在提交时被校验，非法命令被拒绝并返回错误码",
+        "命令按提交顺序被消费，一次 tick 内不重入",
+        "命令携带提交者与目标，可在诊断中还原"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F005"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F020",
+      "title": "提供游戏标签管理",
+      "source": "product/core.md#tags",
+      "acceptance_criteria": [
+        "注册重复标签被拒绝",
+        "层级标签父级匹配子级",
+        "互斥标签不能同时挂载"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [],
+      "completed_at": null
+    },
+    {
+      "id": "F021",
+      "title": "提供延迟任务与调度",
+      "source": "product/core.md#scheduler",
+      "acceptance_criteria": [
+        "延迟任务在时间未到时不被执行",
+        "暂停期间已到期任务不执行，恢复后补执行一次",
+        "取消后不再执行"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F011"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F022",
+      "title": "提供能力声明与匹配",
+      "source": "product/core.md#capability",
+      "acceptance_criteria": [
+        "缺少必需能力的 Profile 在启动前被拒绝并列出缺口",
+        "可选能力缺失只产生警告不阻断启动"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F020"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F023",
+      "title": "提供属性与修改器",
+      "source": "product/gameplay.md#attribute",
+      "acceptance_criteria": [
+        "三种修改器叠加顺序固定且结果可复算",
+        "越界写入被拒绝并返回错误码",
+        "移除修改器后数值与原始快照完全相等",
+        "一次变化只发一条事件，含属性名与新旧值"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F005"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F024",
+      "title": "提供生命与死亡状态",
+      "source": "product/gameplay.md#health",
+      "acceptance_criteria": [
+        "扣血到 0 时进入死亡且死亡事件只发一次",
+        "死亡状态下继续扣血不产生新事件",
+        "复活后生命值等于指定值且死亡标记清除"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F023"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F025",
+      "title": "提供伤害与战斗结算",
+      "source": "product/gameplay.md#combat",
+      "acceptance_criteria": [
+        "同一输入两次结算结果完全一致",
+        "结算被拦截时目标生命值不变且返回拦截原因",
+        "结算结果事件包含全部阶段中间值"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F023",
+        "F024"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F026",
+      "title": "提供 Buff 与持续效果",
+      "source": "product/gameplay.md#effect",
+      "acceptance_criteria": [
+        "同时挂两个同源效果按叠加规则合并而非并存",
+        "持续时间到期后自动移除且只触发一次结束事件",
+        "暂停时效果剩余时间不减少"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F023",
+        "F024"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F027",
+      "title": "提供技能与能力释放",
+      "source": "product/gameplay.md#ability",
+      "acceptance_criteria": [
+        "冷却中释放被拒绝并返回剩余时间",
+        "目标不合法时释放被拒绝且不扣消耗",
+        "成功释放后进入冷却并按配置扣除消耗"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F025",
+        "F026"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F028",
+      "title": "提供回合管理",
+      "source": "product/gameplay.md#turn",
+      "acceptance_criteria": [
+        "一轮结束回到首位且轮次计数加一",
+        "跳过回合不改变轮次计数",
+        "插入行动在当前回合结束后立即执行"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F025"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F029",
+      "title": "提供卡牌、牌库与手牌",
+      "source": "product/gameplay.md#card",
+      "acceptance_criteria": [
+        "抽牌从牌库顶部取且牌库减少一张",
+        "牌库空时抽牌返回空并触发洗牌或失败策略",
+        "同种子洗牌顺序完全一致"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F026"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F030",
+      "title": "提供背包与物品容器",
+      "source": "product/gameplay.md#inventory",
+      "acceptance_criteria": [
+        "超过容量放入被拒绝并返回原因",
+        "同物品堆叠到上限后新占一格",
+        "移除不存在的物品被拒绝"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [],
+      "completed_at": null
+    },
+    {
+      "id": "F031",
+      "title": "提供装备与装备槽",
+      "source": "product/gameplay.md#equipment",
+      "acceptance_criteria": [
+        "类型不符的装备无法穿戴",
+        "穿戴后属性按装备加成变化，脱下后完全还原",
+        "同槽位替换时旧装备被正确移除"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F023",
+        "F030"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F032",
+      "title": "提供经验等级与成长",
+      "source": "product/gameplay.md#progression",
+      "acceptance_criteria": [
+        "一次加大量经验连升多级且每级事件各一次",
+        "满级后经验不再增加",
+        "等级提升带来的属性变化可查"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F023"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F033",
+      "title": "提供掉落与奖励",
+      "source": "product/gameplay.md#loot",
+      "acceptance_criteria": [
+        "必掉条目一定出现在结果中",
+        "同种子两次抽取结果一致",
+        "空掉落表返回空列表而不是报错"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F030"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F034",
+      "title": "提供货币与支付",
+      "source": "product/gameplay.md#currency",
+      "acceptance_criteria": [
+        "余额不足时支付被拒绝且余额不变",
+        "多币种支付任一不足则全部回滚",
+        "支付成功后余额精确减少"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F030"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F035",
+      "title": "提供任务与条件",
+      "source": "product/gameplay.md#quest",
+      "acceptance_criteria": [
+        "目标达成后任务状态自动进入完成",
+        "同一事件重复上报不会重复计数",
+        "重置后进度归零且状态回到可接取"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F030"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F036",
+      "title": "提供商店与交易",
+      "source": "product/gameplay.md#shop",
+      "acceptance_criteria": [
+        "买入后库存减少且货币减少",
+        "库存不足时买入被拒绝且货币不变",
+        "卖出后库存增加且货币增加"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F034"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F037",
+      "title": "提供对话与分支",
+      "source": "product/gameplay.md#dialogue",
+      "acceptance_criteria": [
+        "按选项推进到下一节点",
+        "条件不满足的选项不出现",
+        "走到结束节点时对话关闭"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F015"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F038",
+      "title": "提供制作与配方",
+      "source": "product/gameplay.md#crafting",
+      "acceptance_criteria": [
+        "材料充足时产出物品且材料被扣除",
+        "材料不足时被拒绝并列出缺口",
+        "同一配方连续制作结果一致"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F030"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F039",
+      "title": "提供生成与波次",
+      "source": "product/gameplay.md#spawn",
+      "acceptance_criteria": [
+        "按配置数量生成且不超过上限",
+        "波次间隔未到时不再生成",
+        "全部波次结束后状态为完成"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [],
+      "completed_at": null
+    },
+    {
+      "id": "F040",
+      "title": "提供成就与统计",
+      "source": "product/gameplay.md#achievement",
+      "acceptance_criteria": [
+        "计数累积到阈值时成就解锁且只发一次事件",
+        "未达阈值不解锁",
+        "统计数据可快照与恢复"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F005"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F041",
+      "title": "提供阵营与关系",
+      "source": "product/gameplay.md#faction",
+      "acceptance_criteria": [
+        "A 对 B 与 B 对 A 的关系值可独立设置",
+        "关系值超出范围被钳制",
+        "敌对判定随关系值变化"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F020"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F042",
+      "title": "提供 AI 决策基础设施",
+      "source": "product/gameplay.md#ai",
+      "acceptance_criteria": [
+        "行为树输入来自感知快照而非直接读世界",
+        "节流未到期时不重新决策",
+        "决策结果可记录用于回放"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [],
+      "completed_at": null
+    },
+    {
+      "id": "F043",
+      "title": "提供卡牌玩法扩展包",
+      "source": "product/kits.md#cardkit",
+      "acceptance_criteria": [
+        "装载 CardKit 后能完成抽牌-出牌-结算一轮",
+        "不装载 CardKit 时核心与其它模块不受影响"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F029",
+        "F028",
+        "F026",
+        "F027"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F044",
+      "title": "提供 RPG 玩法扩展包",
+      "source": "product/kits.md#rpgkit",
+      "acceptance_criteria": [
+        "装载 RPGKit 后能完成穿戴-升级-交付任务一条链",
+        "卸载后相关服务全部解析不到"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F031",
+        "F027",
+        "F035",
+        "F032"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F045",
+      "title": "提供 Roguelike 玩法扩展包",
+      "source": "product/kits.md#roguelikekit",
+      "acceptance_criteria": [
+        "一局可完成：进入、若干房间奖励、结算",
+        "局内成长在结算时按规则转为局外资源"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F039",
+        "F029",
+        "F033",
+        "F043"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F046",
+      "title": "提供生存玩法扩展包",
+      "source": "product/kits.md#survivalkit",
+      "acceptance_criteria": [
+        "饥饿值随时间下降且归零产生后果",
+        "采集与制作串成一条可用链"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F030",
+        "F038",
+        "F039"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F047",
+      "title": "提供修炼玩法扩展包",
+      "source": "product/kits.md#cultivationkit",
+      "acceptance_criteria": [
+        "修炼累积到阈值可突破，突破失败有明确后果",
+        "功法与灵根对属性修正可查"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F032",
+        "F023",
+        "F027"
+      ],
+      "completed_at": null
+    },
+    {
+      "id": "F048",
+      "title": "提供策略玩法扩展包",
+      "source": "product/kits.md#strategykit",
+      "acceptance_criteria": [
+        "单位移动受行动点约束",
+        "寻路结果与阻挡一致"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F028",
+        "F039",
+        "F042"
+      ],
+      "completed_at": null
+    }
+  ]
+}

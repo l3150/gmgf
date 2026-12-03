@@ -1,0 +1,11 @@
+{
+  "id": "F041",
+  "description": "阵营之间关系值双向可查，越界被钳制，敌对判定为纯函数。",
+  "acceptance_criteria": [
+    "A 对 B 与 B 对 A 的关系值可独立设置",
+    "关系值超出范围被钳制",
+    "敌对判定随关系值变化"
+  ],
+  "source": "product/gameplay.md#faction",
+  "notes": ""
+}
