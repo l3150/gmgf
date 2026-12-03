@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F033 已实现，全量与兼容门禁通过**。`gameplay.loot` 由宿主按需创建，配置使用物品定义并注入确定性随机流。`F033-A1` 两次都返回 `kept` 的两条必掉奖励，数量分别为 `3` 和 `2`。`F033-A2` 两个种子为 `314159` 的随机流在推进一次后抽出相同的 8 组完整奖励，恢复快照后重放结果一致。`F033-A3` 空表配置成功，连续两次返回 `[]` 并保留随机快照。释放时解除随机流引用，弱引用验证通过。宿主负责发放奖励。新增接口兼容既有调用与存档。 [掉落契约](../addons/gmgf/gameplay/loot/README.md) · [复核断言](../tests/unit/loot/loot_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，引擎版本为 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`loot` 通过 32 条，`all` 通过 3123 条（比任务参照 3021 多 102），`compat` 通过 10 条。套件均为 0 失败、0 跳过且退出 0。全量日志包含既有探针及守卫诊断。验证覆盖 Windows 无头运行，复核入口为 `loot` 的 `F033-A1` 至 `F033-A3`。
+
 更新日期为 2026-12-03。**F032 已实现，全量与兼容门禁通过**。`gameplay.progression` 由宿主按需创建并提供累计经验曲线，可注入同一所有者的属性集应用各级成长。F032-A1 实测发放 `70` 经验后从 1 级升到 4 级，事件依次为 `[2, 3, 4]`。F032-A2 实测满级时经验截断为 `11`，再次发放后仍为 `11`。F032-A3 实测可查询第 2 级的 `guard` 从 `5.0` 变为 `3.0`、`power` 从 `20.0` 变为 `26.0`，以及第 4 级 `power` 从 `26.0` 钳制到 `100.0`。释放会移除组件自身的加成和订阅，属性集及订阅回调捕获对象的弱引用均失效。新增接口兼容既有调用与存档。 [成长契约](../addons/gmgf/gameplay/progression/README.md) · [复核断言](../tests/unit/progression/progression_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，引擎版本为 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`progression` 通过 33 条，`all` 通过 3091 条（比工作区基线 3058 多 33，比任务参照 3021 多 70），`compat` 通过 10 条。套件均为 0 失败、0 跳过且退出 0。全量复现基线探针诊断。验证覆盖 Windows 无头环境。独立复核入口为 `progression` 套件的 F032-A1 至 A3。
