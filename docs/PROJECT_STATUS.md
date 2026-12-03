@@ -155,3 +155,12 @@ Phase 6 的复核入口是 Hermes 打开 P6-02F 的三张新截图完成人眼�
 范围（D31–D34）：性能基准（`tools/bench.gd`，11 项固定指标、3 轮取中位数、写 `docs/evidence/bench/latest.json`，门禁按操作类型设宽松上限）、Runtime Inspector（`GmgfInspectorModel` 纯逻辑环形缓冲 + `GmgfInspectorPanel` 代码构造面板）、真实 Demo 接线与第四张截图 `inspector.png`。脚本 `tools/run_phase7.sh`，账本 `docs/evidence/PHASE7-LEDGER.md`。
 
 硬约束：1626 条断言不缩水、`compat` 绿、Inspector 只读、断言打 model 不打像素、面板零外部素材。
+
+
+## Phase 8（已授权开工 2026-12-03）
+
+范围（D35–D38）：设计文档 §04 的 8 个 `service.*` 模块 —— `random`/`time`/`settings`/`pool`/`input`/`localization`/`audio`/`scene`。每个服务 = 纯逻辑（`RefCounted`，可 headless 断言）+ 模块壳（`GmgfModuleInstance`）；引擎耦合的 `audio`/`scene` 再加 sink 接口，addon 内禁止出现 `get_tree`/`AudioServer`/`Input.`/`ResourceLoader`（静态扫描进断言）。
+
+五包：`svc_core`(≥60) → `svc_state`(≥60) → `svc_io`(≥70) → `svc_host`(≥70) → `integration8`(≥40)，`all` 门槛 1961/2021/2091/2161/2201。脚本 `tools/run_phase8.sh`，账本 `docs/evidence/PHASE8-LEDGER.md`。
+
+边界：只做机制不做规则；不改 `visual_demo` 的 3 模块 profile（`integration7` 有断言）；真实播放/真实加载/真实设备一律不碰。
