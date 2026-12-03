@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F029 已实现，全量与兼容门禁通过**。`gameplay.card` 提供卡牌定义、独立卡牌实例和单所有者的牌库、手牌与弃牌堆，由宿主按需创建并注入 `GmgfRandomService`。F029-A1 实测从末尾抽出顶部的 `shared`，牌库 `3 → 2`。F029-A2 实测两种策略均返回 `null`，默认策略保留弃牌，回洗策略补入 2 张后等待下一次抽牌。F029-A3 实测种子 `314159` 的两组洗牌均为 `[b, c, a, g, e, f, d, h]`。释放时清空三堆和随机服务引用，弱引用验证通过。新增运行时接口兼容既有调用与存档。 [卡牌契约](../addons/gmgf/gameplay/card/README.md) · [复核断言](../tests/unit/card/card_suite.gd)
+
+Windows 11 x64 build 26300／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`card` 通过 37 条，`all` 通过 3058 条（基线 3021，增加 37 条），`compat` 通过 10 条，均为 0 失败、0 跳过且退出 0。全量日志包含既有探针和守卫诊断。验证覆盖 Windows 无头运行。独立复核入口为 `card` 的 F029-A1 至 A3。
+
 更新日期为 2026-12-03。**F028 已实现，全量与兼容门禁通过**。`gameplay.turn` 由宿主按需创建并配置单场对局的参与者顺序，支持常规回合、跳过、额外回合、同步插入行动和轮次查询。F028-A1 实测常规末位结束后回到 `first`，轮次 `1 → 2`。F028-A2 实测跳过首位和末位都保留轮次 `1`。F028-A3 实测 `insert_a`、`insert_b` 按入队顺序在当前回合退出之后、下一个回合就绪之前执行。宿主停用时调用 `dispose()`，取消待执行工作并释放行动引用。组件可独立运行，兼容现有调用与存档。 [回合契约](../addons/gmgf/gameplay/turn/README.md) · [复核断言](../tests/unit/turn/turn_suite.gd)
 
 Windows 11 x64 build 26300／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`turn` 通过 36 条，`all` 通过 3021 条（比实测基线 2985 多 36，比要求参照的 2911 多 110），`compat` 通过 10 条。三项均为 0 失败、0 跳过、退出 0。全量日志重现已有探针及守卫诊断。验证覆盖 Windows 无头执行，其他平台和图形模式未运行。独立复核入口为 `turn` 的 F028-A1 至 A3。

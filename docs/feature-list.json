@@ -464,7 +464,7 @@
       "id": "F049",
       "title": "玩法组件的事件总线可注入",
       "module": "gameplay.event_bus_injection",
-      "status": "in_progress",
+      "status": "done",
       "size": "small",
       "depends_on": [
         "F023",
@@ -477,13 +477,13 @@
         "注入共享总线后，受伤与死亡事件出现在共享总线上",
         "未注入时行为与现在完全一致（既有断言不减少）"
       ],
-      "awaiting_review": true,
       "gate": {
         "all": 2948,
         "compat": 10,
         "note": "自动门禁通过，待 Hermes 独立复核",
         "at": "2026-12-03T14:51:16Z"
-      }
+      },
+      "completed_at": "2026-12-03T15:10:44Z"
     },
     {
       "id": "F027",
@@ -495,13 +495,12 @@
         "成功释放后进入冷却并按配置扣除消耗"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F025",
         "F026"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T15:10:44Z",
       "gate": {
         "all": 2985,
         "compat": 10,
@@ -519,12 +518,11 @@
         "插入行动在当前回合结束后立即执行"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F025"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T15:10:44Z",
       "gate": {
         "all": 3021,
         "compat": 10,
@@ -542,11 +540,18 @@
         "同种子洗牌顺序完全一致"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F026"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 3058,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T15:18:55Z"
+      }
     },
     {
       "id": "F030",

@@ -52,7 +52,7 @@
 | `gameplay.effect` | 同源持续效果合并、游戏时间到期及结束通知 | F026，显式注入时间服务，[效果契约与验收入口](../../addons/gmgf/gameplay/effect/README.md) |
 | `gameplay.event_bus_injection` | 汇集属性、生命、伤害与效果通知 | F049，由宿主显式注入领域事件总线，[注入契约与验收入口](../../addons/gmgf/gameplay/event_bus_injection/README.md) |
 | `gameplay.turn` | 常规与额外回合、跳过、插入行动和轮次 | F028，显式配置参与者顺序，[回合契约与验收入口](../../addons/gmgf/gameplay/turn/README.md) |
-| `gameplay.card` | 牌库、手牌、抽弃、卡牌操作 | 卡牌定义，应用协调回合 |
+| `gameplay.card` | 卡牌实例、牌库、手牌、弃牌堆与可播种洗牌 | F029，显式注入随机服务，[卡牌契约与验收入口](../../addons/gmgf/gameplay/card/README.md) |
 | `gameplay.inventory` | 物品存放、堆叠和槽位容量 | F030，显式声明物品定义，[背包契约与验收入口](../../addons/gmgf/gameplay/inventory/README.md) |
 | `gameplay.equipment` | 类型化装备槽、加成应用及穿脱变化明细 | F031，依赖属性集及物品定义，[装备契约与验收入口](../../addons/gmgf/gameplay/equipment/README.md) |
 | `gameplay.progression` | 经验、等级和成长规则 | 成长定义 |

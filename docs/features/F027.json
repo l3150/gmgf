@@ -7,5 +7,5 @@
     "成功释放后进入冷却并按配置扣除消耗"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#ability",
-  "notes": "门禁证据 2026-12-03T15:01:09Z：all=2985 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T15:01:09Z：all=2985 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T15:10:44Z by hermes：ability 37/0；冷却按游戏时间推进（暂停冻结、2 倍速 2.5->0.5）、冷却拒绝附带剩余秒数且跳过校验"
 }
