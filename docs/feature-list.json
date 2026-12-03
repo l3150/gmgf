@@ -891,15 +891,14 @@
         "局内成长在结算时按规则转为局外资源"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F039",
         "F029",
         "F033",
         "F043"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T20:35:36Z",
       "gate": {
         "all": 3561,
         "compat": 10,
@@ -939,14 +938,13 @@
         "功法与灵根对属性修正可查"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F032",
         "F023",
         "F027"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T20:35:36Z",
       "gate": {
         "all": 3596,
         "compat": 10,
@@ -963,14 +961,13 @@
         "寻路结果与阻挡一致"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F028",
         "F039",
         "F042"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T20:35:36Z",
       "gate": {
         "all": 3633,
         "compat": 10,
