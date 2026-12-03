@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F035 已实现，全量与兼容门禁通过，待独立复核**。宿主按需为每位所有者创建 `GmgfQuest` 并转发带稳定 ID 的领域事实。`F035-A1` 实测最终进度 `[3, 1]` 时状态从 `ACTIVE` 转为 `COMPLETED`，监听器读到已提交结果。`F035-A2` 实测同一事实经总线以序号 `1` 和 `2` 投递，进度保持 `[2, 2]`。`F035-A3` 实测重复任务重置后从 `COMPLETED` 回到 `AVAILABLE`，进度从 `[3, 1]` 归零为 `[0, 0]`，且可再次接取和完成。释放清空目标、已计数事件 ID 和信号连接。组件的启用与接线由宿主决定，既有事件与存档协议兼容。 [任务契约](../addons/gmgf/gameplay/quest/README.md) · [复核断言](../tests/unit/quest/quest_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本为 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`quest` 通过 39 条，`all` 通过 3194 条（基线 3155，增加 39 条），`compat` 通过 10 条，均为 0 失败、0 跳过且退出 0。全量日志包含既有探针诊断。验证范围为 Windows 无头运行，独立复核入口为 `quest` 的 F035-A1 至 F035-A3。
+
 更新日期为 2026-12-03。**F034 已实现，全量与兼容门禁通过**。`gameplay.currency` 由宿主为每个所有者按需创建钱包并登记币种，余额以币种最小单位独立记账。`F034-A1` 实测支付 8 时余额 7 保持原值。`F034-A2` 实测 `beta` 余额 2、应付 3 时，`alpha`、`beta`、`gamma` 的余额仍为 `[10, 2, 30]`。`F034-A3` 实测补足后支付 `[4, 3]`，三项余额从 `[10, 3, 30]` 变为 `[6, 0, 30]`。钱包释放时清空余额和登记，弱引用验证共享定义未被钱包持有。新增运行时 API 兼容既有调用和存档。 [货币契约](../addons/gmgf/gameplay/currency/README.md) · [复核断言](../tests/unit/currency/currency_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，引擎版本为 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`currency` 通过 32 条，`all` 通过 3155 条（较实测基线 3123 多 32），`compat` 通过 10 条。套件均为 0 失败、0 跳过且退出 0。全量日志复现基线中的探针及守卫诊断。验证覆盖 Windows 无头运行，复核入口为 `currency` 的 F034-A1 至 F034-A3。
