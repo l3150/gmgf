@@ -826,9 +826,16 @@
         "决策结果可记录用于回放"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 3441,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T19:37:39Z"
+      }
     },
     {
       "id": "F043",

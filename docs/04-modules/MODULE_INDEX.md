@@ -65,7 +65,7 @@
 | `gameplay.spawn` | 按时间与在场上限生成波次并查询进度 | F039，宿主提供 PackedScene、推进时间并放置生成节点，[生成契约与验收入口](../../addons/gmgf/gameplay/spawn/README.md) |
 | `gameplay.achievement` | 统计累加、阈值成就与快照恢复 | F040，宿主配置阈值并显式输入增量，[成就契约与验收入口](../../addons/gmgf/gameplay/achievement/README.md) |
 | `gameplay.faction` | 独立的双向阵营关系、范围钳制与纯敌对判定 | F041，显式注入 F020 标签注册表，[阵营契约与验收入口](../../addons/gmgf/gameplay/faction/README.md) |
-| `gameplay.ai` | 决策、行为选择 | Phase 5 交付七种行为树节点、跨帧续跑及有界装配，[行为树契约](CORE_SPEC.md#p5-02-行为树基础件)。感知和领域查询仍是候选输入。 |
+| `gameplay.ai` | 感知快照、决策节流与回放记录 | F042，按需装配 [Phase 5 行为树](CORE_SPEC.md#p5-02-行为树基础件)，由宿主传入感知数据和整数时间戳。[AI 决策契约与验收入口](../../addons/gmgf/gameplay/ai/README.md) |
 
 表中已标明交付阶段的能力可按对应契约使用。其余玩法条目按任务包引入。
 

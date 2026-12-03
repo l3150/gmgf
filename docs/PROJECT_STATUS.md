@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F042 已实现，全量与兼容门禁通过**。宿主按需创建 `GmgfAiDecision`，装配既有行为树并传入感知数据和整数微秒时间。`F042-A1` 实测宿主目标改为 `second` 后，运行中的分支两次读取的目标均为 `first`。`F042-A2` 实测到期前 1 微秒返回空值，叶子调用记录保持 `[1]`。`F042-A3` 实测在 `100`、`101`、`110` 微秒的记录经序列化恢复为 `RUNNING`、`SUCCESS(first)`、`FAILURE`。宿主保管回放记录。释放后树节点和回调捕获对象的弱引用均失效。新增依赖为既有 `GmgfBehaviorTree`、`GmgfResult` 和 Godot `RefCounted`，兼容已有 API、事件和存档协议。 [AI 决策契约](../addons/gmgf/gameplay/ai/README.md) · [复核断言](../tests/unit/ai/ai_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3441`，较实测基线 3413 增加 28 条，较任务参照 3354 增加 87 条。`compat` 为 `pass=10`，`ai` 为 `pass=28`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志复现基线中的五条探针及守卫诊断。验证覆盖 Windows 无头运行与独立兼容宿主。真实游戏接线及其他平台未验证，复核入口为 `ai`。
+
 更新日期为 2026-12-04。**F041 已实现，全量与兼容门禁通过**。宿主按需启用 `GmgfFaction`，注入 F020 标签注册表并提供关系值上下限。`F041-A1` 实测 A→B 为 `-23`、B→A 为 `37`。`F041-A2` 实测输入 `[-500, 500]` 钳制为 `[-40, 70]`。`F041-A3` 以 `-10` 为阈值，关系 `[-11, -10, -9, -11]` 对应敌对判定 `[true, false, false, true]`。释放清空关系并解除注册表引用。新增 API 可独立接入，兼容现有事件与存档协议。 [阵营契约](../addons/gmgf/gameplay/faction/README.md) · [复核断言](../tests/unit/faction/faction_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3413`，较工作区基线 3386 增加 27 条，较任务参照 3354 增加 59 条。`compat` 为 `pass=10`，`faction` 为 `pass=27`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志复现基线的五条探针及守卫诊断。验证覆盖 Windows 无头运行和独立兼容宿主，其他平台未运行。复核入口为 `faction`。
