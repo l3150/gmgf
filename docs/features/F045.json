@@ -5,6 +5,6 @@
     "一局可完成：进入、若干房间奖励、结算",
     "局内成长在结算时按规则转为局外资源"
   ],
-  "source": "product/kits.md#roguelikekit",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#roguelikekit",
   "notes": ""
 }

@@ -7,6 +7,6 @@
     "移除修改器后数值与原始快照完全相等",
     "一次变化只发一条事件，含属性名与新旧值"
   ],
-  "source": "product/gameplay.md#attribute",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#attribute",
   "notes": ""
 }

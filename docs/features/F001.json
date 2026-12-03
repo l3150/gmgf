@@ -6,6 +6,6 @@
     "某模块 initialize 失败时已初始化模块被反序清理，started 为空",
     "失败诊断包含模块 ID 与阶段"
   ],
-  "source": "product/core.md#bootstrap",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#bootstrap",
   "notes": ""
 }

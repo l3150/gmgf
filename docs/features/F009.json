@@ -5,6 +5,6 @@
     "写入中途失败时旧存档仍可用",
     "低版本存档读入后按模块 migrate 升级"
   ],
-  "source": "product/service.md#save",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#save",
   "notes": ""
 }

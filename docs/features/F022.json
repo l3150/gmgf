@@ -5,6 +5,6 @@
     "缺少必需能力的 Profile 在启动前被拒绝并列出缺口",
     "可选能力缺失只产生警告不阻断启动"
   ],
-  "source": "product/core.md#capability",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#capability",
   "notes": ""
 }

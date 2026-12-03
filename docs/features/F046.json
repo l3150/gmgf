@@ -5,6 +5,6 @@
     "饥饿值随时间下降且归零产生后果",
     "采集与制作串成一条可用链"
   ],
-  "source": "product/kits.md#survivalkit",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#survivalkit",
   "notes": ""
 }

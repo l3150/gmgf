@@ -6,6 +6,6 @@
     "关系值超出范围被钳制",
     "敌对判定随关系值变化"
   ],
-  "source": "product/gameplay.md#faction",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#faction",
   "notes": ""
 }

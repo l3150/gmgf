@@ -6,6 +6,6 @@
     "同一事件重复上报不会重复计数",
     "重置后进度归零且状态回到可接取"
   ],
-  "source": "product/gameplay.md#quest",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#quest",
   "notes": ""
 }

@@ -6,6 +6,6 @@
     "命令按提交顺序被消费，一次 tick 内不重入",
     "命令携带提交者与目标，可在诊断中还原"
   ],
-  "source": "product/core.md#command",
-  "notes": ""
+  "source": "docs/GMGF-DESIGN-BASELINE.md#command",
+  "notes": "门禁证据 2026-12-03T12:59:10Z：all=2586 compat=10；command 29/0、all 2586/0 独立复跑；拒绝/顺序/重入三组断言已读"
 }

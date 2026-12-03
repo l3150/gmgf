@@ -6,6 +6,6 @@
     "重复归还未归还对象被拒绝",
     "释放时报告未归还数量"
   ],
-  "source": "product/service.md#pool",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#pool",
   "notes": ""
 }

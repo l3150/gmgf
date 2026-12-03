@@ -6,6 +6,6 @@
     "持续时间到期后自动移除且只触发一次结束事件",
     "暂停时效果剩余时间不减少"
   ],
-  "source": "product/gameplay.md#effect",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#effect",
   "notes": ""
 }

@@ -6,6 +6,6 @@
     "层级标签父级匹配子级",
     "互斥标签不能同时挂载"
   ],
-  "source": "product/core.md#tags",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#tags",
   "notes": ""
 }

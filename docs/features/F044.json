@@ -5,6 +5,6 @@
     "装载 RPGKit 后能完成穿戴-升级-交付任务一条链",
     "卸载后相关服务全部解析不到"
   ],
-  "source": "product/kits.md#rpgkit",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#rpgkit",
   "notes": ""
 }

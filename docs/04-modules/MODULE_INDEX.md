@@ -16,7 +16,7 @@
 | `core.event_bus` | 跨领域结果通知 | Phase 1 直接用 Signal，事件路由为候选 |
 | `core.state_machine` | 普通状态机、守卫、请求队列、异步进入 token、层级和并行域 | Phase 3–4，[普通状态机](CORE_SPEC.md#p3-01-普通状态机)、[层级状态机](CORE_SPEC.md#p4-01-层级状态机)、[并行状态域](CORE_SPEC.md#p4-02-并行状态域) |
 | `core.presentation` | 批量将已提交的路径映射为动画 sink 调用 | Phase 5，[动画桥契约](CORE_SPEC.md#p5-03-动画桥与战斗决策) |
-| `core.command` | 操作路由、请求和结果 | 直接用领域 API，集中路由为候选 |
+| `core.command` | 操作请求、提交校验、FIFO 交付与身份诊断 | F019，[操作请求协议与验收入口](../../addons/gmgf/core/command/README.md) |
 | `core.tags` | 能力、实体与状态标签 | 候选 |
 | `core.scheduler` | 延迟、周期与调度 | 原生 Timer，跨对象调度为候选 |
 | `core.capability` | 能力发现、匹配及诊断 | Phase 1 用本索引，运行期匹配为候选 |

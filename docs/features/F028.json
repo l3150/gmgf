@@ -6,6 +6,6 @@
     "跳过回合不改变轮次计数",
     "插入行动在当前回合结束后立即执行"
   ],
-  "source": "product/gameplay.md#turn",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#turn",
   "notes": ""
 }

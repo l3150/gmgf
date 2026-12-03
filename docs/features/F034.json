@@ -6,6 +6,6 @@
     "多币种支付任一不足则全部回滚",
     "支付成功后余额精确减少"
   ],
-  "source": "product/gameplay.md#currency",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#currency",
   "notes": ""
 }

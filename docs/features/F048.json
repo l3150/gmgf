@@ -5,6 +5,6 @@
     "单位移动受行动点约束",
     "寻路结果与阻挡一致"
   ],
-  "source": "product/kits.md#strategykit",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#strategykit",
   "notes": ""
 }

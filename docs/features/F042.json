@@ -6,6 +6,6 @@
     "节流未到期时不重新决策",
     "决策结果可记录用于回放"
   ],
-  "source": "product/gameplay.md#ai",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#ai",
   "notes": ""
 }

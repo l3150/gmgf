@@ -6,6 +6,6 @@
     "同值重复写入只触发一次变更回调",
     "快照只包含已声明键"
   ],
-  "source": "product/service.md#settings",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#settings",
   "notes": ""
 }

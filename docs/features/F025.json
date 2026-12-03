@@ -6,6 +6,6 @@
     "结算被拦截时目标生命值不变且返回拦截原因",
     "结算结果事件包含全部阶段中间值"
   ],
-  "source": "product/gameplay.md#combat",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#combat",
   "notes": ""
 }

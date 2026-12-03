@@ -5,6 +5,6 @@
     "解析未注册服务返回 null 并计数",
     "注册同名服务被拒绝"
   ],
-  "source": "product/core.md#service-registry",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#service-registry",
   "notes": ""
 }

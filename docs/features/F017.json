@@ -6,6 +6,6 @@
     "淡出阶段取消后不会发生场景交换",
     "交换阶段取消被拒绝"
   ],
-  "source": "product/service.md#scene",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#scene",
   "notes": "验收 2026-12-03T12:50:21Z by hermes：Phase 8 独立复核通过：svc_host 148/0 复跑；audio 严格大于才抢占、scene swapping 拒 cancel、D36 扫描零命中"
 }

@@ -7,6 +7,6 @@
     "并行域互不干扰",
     "栈机器弹出走 resume 且不重复 enter"
   ],
-  "source": "product/core.md#state-machine",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#state-machine",
   "notes": ""
 }

@@ -6,6 +6,6 @@
     "库存不足时买入被拒绝且货币不变",
     "卖出后库存增加且货币增加"
   ],
-  "source": "product/gameplay.md#shop",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#shop",
   "notes": ""
 }

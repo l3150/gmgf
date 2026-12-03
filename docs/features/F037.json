@@ -6,6 +6,6 @@
     "条件不满足的选项不出现",
     "走到结束节点时对话关闭"
   ],
-  "source": "product/gameplay.md#dialogue",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#dialogue",
   "notes": ""
 }

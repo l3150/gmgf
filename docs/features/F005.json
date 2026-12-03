@@ -6,6 +6,6 @@
     "取消订阅后不再收到",
     "订阅者抛错被收集为诊断而不是中断其它订阅者"
   ],
-  "source": "product/core.md#event-bus",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#event-bus",
   "notes": ""
 }

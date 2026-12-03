@@ -6,6 +6,6 @@
     "目标不合法时释放被拒绝且不扣消耗",
     "成功释放后进入冷却并按配置扣除消耗"
   ],
-  "source": "product/gameplay.md#ability",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#ability",
   "notes": ""
 }

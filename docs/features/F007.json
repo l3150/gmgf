@@ -5,6 +5,6 @@
     "同一诊断码在不同模块中产生结构相同的记录",
     "诊断可带定位路径"
   ],
-  "source": "product/core.md#diagnostics",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#diagnostics",
   "notes": ""
 }

@@ -6,6 +6,6 @@
     "暂停期间已到期任务不执行，恢复后补执行一次",
     "取消后不再执行"
   ],
-  "source": "product/core.md#scheduler",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#scheduler",
   "notes": ""
 }

@@ -6,6 +6,6 @@
     "波次间隔未到时不再生成",
     "全部波次结束后状态为完成"
   ],
-  "source": "product/gameplay.md#spawn",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#spawn",
   "notes": ""
 }

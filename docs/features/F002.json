@@ -5,6 +5,6 @@
     "同一 ID 重复注册被拒绝并返回错误码",
     "停用后服务从注册表消失，激活后重新出现"
   ],
-  "source": "product/core.md#module-manager",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#module-manager",
   "notes": ""
 }

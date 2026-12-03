@@ -6,6 +6,6 @@
     "2 倍速下推进 1 秒游戏时间增加 2 秒",
     "取消后的计时器不再触发"
   ],
-  "source": "product/service.md#time",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#time",
   "notes": ""
 }

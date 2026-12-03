@@ -6,6 +6,6 @@
     "同优先级不抢占",
     "无 sink 时逻辑照常不崩溃"
   ],
-  "source": "product/service.md#audio",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#audio",
   "notes": "验收 2026-12-03T12:50:21Z by hermes：Phase 8 独立复核通过：svc_host 148/0 复跑；audio 严格大于才抢占、scene swapping 拒 cancel、D36 扫描零命中"
 }

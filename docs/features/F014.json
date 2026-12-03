@@ -6,6 +6,6 @@
     "死区内输出 0，死区外按归一化公式输出",
     "重绑定到已占用键时行为确定"
   ],
-  "source": "product/service.md#input",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#input",
   "notes": "验收 2026-12-03T12:50:14Z by hermes：Phase 8 独立复核通过（F014 对应服务：门禁复跑 + 关键语义静态核对）"
 }

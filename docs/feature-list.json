@@ -15,7 +15,7 @@
     {
       "id": "F001",
       "title": "提供框架启动与模块生命周期",
-      "source": "product/core.md#bootstrap",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#bootstrap",
       "acceptance_criteria": [
         "5 个模块的 Profile 能启动成功并返回 started 列表",
         "某模块 initialize 失败时已初始化模块被反序清理，started 为空",
@@ -29,7 +29,7 @@
     {
       "id": "F002",
       "title": "提供模块注册与生命周期管理",
-      "source": "product/core.md#module-manager",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#module-manager",
       "acceptance_criteria": [
         "同一 ID 重复注册被拒绝并返回错误码",
         "停用后服务从注册表消失，激活后重新出现"
@@ -44,7 +44,7 @@
     {
       "id": "F003",
       "title": "提供服务注册与依赖注入",
-      "source": "product/core.md#service-registry",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#service-registry",
       "acceptance_criteria": [
         "解析未注册服务返回 null 并计数",
         "注册同名服务被拒绝"
@@ -59,7 +59,7 @@
     {
       "id": "F004",
       "title": "提供配置加载与校验",
-      "source": "product/core.md#config",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#config",
       "acceptance_criteria": [
         "字段类型错误一次报出全部问题而非只报第一个",
         "合法配置加载后可直接被宿主使用"
@@ -74,7 +74,7 @@
     {
       "id": "F005",
       "title": "提供领域事件总线",
-      "source": "product/core.md#event-bus",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#event-bus",
       "acceptance_criteria": [
         "发布后订阅者按注册顺序收到且收到同一份数据",
         "取消订阅后不再收到",
@@ -90,7 +90,7 @@
     {
       "id": "F006",
       "title": "提供通用状态机（FSM/HFSM/并行/栈）",
-      "source": "product/core.md#state-machine",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#state-machine",
       "acceptance_criteria": [
         "FSM 转换在 tick 后生效且进入/退出顺序正确",
         "HFSM 内层优先，未命中才冒泡父层",
@@ -107,7 +107,7 @@
     {
       "id": "F007",
       "title": "提供日志与运行诊断",
-      "source": "product/core.md#diagnostics",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#diagnostics",
       "acceptance_criteria": [
         "同一诊断码在不同模块中产生结构相同的记录",
         "诊断可带定位路径"
@@ -122,7 +122,7 @@
     {
       "id": "F008",
       "title": "提供数据加载、索引与校验",
-      "source": "product/service.md#data",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#data",
       "acceptance_criteria": [
         "1000 条定义加载后可按 ID 索引命中",
         "缺字段的定义被拒绝且报出文件与字段名"
@@ -137,7 +137,7 @@
     {
       "id": "F009",
       "title": "提供存档、读档与迁移",
-      "source": "product/service.md#save",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#save",
       "acceptance_criteria": [
         "写入中途失败时旧存档仍可用",
         "低版本存档读入后按模块 migrate 升级"
@@ -152,7 +152,7 @@
     {
       "id": "F010",
       "title": "提供可控随机数与种子",
-      "source": "product/service.md#random",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#random",
       "acceptance_criteria": [
         "同种子两次实例的前 100 次抽样完全一致",
         "快照恢复后序列与快照时刻完全接续",
@@ -166,7 +166,7 @@
     {
       "id": "F011",
       "title": "提供游戏时间与计时器",
-      "source": "product/service.md#time",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#time",
       "acceptance_criteria": [
         "暂停时游戏时间冻结而真实时间继续",
         "2 倍速下推进 1 秒游戏时间增加 2 秒",
@@ -180,7 +180,7 @@
     {
       "id": "F012",
       "title": "提供用户设置读写",
-      "source": "product/service.md#settings",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#settings",
       "acceptance_criteria": [
         "int 键写入 float 被拒绝且返回错误码",
         "同值重复写入只触发一次变更回调",
@@ -194,7 +194,7 @@
     {
       "id": "F013",
       "title": "提供对象池",
-      "source": "product/service.md#pool",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#pool",
       "acceptance_criteria": [
         "借满容量后继续借返回 null 且不再创建对象",
         "重复归还未归还对象被拒绝",
@@ -208,7 +208,7 @@
     {
       "id": "F014",
       "title": "提供输入映射与绑定",
-      "source": "product/service.md#input",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#input",
       "acceptance_criteria": [
         "两个动作绑定同一键时冲突被报出",
         "死区内输出 0，死区外按归一化公式输出",
@@ -222,7 +222,7 @@
     {
       "id": "F015",
       "title": "提供多语言文本查表",
-      "source": "product/service.md#localization",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#localization",
       "acceptance_criteria": [
         "当前语言缺键时回退链命中",
         "全链缺键返回键本身且计入缺失列表",
@@ -236,7 +236,7 @@
     {
       "id": "F016",
       "title": "提供音频播放请求管理",
-      "source": "product/service.md#audio",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#audio",
       "acceptance_criteria": [
         "预算满时高优先级抢占低优先级并先 stop 后 play",
         "同优先级不抢占",
@@ -250,7 +250,7 @@
     {
       "id": "F017",
       "title": "提供场景切换流程",
-      "source": "product/service.md#scene",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#scene",
       "acceptance_criteria": [
         "完整一次切换的状态序列固定",
         "淡出阶段取消后不会发生场景交换",
@@ -287,14 +287,14 @@
     {
       "id": "F019",
       "title": "提供操作请求协议",
-      "source": "product/core.md#command",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#command",
       "acceptance_criteria": [
         "命令在提交时被校验，非法命令被拒绝并返回错误码",
         "命令按提交顺序被消费，一次 tick 内不重入",
         "命令携带提交者与目标，可在诊断中还原"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F005"
       ],
@@ -303,7 +303,7 @@
     {
       "id": "F020",
       "title": "提供游戏标签管理",
-      "source": "product/core.md#tags",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#tags",
       "acceptance_criteria": [
         "注册重复标签被拒绝",
         "层级标签父级匹配子级",
@@ -317,7 +317,7 @@
     {
       "id": "F021",
       "title": "提供延迟任务与调度",
-      "source": "product/core.md#scheduler",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#scheduler",
       "acceptance_criteria": [
         "延迟任务在时间未到时不被执行",
         "暂停期间已到期任务不执行，恢复后补执行一次",
@@ -333,7 +333,7 @@
     {
       "id": "F022",
       "title": "提供能力声明与匹配",
-      "source": "product/core.md#capability",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#capability",
       "acceptance_criteria": [
         "缺少必需能力的 Profile 在启动前被拒绝并列出缺口",
         "可选能力缺失只产生警告不阻断启动"
@@ -348,7 +348,7 @@
     {
       "id": "F023",
       "title": "提供属性与修改器",
-      "source": "product/gameplay.md#attribute",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#attribute",
       "acceptance_criteria": [
         "三种修改器叠加顺序固定且结果可复算",
         "越界写入被拒绝并返回错误码",
@@ -365,7 +365,7 @@
     {
       "id": "F024",
       "title": "提供生命与死亡状态",
-      "source": "product/gameplay.md#health",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#health",
       "acceptance_criteria": [
         "扣血到 0 时进入死亡且死亡事件只发一次",
         "死亡状态下继续扣血不产生新事件",
@@ -381,7 +381,7 @@
     {
       "id": "F025",
       "title": "提供伤害与战斗结算",
-      "source": "product/gameplay.md#combat",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#combat",
       "acceptance_criteria": [
         "同一输入两次结算结果完全一致",
         "结算被拦截时目标生命值不变且返回拦截原因",
@@ -398,7 +398,7 @@
     {
       "id": "F026",
       "title": "提供 Buff 与持续效果",
-      "source": "product/gameplay.md#effect",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#effect",
       "acceptance_criteria": [
         "同时挂两个同源效果按叠加规则合并而非并存",
         "持续时间到期后自动移除且只触发一次结束事件",
@@ -415,7 +415,7 @@
     {
       "id": "F027",
       "title": "提供技能与能力释放",
-      "source": "product/gameplay.md#ability",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#ability",
       "acceptance_criteria": [
         "冷却中释放被拒绝并返回剩余时间",
         "目标不合法时释放被拒绝且不扣消耗",
@@ -432,7 +432,7 @@
     {
       "id": "F028",
       "title": "提供回合管理",
-      "source": "product/gameplay.md#turn",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#turn",
       "acceptance_criteria": [
         "一轮结束回到首位且轮次计数加一",
         "跳过回合不改变轮次计数",
@@ -448,7 +448,7 @@
     {
       "id": "F029",
       "title": "提供卡牌、牌库与手牌",
-      "source": "product/gameplay.md#card",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#card",
       "acceptance_criteria": [
         "抽牌从牌库顶部取且牌库减少一张",
         "牌库空时抽牌返回空并触发洗牌或失败策略",
@@ -464,7 +464,7 @@
     {
       "id": "F030",
       "title": "提供背包与物品容器",
-      "source": "product/gameplay.md#inventory",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#inventory",
       "acceptance_criteria": [
         "超过容量放入被拒绝并返回原因",
         "同物品堆叠到上限后新占一格",
@@ -478,7 +478,7 @@
     {
       "id": "F031",
       "title": "提供装备与装备槽",
-      "source": "product/gameplay.md#equipment",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#equipment",
       "acceptance_criteria": [
         "类型不符的装备无法穿戴",
         "穿戴后属性按装备加成变化，脱下后完全还原",
@@ -495,7 +495,7 @@
     {
       "id": "F032",
       "title": "提供经验等级与成长",
-      "source": "product/gameplay.md#progression",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#progression",
       "acceptance_criteria": [
         "一次加大量经验连升多级且每级事件各一次",
         "满级后经验不再增加",
@@ -511,7 +511,7 @@
     {
       "id": "F033",
       "title": "提供掉落与奖励",
-      "source": "product/gameplay.md#loot",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#loot",
       "acceptance_criteria": [
         "必掉条目一定出现在结果中",
         "同种子两次抽取结果一致",
@@ -527,7 +527,7 @@
     {
       "id": "F034",
       "title": "提供货币与支付",
-      "source": "product/gameplay.md#currency",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#currency",
       "acceptance_criteria": [
         "余额不足时支付被拒绝且余额不变",
         "多币种支付任一不足则全部回滚",
@@ -543,7 +543,7 @@
     {
       "id": "F035",
       "title": "提供任务与条件",
-      "source": "product/gameplay.md#quest",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#quest",
       "acceptance_criteria": [
         "目标达成后任务状态自动进入完成",
         "同一事件重复上报不会重复计数",
@@ -559,7 +559,7 @@
     {
       "id": "F036",
       "title": "提供商店与交易",
-      "source": "product/gameplay.md#shop",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#shop",
       "acceptance_criteria": [
         "买入后库存减少且货币减少",
         "库存不足时买入被拒绝且货币不变",
@@ -575,7 +575,7 @@
     {
       "id": "F037",
       "title": "提供对话与分支",
-      "source": "product/gameplay.md#dialogue",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#dialogue",
       "acceptance_criteria": [
         "按选项推进到下一节点",
         "条件不满足的选项不出现",
@@ -591,7 +591,7 @@
     {
       "id": "F038",
       "title": "提供制作与配方",
-      "source": "product/gameplay.md#crafting",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#crafting",
       "acceptance_criteria": [
         "材料充足时产出物品且材料被扣除",
         "材料不足时被拒绝并列出缺口",
@@ -607,7 +607,7 @@
     {
       "id": "F039",
       "title": "提供生成与波次",
-      "source": "product/gameplay.md#spawn",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#spawn",
       "acceptance_criteria": [
         "按配置数量生成且不超过上限",
         "波次间隔未到时不再生成",
@@ -621,7 +621,7 @@
     {
       "id": "F040",
       "title": "提供成就与统计",
-      "source": "product/gameplay.md#achievement",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#achievement",
       "acceptance_criteria": [
         "计数累积到阈值时成就解锁且只发一次事件",
         "未达阈值不解锁",
@@ -637,7 +637,7 @@
     {
       "id": "F041",
       "title": "提供阵营与关系",
-      "source": "product/gameplay.md#faction",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#faction",
       "acceptance_criteria": [
         "A 对 B 与 B 对 A 的关系值可独立设置",
         "关系值超出范围被钳制",
@@ -653,7 +653,7 @@
     {
       "id": "F042",
       "title": "提供 AI 决策基础设施",
-      "source": "product/gameplay.md#ai",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#ai",
       "acceptance_criteria": [
         "行为树输入来自感知快照而非直接读世界",
         "节流未到期时不重新决策",
@@ -667,7 +667,7 @@
     {
       "id": "F043",
       "title": "提供卡牌玩法扩展包",
-      "source": "product/kits.md#cardkit",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#cardkit",
       "acceptance_criteria": [
         "装载 CardKit 后能完成抽牌-出牌-结算一轮",
         "不装载 CardKit 时核心与其它模块不受影响"
@@ -685,7 +685,7 @@
     {
       "id": "F044",
       "title": "提供 RPG 玩法扩展包",
-      "source": "product/kits.md#rpgkit",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#rpgkit",
       "acceptance_criteria": [
         "装载 RPGKit 后能完成穿戴-升级-交付任务一条链",
         "卸载后相关服务全部解析不到"
@@ -703,7 +703,7 @@
     {
       "id": "F045",
       "title": "提供 Roguelike 玩法扩展包",
-      "source": "product/kits.md#roguelikekit",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#roguelikekit",
       "acceptance_criteria": [
         "一局可完成：进入、若干房间奖励、结算",
         "局内成长在结算时按规则转为局外资源"
@@ -721,7 +721,7 @@
     {
       "id": "F046",
       "title": "提供生存玩法扩展包",
-      "source": "product/kits.md#survivalkit",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#survivalkit",
       "acceptance_criteria": [
         "饥饿值随时间下降且归零产生后果",
         "采集与制作串成一条可用链"
@@ -738,7 +738,7 @@
     {
       "id": "F047",
       "title": "提供修炼玩法扩展包",
-      "source": "product/kits.md#cultivationkit",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#cultivationkit",
       "acceptance_criteria": [
         "修炼累积到阈值可突破，突破失败有明确后果",
         "功法与灵根对属性修正可查"
@@ -755,7 +755,7 @@
     {
       "id": "F048",
       "title": "提供策略玩法扩展包",
-      "source": "product/kits.md#strategykit",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#strategykit",
       "acceptance_criteria": [
         "单位移动受行动点约束",
         "寻路结果与阻挡一致"

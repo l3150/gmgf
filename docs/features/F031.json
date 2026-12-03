@@ -6,6 +6,6 @@
     "穿戴后属性按装备加成变化，脱下后完全还原",
     "同槽位替换时旧装备被正确移除"
   ],
-  "source": "product/gameplay.md#equipment",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#equipment",
   "notes": ""
 }

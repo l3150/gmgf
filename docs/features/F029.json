@@ -6,6 +6,6 @@
     "牌库空时抽牌返回空并触发洗牌或失败策略",
     "同种子洗牌顺序完全一致"
   ],
-  "source": "product/gameplay.md#card",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#card",
   "notes": ""
 }

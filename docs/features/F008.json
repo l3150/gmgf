@@ -5,6 +5,6 @@
     "1000 条定义加载后可按 ID 索引命中",
     "缺字段的定义被拒绝且报出文件与字段名"
   ],
-  "source": "product/service.md#data",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#data",
   "notes": ""
 }

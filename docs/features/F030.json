@@ -6,6 +6,6 @@
     "同物品堆叠到上限后新占一格",
     "移除不存在的物品被拒绝"
   ],
-  "source": "product/gameplay.md#inventory",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#inventory",
   "notes": ""
 }

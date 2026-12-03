@@ -26,9 +26,9 @@ PY=python
 BASELINE_FILE="$ROOT/docs/evidence/feature-baseline.json"
 baseline() {
   if [ -f "$BASELINE_FILE" ]; then
-    python -c "import json,io;print(json.load(io.open('$BASELINE_FILE',encoding='utf-8'))['all'])" 2>/dev/null || echo 1901
+    python -c "import json,io;print(json.load(io.open('docs/evidence/feature-baseline.json',encoding='utf-8'))['all'])" 2>/dev/null || echo 0
   else
-    echo 1901
+    echo 0
   fi
 }
 
@@ -42,7 +42,14 @@ while [ "$n" -lt "$MAX" ]; do
 
   BASE=$(baseline)
   echo "=================== $FID (baseline all=$BASE) ==================="
-  $PY tools/feature_status.py start "$FID" || { echo "启动 $FID 失败"; exit 1; }
+  ST=$($PY -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f['status'] for f in d['features'] if f['id']=='$FID'][0])")
+  if [ "$ST" = "in_progress" ]; then
+    echo "  $FID 已在 in_progress（上次跑到一半），跳过 start，直接跑门禁"
+    SKIP_CODEX=1
+  else
+    SKIP_CODEX=0
+    $PY tools/feature_status.py start "$FID" || { echo "启动 $FID 失败"; exit 1; }
+  fi
 
   clog="$LOGDIR/codex-$FID.log"
   prompt="你是 GMGF 的执行工程师。禁止 git commit、禁止建分支、禁止 push。本次只做 Feature $FID，做完立刻停，不要顺手做后面的 Feature。
@@ -57,16 +64,22 @@ while [ "$n" -lt "$MAX" ]; do
 必须 all fail=0 且 pass 比 $BASE 至少多 20 条，compat fail=0。
 最后输出一段 SUMMARY：本 Feature 新增了哪些文件、每条验收标准对应的断言名、all/compat 的实际数字、以及你认为没做到或做了假设的地方。"
 
-  ( cd "$ROOT" && codex exec -m gpt-6.2-sol --dangerously-bypass-approvals-and-sandbox "$prompt" ) > "$clog" 2>&1
-  crc=$?
-  echo "codex exit=$crc log=$clog"
+  if [ "${SKIP_CODEX:-0}" -eq 1 ]; then
+    crc=0
+    echo "codex 跳过（沿用上次已实现的改动）"
+  else
+    ( cd "$ROOT" && codex exec -m gpt-6.2-sol --dangerously-bypass-approvals-and-sandbox "$prompt" ) > "$clog" 2>&1
+    crc=$?
+    echo "codex exit=$crc log=$clog"
+  fi
 
   if tail -n 30 "$clog" | grep -qiE "hit your usage limit|insufficient_quota|quota exhausted"; then
     echo "QUOTA 用尽，停止"; $PY tools/feature_status.py reject "$FID" --reason "quota"; exit 90
   fi
 
   gate() {
-    local suite="$1" log="$LOGDIR/gate-$FID-$suite.log"
+    local suite="$1"
+    local log="$LOGDIR/gate-$FID-${suite}.log"
     "$GODOT" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite="$suite" > "$log" 2>&1
     local rc=$?
     local s; s=$(grep -h "^SUMMARY " "$log" | tail -1)

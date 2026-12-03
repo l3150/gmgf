@@ -6,6 +6,6 @@
     "同种子两次抽取结果一致",
     "空掉落表返回空列表而不是报错"
   ],
-  "source": "product/gameplay.md#loot",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#loot",
   "notes": ""
 }

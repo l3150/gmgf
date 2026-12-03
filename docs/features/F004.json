@@ -5,6 +5,6 @@
     "字段类型错误一次报出全部问题而非只报第一个",
     "合法配置加载后可直接被宿主使用"
   ],
-  "source": "product/core.md#config",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#config",
   "notes": ""
 }

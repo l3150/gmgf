@@ -6,6 +6,6 @@
     "未达阈值不解锁",
     "统计数据可快照与恢复"
   ],
-  "source": "product/gameplay.md#achievement",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#achievement",
   "notes": ""
 }
