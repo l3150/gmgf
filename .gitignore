@@ -9,3 +9,5 @@
 
 # 其它会话的视频素材，不入库（用户 2026-12-02 定）
 examples/video/
+demo.avi
+*.avi
