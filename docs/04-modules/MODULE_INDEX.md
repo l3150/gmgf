@@ -61,7 +61,7 @@
 | `gameplay.quest` | 事件驱动的目标进度、自动完成和重复接取 | F035，宿主提供任务定义和已提交的领域事实，[任务契约与验收入口](../../addons/gmgf/gameplay/quest/README.md) |
 | `gameplay.shop` | 商品报价、库存与原子买卖 | F036，逐笔传入背包与钱包，[商店契约与验收入口](../../addons/gmgf/gameplay/shop/README.md) |
 | `gameplay.dialogue` | 对话图、条件分支与结束关闭 | F037，宿主传入对话定义、条件值和本地化服务，[对话契约与验收入口](../../addons/gmgf/gameplay/dialogue/README.md) |
-| `gameplay.crafting` | 配方、消耗、产物 | 配方定义、库存事务 |
+| `gameplay.crafting` | 配方扣料、缺口报告与确定性产出 | F038，显式传入配方与背包，[制作契约与验收入口](../../addons/gmgf/gameplay/crafting/README.md) |
 | `gameplay.spawn` | 生成和波次 | PackedScene、位置与计时 |
 | `gameplay.achievement` | 成就、统计与达成条件 | 领域事实和持久状态 |
 | `gameplay.faction` | 阵营、关系与判定 | 关系定义 |

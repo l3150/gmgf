@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F038 已实现，全量与兼容门禁通过**。宿主按需调用 `GmgfCrafting.craft(recipe, inventory)`，显式传入配方和 F030 背包。`F038-A1` 实测两种材料和产物的库存从 `[7, 3, 1]` 变为 `[5, 2, 3]`。`F038-A2` 实测拒绝缺料请求并报告 `{alpha: 1, beta: 1}`，背包保持原样。`F038-A3` 实测三次制作均返回 `{product: 2}`，库存变化均为 `[-2, -1, 2]`。入库失败时恢复原槽位顺序。调用结束后不保留配方或背包引用。新增入口可由宿主独立接入，既有 API、事件与存档协议兼容。 [制作契约](../addons/gmgf/gameplay/crafting/README.md) · [复核断言](../tests/unit/crafting/crafting_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 通过 3319 条，较实测基线 3288 新增 31 条，较指定参照 3264 多 55 条。`compat` 通过 10 条，`crafting` 通过 31 条。三套件均为 0 失败、0 跳过且退出 0。全量日志复现基线探针诊断。复核入口为 `crafting`，验证覆盖 Windows 无头运行和独立兼容宿主。图形界面和其他平台未验证。
+
 更新日期为 2026-12-04。**F034 重开修复已通过全量与兼容门禁**。钱包和技能的费用检查改按 ID 的文本字典序。`F034-D1` 实测反序请求 `{beta: 1, alpha: 7}` 返回 `货币 alpha 需要 7，余额 6`。`F034-D2` 至 `F034-D4` 覆盖三币种的六种请求顺序，验证首项失败、整笔余额保留和补足后的精确扣款。`F034-D5` 和 `F034-D6` 验证技能的首项余额不足和首项无效消耗。`F034-D9` 在修复前命中两处直接排序，修复后扫描 103 个脚本，命中 0 处。对外签名、功能开关、依赖、事件和存档协议兼容。 [货币契约](../addons/gmgf/gameplay/currency/README.md) · [技能契约](../addons/gmgf/gameplay/ability/README.md) · [源码扫描](../tests/unit/currency/currency_source_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 通过 3288 条（较实测基线 3264 新增 24 条），`compat` 通过 10 条，`currency` 通过 51 条，`currency_source` 通过 3 条，`ability` 通过 39 条。各套件均为 0 失败、0 跳过且退出 0。复核入口为 `currency` 和 `currency_source`。验证覆盖 Windows 无头运行，图形交互和其他平台未验证。源码扫描覆盖显式类型声明与同文件中同名接收者的直接调用。
