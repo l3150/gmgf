@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F037 已实现，全量与兼容门禁通过**。宿主按需创建 `GmgfDialogue`，传入对话定义、F015 本地化服务及当前条件值。`F037-A1` 实测选择 `ask` 后从 `entry` 推进到 `details`。`F037-A2` 实测条件为假或缺失时选项为 `[ask, skip]`，为真时为 `[ask, access, skip]`。`F037-A3` 实测选择 `finish` 后会话关闭，节点 ID、台词和选项清空。正常关闭和 `dispose()` 都解除对图和本地化服务的引用。新增 API 可由宿主独立接入，兼容现有调用、事件和存档协议。 [对话契约](../addons/gmgf/gameplay/dialogue/README.md) · [复核断言](../tests/unit/dialogue/dialogue_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`dialogue` 通过 33 条，`all` 通过 3264 条（较改动前实测 3231 多 33 条，较指定参照 3155 多 109 条），`compat` 通过 10 条。三套件均为 0 失败、0 跳过且退出 0。全量日志中的诊断与改动前一致。验证覆盖 Windows 无头运行与独立兼容宿主，图形交互和其他平台未验证。复核入口为 `dialogue` 套件。
+
 更新日期为 2026-12-04。**F036 已实现，全量与兼容门禁通过，待独立复核**。宿主按需创建 `GmgfShop`，为每种商品登记同币种的买入价、卖出价及初始库存，并逐笔传入顾客的背包和钱包。`F036-A1` 实测库存 `6 → 4`、余额 `30 → 16`、背包数量 `1 → 3`。`F036-A2` 请求买入 2 件时库存仅 1 件，返回 `insufficient_stock`，库存、余额和背包数量保持 `[1, 30, 0]`。`F036-A3` 实测库存 `6 → 8`、余额 `30 → 36`、背包数量 `3 → 1`。背包拒绝时钱包恢复原余额。释放清空报价与库存。既有 API、事件和存档协议兼容。 [商店契约](../addons/gmgf/gameplay/shop/README.md) · [复核断言](../tests/unit/shop/shop_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`shop` 通过 37 条，`all` 通过 3231 条（较指定参照 3155 多 76 条，较改动前实测 3194 多 37 条），`compat` 通过 10 条。各套件均为 0 失败、0 跳过且退出 0。全量日志包含既有探针诊断。验证范围为 Windows 无头运行。独立复核入口为 `shop` 的 F036-A1 至 F036-A3。
