@@ -4,7 +4,8 @@ set -u
 
 project="C:/dsh/gmgf"
 G="${G:-C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe}"
-targets=(idle.png move.png hit.png inspector.png)
+capture_dir="docs/evidence/visual"
+service_target="service_demo.png"
 
 if cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."; then
   :
@@ -29,7 +30,7 @@ capture_window() {
   local status=0
   MSYS2_ARG_CONV_EXCL='*' "$G" --path "$project" --display-driver windows \
     --rendering-driver opengl3 --resolution "$resolution" --position 0,0 \
-    res://examples/visual_demo/main.tscn -- --capture --sequence=idle,move,hit "$@" \
+    "$@" \
     >"$stdout_log" 2>"$stderr_log" || status=$?
   cat -- "$stdout_log"
   if (( status != 0 )); then
@@ -44,24 +45,33 @@ capture_window() {
 }
 
 require_saved() {
-  if ! tr -d '\r' < "$stdout_log" | grep -Fxq "VISUAL_CAPTURE saved=$1"; then
-    printf '本次进程未写出 %s，脚本 exit=1，Godot exit=0，stderr 如下\n' "$1" >&2
+  if ! tr -d '\r' < "$stdout_log" | grep -Fxq "$1 saved=$2"; then
+    printf '本次进程未写出 %s，脚本 exit=1，Godot exit=0，stderr 如下\n' "$2" >&2
     cat -- "$stderr_log" >&2
     exit 1
   fi
 }
 
-capture_window 480x270 || exit $?
+visual_scene="res://examples/visual_demo/main.tscn"
+capture_window 480x270 "$visual_scene" -- --capture --sequence=idle,move,hit || exit $?
 for target in idle.png move.png hit.png; do
-  require_saved "$target"
+  require_saved VISUAL_CAPTURE "$target"
 done
 
-capture_window 960x600 --inspector || exit $?
-require_saved inspector.png
+capture_window 960x600 "$visual_scene" -- --capture --sequence=idle,move,hit --inspector || exit $?
+require_saved VISUAL_CAPTURE inspector.png
+
+capture_window 960x600 res://examples/service_demo/main.tscn \
+  -- "--capture=$project/$capture_dir/$service_target" || exit $?
+require_saved SERVICE_CAPTURE "$service_target"
 
 declare -A seen=()
-for target in "${targets[@]}"; do
-  path="docs/evidence/visual/$target"
+shopt -s nullglob
+captures=("$capture_dir"/*.png)
+min_bytes=0
+service_bytes=0
+for path in "${captures[@]}"; do
+  target=${path##*/}
   if [[ ! -s "$path" ]] || ! bytes=$(wc -c < "$path") || ! hash_line=$(sha256sum -- "$path"); then
     printf '无法读取非空截图 %s/%s，脚本 exit=1，Godot exit=0，stderr 如下\n' "$project" "$path" >&2
     cat -- "$stderr_log" >&2
@@ -73,5 +83,17 @@ for target in "${targets[@]}"; do
     exit 1
   fi
   seen[$hash]=$target
+  if (( min_bytes == 0 || bytes < min_bytes )); then
+    min_bytes=$bytes
+  fi
+  if [[ $target == "$service_target" ]]; then
+    service_bytes=$bytes
+  fi
   printf '%s/%s  %s bytes  sha256=%s\n' "$project" "$path" "$bytes" "$hash"
 done
+
+printf 'CAPTURE_SUMMARY pngs=%d unique_sha256=%d min_bytes=%d service_demo_bytes=%d\n' \
+  "${#captures[@]}" "${#seen[@]}" "$min_bytes" "$service_bytes"
+if (( ${#captures[@]} < 5 || service_bytes <= 10000 )); then
+  exit 1
+fi

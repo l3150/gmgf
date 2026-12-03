@@ -19,6 +19,7 @@ const HIT_SECONDS: float = 0.6
 const BattleModule = preload("res://examples/visual_demo/modules/battle.gd")
 const ReactionModule = preload("res://examples/visual_demo/modules/reaction.gd")
 const ScoreModule = preload("res://examples/visual_demo/modules/score.gd")
+const ServiceAssembly = preload("res://examples/service_demo/assembly.gd")
 const DEFAULT_PROFILE: GmgfProfile = preload("res://examples/visual_demo/modules/default_profile.tres")
 const STATE_TOPIC: StringName = &"vis.state_changed"
 const SCORE_TOPIC: StringName = &"vis.score_changed"
@@ -222,6 +223,7 @@ func advance_frame(delta: float, action: StringName = &"", direction: int = 1) -
 	if score != score_before and _bus.publish(SCORE_TOPIC, {"score": score}) != OK:
 		_fail("无法发布已提交的分数")
 		return
+	_inspector_model.set_service_count(ServiceAssembly.count_services(_start_result.entry.get_service))
 	_inspector_panel.refresh()
 
 

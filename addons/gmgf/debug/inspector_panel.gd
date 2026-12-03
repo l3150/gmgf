@@ -9,6 +9,7 @@ var _read_timeline: Callable
 var _modules: Label
 var _eps: Label
 var _errors: Label
+var _services: Label
 var _timeline_title: Label
 var _rows: Array[Label] = []
 
@@ -18,7 +19,7 @@ func _init(model: GmgfInspectorModel = null) -> void:
 	var panel: Panel = Panel.new()
 	panel.name = &"Inspector"
 	panel.position = Vector2(16, 16)
-	panel.size = Vector2(430, 252)
+	panel.size = Vector2(430, 280)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(panel)
 
@@ -31,6 +32,7 @@ func _init(model: GmgfInspectorModel = null) -> void:
 	_modules = _add_label(content, &"Modules")
 	_eps = _add_label(content, &"EventsPerSecond")
 	_errors = _add_label(content, &"Errors")
+	_services = _add_label(content, &"Services")
 	_timeline_title = _add_label(content, &"TimelineTitle")
 
 	var timeline_rows: VBoxContainer = VBoxContainer.new()
@@ -59,6 +61,7 @@ func refresh() -> void:
 	_modules.text = "运行模块  %s" % stats.get("modules", "-")
 	_eps.text = "事件每秒  %s" % stats.get("eps", "-")
 	_errors.text = "异常  %s" % stats.get("errors", "-")
+	_services.text = "服务  %s" % stats.get("services", "-")
 	_timeline_title.text = "事件追踪  -" if stats.is_empty() else "事件追踪"
 
 	var start: int = maxi(0, entries.size() - _ROW_COUNT)

@@ -32,14 +32,14 @@
 |---|---|---|
 | `service.data` | 定义加载、校验和索引 | Phase 2 公共 API 由宿主持有，[加载与索引契约](CORE_SPEC.md#p2-02-定义加载与索引) |
 | `service.save` | 存档、备份、回读和迁移 | Phase 2 公共 API 接收模块快照，[存档契约](CORE_SPEC.md#p2-03-存档与迁移协调) |
-| `service.audio` | 音量、播放和音频组 | 原生 AudioServer 和音频节点 |
-| `service.scene` | 场景加载和切换 | 原生 SceneTree、ResourceLoader |
-| `service.input` | 动作映射和按键绑定 | 原生 InputMap，持久化适配为候选 |
-| `service.time` | 计时、暂停和游戏时间 | 原生 Timer 和 SceneTree，模拟时间为候选 |
-| `service.localization` | 翻译及本地化 | 原生 TranslationServer |
-| `service.pool` | 对象复用和容量 | 候选，先测实际分配热点 |
-| `service.settings` | 用户设置读取与写回 | 原生 ConfigFile，业务 schema 为候选 |
-| `service.random` | 可控种子和独立随机流 | 原生 RandomNumberGenerator，按项目分流为候选 |
+| `service.audio` | 声道预算、优先级抢占、总线音量和渐变 | Phase 8 P8-04，[音频服务契约](SERVICE_HOST_SPEC.md#音频服务) |
+| `service.scene` | 场景切换计划、过渡状态、取消和失败回传 | Phase 8 P8-04，[场景服务契约](SERVICE_HOST_SPEC.md#场景服务) |
+| `service.input` | 动作与按键映射、冲突检查、外部按键快照和轴计算 | Phase 8 P8-03，[输入映射契约](SERVICE_IO_SPEC.md#输入映射) |
+| `service.time` | 可注入时钟、暂停、倍速、一次与周期计时 | Phase 8 P8-01，[时间服务契约](SERVICE_CORE_SPEC.md#时间服务) |
+| `service.localization` | 查表、语言回退、占位符替换与缺键诊断 | Phase 8 P8-03，[本地化契约](SERVICE_IO_SPEC.md#本地化) |
+| `service.pool` | 有界对象复用、借还和未归还诊断 | Phase 8 P8-02，[对象池契约](SERVICE_STATE_SPEC.md#对象池) |
+| `service.settings` | 有类型的设置、默认值、脏标记和快照 | Phase 8 P8-02，[设置服务契约](SERVICE_STATE_SPEC.md#设置服务) |
+| `service.random` | 可播种的独立随机流、快照与重放 | Phase 8 P8-01，[随机服务契约](SERVICE_CORE_SPEC.md#随机服务) |
 
 ## 玩法能力
 

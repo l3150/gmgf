@@ -5,6 +5,7 @@ extends RefCounted
 var _capacity: int
 var _clock: Callable
 var _modules: int = 0
+var _services: int = 0
 var _events_total: int = 0
 var _errors: int = 0
 var _entries: Array[Dictionary] = []
@@ -24,6 +25,16 @@ func set_module_count(n: int) -> void:
 ## 返回当前运行模块数。
 func module_count() -> int:
 	return _modules
+
+
+## 写入当前可解析的服务数，负数按 0 处理。
+func set_service_count(count: int) -> void:
+	_services = maxi(0, count)
+
+
+## 返回调用方最近一次写入的服务数。
+func service_count() -> int:
+	return _services
 
 
 ## 记录一次观察到的事件。仅在 tick_us 为负数时读取时钟。
@@ -90,6 +101,7 @@ func overwrites() -> int:
 func snapshot() -> Dictionary:
 	return {
 		"modules": _modules,
+		"services": _services,
 		"events_total": _events_total,
 		"eps": events_per_second(),
 		"errors": _errors,
@@ -102,6 +114,7 @@ func snapshot() -> Dictionary:
 ## 清空本轮计数和时间线，保留容量及时钟，下一条事件从序号 1 开始。
 func clear() -> void:
 	_modules = 0
+	_services = 0
 	_events_total = 0
 	_errors = 0
 	_entries.clear()

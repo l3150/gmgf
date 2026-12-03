@@ -1,0 +1,42 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://examples/service_demo/main.gd" id="1"]
+
+[node name="ServiceDemo" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+color = Color(0.058, 0.08, 0.12, 1)
+
+[node name="Title" type="Label" parent="."]
+offset_left = 32.0
+offset_top = 28.0
+theme_override_colors/font_color = Color(0.49, 0.88, 0.83, 1)
+theme_override_font_sizes/font_size = 30
+text = "GMGF 服务演示"
+
+[node name="Results" type="Label" parent="."]
+offset_left = 32.0
+offset_top = 91.0
+theme_override_constants/line_spacing = 9
+theme_override_font_sizes/font_size = 19
+
+[node name="SinkCalls" type="Label" parent="."]
+offset_left = 32.0
+offset_top = 374.0
+theme_override_colors/font_color = Color(0.49, 0.88, 0.83, 1)
+theme_override_constants/line_spacing = 6
+theme_override_font_sizes/font_size = 17

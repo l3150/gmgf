@@ -1,0 +1,57 @@
+[gd_resource type="Resource" script_class="GmgfProfile" load_steps=11 format=3]
+
+[ext_resource type="Script" path="res://addons/gmgf/core/config/profile.gd" id="1"]
+[ext_resource type="Script" path="res://addons/gmgf/core/manifest/module.gd" id="2"]
+
+[sub_resource type="Resource" id="random"]
+script = ExtResource("2")
+id = "service.random.module"
+version = "0.1.0"
+provides = PackedStringArray("service.random")
+
+[sub_resource type="Resource" id="time"]
+script = ExtResource("2")
+id = "service.time.module"
+version = "0.1.0"
+provides = PackedStringArray("service.time")
+
+[sub_resource type="Resource" id="settings"]
+script = ExtResource("2")
+id = "service.settings.module"
+version = "0.1.0"
+provides = PackedStringArray("service.settings")
+
+[sub_resource type="Resource" id="pool"]
+script = ExtResource("2")
+id = "service.pool.module"
+version = "0.1.0"
+provides = PackedStringArray("service.pool")
+
+[sub_resource type="Resource" id="input"]
+script = ExtResource("2")
+id = "service.input.module"
+version = "0.1.0"
+provides = PackedStringArray("service.input")
+
+[sub_resource type="Resource" id="localization"]
+script = ExtResource("2")
+id = "service.localization.module"
+version = "0.1.0"
+provides = PackedStringArray("service.localization")
+
+[sub_resource type="Resource" id="audio"]
+script = ExtResource("2")
+id = "service.audio.module"
+version = "0.1.0"
+provides = PackedStringArray("service.audio")
+
+[sub_resource type="Resource" id="scene"]
+script = ExtResource("2")
+id = "service.scene.module"
+version = "0.1.0"
+provides = PackedStringArray("service.scene")
+
+[resource]
+script = ExtResource("1")
+modules = Array[ExtResource("2")]([SubResource("random"), SubResource("time"), SubResource("settings"), SubResource("pool"), SubResource("input"), SubResource("localization"), SubResource("audio"), SubResource("scene")])
+name = "服务 Demo"

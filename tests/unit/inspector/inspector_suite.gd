@@ -5,7 +5,7 @@ const DEBUG_PATH: String = "res://addons/gmgf/debug"
 const TOPIC: StringName = &"inspector.sample"
 const SOURCE: StringName = &"test_source"
 const EMPTY_SNAPSHOT := {
-	"modules": 0, "events_total": 0, "eps": 0, "errors": 0,
+	"modules": 0, "services": 0, "events_total": 0, "eps": 0, "errors": 0,
 	"timeline_size": 0, "overwrites": 0, "capacity": 200,
 }
 
@@ -61,7 +61,9 @@ static func _check_counters(record: Callable) -> void:
 	model.set_module_count(-1)
 	_equal(record, model.module_count(), 0, "负数模块计数按零处理")
 	model.set_module_count(7)
+	model.set_service_count(8)
 	model.clear()
+	_equal(record, model.service_count(), 0, "清空后的服务数")
 	_equal(record, model.snapshot(), EMPTY_SNAPSHOT, "清空后的完整快照")
 	_equal(record, model.timeline(), [], "清空后的时间线")
 	model.record_event(TOPIC, SOURCE, 17)
@@ -156,9 +158,11 @@ static func _check_panel(record: Callable) -> void:
 	_equal(record, _label_text(content, ^"Modules"), "运行模块  0", "模块标题和初始读数")
 	_equal(record, _label_text(content, ^"EventsPerSecond"), "事件每秒  0", "速率标题和初始读数")
 	_equal(record, _label_text(content, ^"Errors"), "异常  0", "异常标题和初始读数")
+	_equal(record, _label_text(content, ^"Services"), "服务  0", "服务标题和初始读数")
 	_equal(record, _label_text(content, ^"TimelineTitle"), "事件追踪", "时间线标题")
 
 	model.set_module_count(7)
+	model.set_service_count(8)
 	model.record_error(&"sample_error")
 	for index: int in range(5):
 		model.record_event(StringName("topic_%d" % (index + 1)), SOURCE, clock.now_us)
@@ -169,6 +173,7 @@ static func _check_panel(record: Callable) -> void:
 	_equal(record, _label_text(content, ^"Modules"), "运行模块  7", "刷新后的模块读数")
 	_equal(record, _label_text(content, ^"EventsPerSecond"), "事件每秒  5", "刷新后的五条每秒读数")
 	_equal(record, _label_text(content, ^"Errors"), "异常  1", "刷新后的异常读数")
+	_equal(record, _label_text(content, ^"Services"), "服务  8", "刷新后的服务读数")
 	_equal(record, _label_text(rows, ^"Event1"), "1  topic_1  test_source", "时间线第一行的序号、主题和来源")
 	_equal(record, _label_text(rows, ^"Event5"), "5  topic_5  test_source", "时间线第五行的序号、主题和来源")
 	_equal(record, model.snapshot(), before, "刷新前后的完整快照")
@@ -200,6 +205,7 @@ static func _check_placeholders(record: Callable, content: VBoxContainer) -> voi
 	_equal(record, _label_text(content, ^"Modules"), "运行模块  -", "无 model 的模块占位")
 	_equal(record, _label_text(content, ^"EventsPerSecond"), "事件每秒  -", "无 model 的速率占位")
 	_equal(record, _label_text(content, ^"Errors"), "异常  -", "无 model 的异常占位")
+	_equal(record, _label_text(content, ^"Services"), "服务  -", "无 model 的服务占位")
 	_equal(record, _label_text(content, ^"TimelineTitle"), "事件追踪  -", "无 model 的时间线占位")
 
 
