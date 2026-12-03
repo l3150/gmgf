@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F048 StrategyKit 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.strategykit.module` 并解析 `kit.strategykit`。会话复用 F028 回合管理与 Godot 四向寻路，由宿主提供单位、地形和每步费用。F039 场景生成与 F042 决策通过宿主组合验证。行动点验收实测余额 5 时拒绝费用 6 的移动，费用 4 的移动提交后余额为 1，恰好支付时余额为 0。阻挡验收实测绕墙 7 步，封住唯一缺口后预览为空且移动返回 `no_path`，解除后恢复原路径。单位占用也阻挡路径，移开后重新连通。Profile 可禁用，停机撤销服务并释放会话状态。既有 API、通知及存档协议兼容。 [StrategyKit 契约](../addons/gmgf/kits/strategykit/README.md) · [复核断言](../tests/integration/strategykit/strategy_kit_suite.gd)
+
+Windows 11 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3633`，较指定参照 3536 增加 97 条，较改动前实测 3596 增加 37 条。`compat` 为 `pass=10`，`strategykit` 为 `pass=37`。三套件均为 `fail=0 skip=0`，退出 0。全量日志与改动前的五条探针及守卫诊断一致。本次验证覆盖 Windows 无头运行与独立兼容宿主，真实图形窗口、其他平台与宿主持久化未验证。独立复核入口为 `strategykit`。
+
 更新日期为 2026-12-04。**F047 CultivationKit 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.cultivationkit.module`，解析 `kit.cultivationkit`，并提供 `service.time` 与 `service.random`。`F047-A1-breakthrough-success` 实测累计 10 点修为后进入下一境界，修为归零。`F047-A1-breakthrough-failure` 实测失败后境界停留在原处，修为从 20 降到 13，补足 7 点后重试成功。`F047-A2-modifier-sources` 实测基础属性 10.0，灵根提供 +3.0，功法提供 +4.0，派生值为 17.0。停机撤销服务并释放会话持有的依赖引用。Profile 可禁用，既有 API、通知与存档协议兼容。会话使用一个灵根和一门功法，宿主管理配置与持久化。 [CultivationKit 契约](../addons/gmgf/kits/cultivationkit/README.md) · [复核断言](../tests/integration/cultivationkit/cultivation_kit_suite.gd)
 
 Windows 11 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3596`，较指定参照 3536 增加 60 条，较改动前实测 3561 增加 35 条。`compat` 为 `pass=10`，`cultivationkit` 为 `pass=35`。三套件均为 `fail=0 skip=0`，退出 0。全量日志复现基线的五条探针及守卫诊断。验证覆盖 Windows 无头运行与独立兼容宿主，真实游戏场景、宿主持久化与其他平台未执行。独立复核入口为 `cultivationkit`。
