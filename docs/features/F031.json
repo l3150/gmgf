@@ -7,5 +7,5 @@
     "同槽位替换时旧装备被正确移除"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#equipment",
-  "notes": "门禁证据 2026-12-03T14:37:25Z：all=2911 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T14:37:25Z：all=2911 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T14:40:18Z by hermes：equipment 32/0 独立复跑；槽位类型不符拒绝并保留原装备、未声明槽位拒绝"
 }

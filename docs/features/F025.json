@@ -7,5 +7,5 @@
     "结算结果事件包含全部阶段中间值"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#combat",
-  "notes": "门禁证据 2026-12-03T14:20:39Z：all=2842 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T14:20:39Z：all=2842 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T14:40:18Z by hermes：combat 40/0 独立复跑；四阶段管线无公式，calculate/modify 全为外部回调，逐段拦截返回非空理由即停"
 }

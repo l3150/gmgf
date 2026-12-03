@@ -1,0 +1,13 @@
+{
+  "id": "F049",
+  "module": "gameplay.event_bus_injection",
+  "source": "docs/GMGF-DESIGN-BASELINE.md#event-bus",
+  "description": "attribute/health/combat/effect 四个玩法组件目前各自 `GmgfEventBus.new()`，宿主无法把它们的事件汇总到一条总线。本 Feature 做加法：允许构造时注入一条外部总线（`bind_events(bus)` 或构造参数），不注入时仍自建，行为与现在完全一致。只改事件归属，不改任何结算语义。",
+  "acceptance_criteria": [
+    "四个组件都提供注入入口；不注入时自建总线，既有断言全绿（all 不许减少）",
+    "注入同一条共享总线后，属性变化、生命变化、死亡、伤害结算四类事件都在该总线上可订阅到",
+    "注入后组件 dispose 不得把共享总线置空或释放他人订阅（释放即干净的反向要求）",
+    "注入非法（null、已 dispose 的总线）时返回明确错误码而不是崩溃"
+  ],
+  "notes": "由 Hermes 在复核 F023/F024/F025/F026 时发现：四个组件各持私有总线，core.event_bus 在玩法层被架空；改成注入需动 20 个模块，故现在用加法补。"
+}

@@ -7,5 +7,5 @@
     "暂停时效果剩余时间不减少"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#effect",
-  "notes": "门禁证据 2026-12-03T14:28:46Z：all=2879 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T14:28:46Z：all=2879 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T14:40:18Z by hermes：effect 37/0 独立复跑；同源同定义合并层数、合并刷新到完整时长、上限只刷时长不超层、不同来源独立计时"
 }

@@ -57,6 +57,16 @@
       "removed": [],
       "renumbered": [],
       "source": "https://github.com/m358807551/yaya-loop 的三文件 schema（索引 + 详情 + 修订日志）"
+    },
+    {
+      "revision": 2,
+      "at": "2026-12-03T14:37:43Z",
+      "reason": "复核玩法层时发现四个组件各持私有事件总线，宿主无法汇总；用加法（可注入）补，不改造既有语义",
+      "added": [
+        "F049"
+      ],
+      "removed": [],
+      "renumbered": []
     }
   ]
 }

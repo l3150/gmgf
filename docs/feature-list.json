@@ -6,7 +6,7 @@
       "docs/05-adr/*.md"
     ],
     "generated_at": "2026-12-03T12:00:00Z",
-    "total_features": 48,
+    "total_features": 49,
     "details_dir": "docs/features/",
     "revisions_file": "docs/feature-list-revisions.json",
     "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。"
@@ -424,13 +424,12 @@
         "结算结果事件包含全部阶段中间值"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F023",
         "F024"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T14:40:18Z",
       "gate": {
         "all": 2842,
         "compat": 10,
@@ -448,19 +447,36 @@
         "暂停时效果剩余时间不减少"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F023",
         "F024"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T14:40:18Z",
       "gate": {
         "all": 2879,
         "compat": 10,
         "note": "自动门禁通过，待 Hermes 独立复核",
         "at": "2026-12-03T14:28:46Z"
       }
+    },
+    {
+      "id": "F049",
+      "title": "玩法组件的事件总线可注入",
+      "module": "gameplay.event_bus_injection",
+      "status": "pending",
+      "size": "small",
+      "depends_on": [
+        "F023",
+        "F024",
+        "F025",
+        "F026"
+      ],
+      "acceptance_criteria": [
+        "attribute/health/combat/effect 四类组件都接受可选的外部总bus 注入，默认行为不变",
+        "注入共享总线后，受伤与死亡事件出现在共享总线上",
+        "未注入时行为与现在完全一致（既有断言不减少）"
+      ]
     },
     {
       "id": "F027",
@@ -541,13 +557,12 @@
         "同槽位替换时旧装备被正确移除"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F023",
         "F030"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T14:40:18Z",
       "gate": {
         "all": 2911,
         "compat": 10,
