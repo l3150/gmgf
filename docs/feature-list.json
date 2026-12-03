@@ -649,17 +649,11 @@
         "支付成功后余额精确减少"
       ],
       "estimated_scope": "small",
-      "status": "done",
+      "status": "pending",
       "depends_on": [
         "F030"
       ],
-      "completed_at": "2026-12-03T15:55:23Z",
-      "gate": {
-        "all": 3155,
-        "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T15:45:56Z"
-      }
+      "reopen_reason": "all 偶发 1 红：多项不足时首个失败报 beta 而非 alpha。根因 wallet.gd:50 对 Array[StringName] 调 .sort()（StringName 比较按内部驻留顺序，非字典序；探针 SORTED=[gamma,alpha,beta] vs BY_STRING=[alpha,beta,gamma]）。要求：wallet.gd + ability_set.gd:60 改 sort_custom(按 String)；加反序请求断言；加源码扫描禁 StringName 数组直接 .sort()；all 与 currency 都绿。"
     },
     {
       "id": "F035",
@@ -671,12 +665,11 @@
         "重置后进度归零且状态回到可接取"
       ],
       "estimated_scope": "small",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F030"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T18:42:27Z",
       "gate": {
         "all": 3194,
         "compat": 10,
@@ -694,12 +687,11 @@
         "卖出后库存增加且货币增加"
       ],
       "estimated_scope": "small",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F034"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T18:42:28Z",
       "gate": {
         "all": 3231,
         "compat": 10,
@@ -717,12 +709,11 @@
         "走到结束节点时对话关闭"
       ],
       "estimated_scope": "small",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F015"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T18:42:28Z",
       "gate": {
         "all": 3264,
         "compat": 10,

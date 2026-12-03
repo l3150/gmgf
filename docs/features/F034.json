@@ -7,5 +7,5 @@
     "支付成功后余额精确减少"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#currency",
-  "notes": "门禁证据 2026-12-03T15:45:57Z：all=3155 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T15:55:23Z by hermes：currency 32/0；多币种任一不足整笔回滚（前后余额逐字相同）、失败结果不带剩余余额字典、错误串含需要与余额"
+  "notes": "【重开·必读】Hermes 复核发现偶发红：`多项不足时按稳定 ID 报告首个失败` 实测拿到 beta，期望 alpha。\n根因：`addons/gmgf/gameplay/currency/wallet.gd:50` 对 `Array[StringName]` 直接 `.sort()`。Godot 的 StringName 比较按内部驻留指针，不是字典序；探针三次实测 `SORTED=[gamma,alpha,beta]`、`BY_STRING=[alpha,beta,gamma]`。单独跑 currency 时 alpha 恰好先驻留所以过，跑 all 时被别的套件抢先驻留就翻——这是**跨进程不稳定**，不是测试写错。\n必须做四件事：\n1. `wallet.gd` 与 `gameplay/ability/ability_set.gd:60` 两处改成 `sort_custom(func(a,b): return String(a) < String(b))`；\n2. 加断言：请求字典 `{beta:1, alpha:7}`（反序）时报错串仍必须是 `货币 alpha 需要 7，余额 6`；\n3. 加**源码扫描断言**：`addons/gmgf` 下不许再出现对 StringName 数组直接 `.sort()`（正则 `Array\\[StringName\\]` 附近的 `.sort()`）；\n4. `currency` 单跑与 `all` 都必须绿。\n\n门禁证据 2026-12-03T15:45:57Z：all=3155 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T15:55:23Z by hermes：currency 32/0；多币种任一不足整笔回滚（前后余额逐字相同）、失败结果不带剩余余额字典、错误串含需要与余额"
 }
