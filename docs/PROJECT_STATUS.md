@@ -2,6 +2,8 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F020 已实现，待独立复核**。`core.tags` 提供标签注册、层级匹配及集合内互斥，由调用方按需实例化并显式注入。Windows x64／Godot `4.5.stable.official.876b29033` 运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`tags` 通过 31 条，`all` 通过 2617 条（比基线多 31 条），`compat` 通过 10 条，均为 0 失败、0 跳过且退出 0。释放断言实测 `before=true after=false`。其他平台和图形模式未验证。复核入口为 `tags` 套件及 F020-A1 至 A3 断言。 [F020 契约与断言入口](../addons/gmgf/core/tags/README.md)
+
 更新日期为 2026-12-03。**F019 已实现，待独立复核**。`core.command` 提供提交校验、显式 tick、FIFO 交付和身份诊断，由调用方按需实例化。Windows x64／Godot `4.5.stable.official.876b29033` 运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`command` 通过 29 条，`all` 通过 2586 条，`compat` 通过 10 条，均为 0 失败且退出 0。其他平台和图形模式未验证。 [F019 契约与断言入口](../addons/gmgf/core/command/README.md)
 
 更新日期为 2026-12-03。**P8-05 门禁通过，待项目负责人复核**。独立 Service Demo 同时启动八个服务，两个假 sink 各收到一次调用。两个 Inspector 实测显示 `运行模块 8`、`服务 8` 和 `运行模块 3`、`服务 0`。`integration8` 通过 88 条，`all` 通过 2539 条，`compat` 通过 10 条，`visual` 通过 65 条，均为 0 失败。 [Phase 8 门禁、截图与基准](evidence/PHASE8.md)

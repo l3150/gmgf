@@ -7,5 +7,5 @@
     "命令携带提交者与目标，可在诊断中还原"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#command",
-  "notes": "门禁证据 2026-12-03T12:59:10Z：all=2586 compat=10；command 29/0、all 2586/0 独立复跑；拒绝/顺序/重入三组断言已读\n门禁证据 2026-12-03T13:06:19Z：all=2586 compat=10；command 29/0 独立复跑通过"
+  "notes": "门禁证据 2026-12-03T12:59:10Z：all=2586 compat=10；command 29/0、all 2586/0 独立复跑；拒绝/顺序/重入三组断言已读\n门禁证据 2026-12-03T13:06:19Z：all=2586 compat=10；command 29/0 独立复跑通过\n验收 2026-12-03T13:06:29Z by hermes：Hermes 独立复核：command 29/0、all 2586/0、compat 10/0；拒绝后 pending=0、跨 tick 顺序 [first,second,third,fourth]、重入时消费者调用 []"
 }

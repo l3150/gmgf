@@ -294,12 +294,11 @@
         "命令携带提交者与目标，可在诊断中还原"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F005"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T13:06:29Z",
       "gate": {
         "all": 2586,
         "compat": 10,
@@ -317,9 +316,16 @@
         "互斥标签不能同时挂载"
       ],
       "estimated_scope": "small",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 2617,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T13:24:17Z"
+      }
     },
     {
       "id": "F021",
