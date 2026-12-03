@@ -464,7 +464,7 @@
       "id": "F049",
       "title": "玩法组件的事件总线可注入",
       "module": "gameplay.event_bus_injection",
-      "status": "pending",
+      "status": "in_progress",
       "size": "small",
       "depends_on": [
         "F023",
@@ -476,7 +476,14 @@
         "attribute/health/combat/effect 四类组件都接受可选的外部总bus 注入，默认行为不变",
         "注入共享总线后，受伤与死亡事件出现在共享总线上",
         "未注入时行为与现在完全一致（既有断言不减少）"
-      ]
+      ],
+      "awaiting_review": true,
+      "gate": {
+        "all": 2948,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T14:51:16Z"
+      }
     },
     {
       "id": "F027",

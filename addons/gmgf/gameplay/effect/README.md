@@ -1,6 +1,6 @@
 # F026 持续效果
 
-调用方为每个启用持续效果的实体创建一个 `GmgfEffectSet(time: GmgfTimeService)`，显式注入由宿主推进的游戏时钟。容器拥有运行时层数和计时器，使用实例内的 `GmgfEventBus` 通知到期结果。未启用效果的实体可省略容器。效果的属性修改、生命变化和周期性业务行为由调用方定义。
+调用方为每个启用持续效果的实体创建一个 `GmgfEffectSet(time: GmgfTimeService)`，显式注入由宿主推进的游戏时钟。容器拥有运行时层数和计时器，默认使用私有 `GmgfEventBus` 通知到期结果。未启用效果的实体可省略容器。效果的属性修改、生命变化和周期性业务行为由调用方定义。装配时可通过 `bind_events(bus)` 注入共享总线。 [F049 注入契约](../event_bus_injection/README.md)
 
 ## 定义与叠加
 
@@ -17,7 +17,7 @@
 | `stack_count(effect_id: StringName, source_id: StringName) -> int` | 当前层数。查无此项时返回 `0`。 |
 | `remaining_time(effect_id: StringName, source_id: StringName) -> float` | 剩余游戏秒数。查无此项时返回 `0.0`。 |
 | `subscribe_ended(callback: Callable) -> int`、`unsubscribe(token: int) -> bool` | 同步接收一个按只读契约消费的 `GmgfEvent`。令牌作用域为当前容器，订阅失败返回 `0`。 |
-| `dispose() -> Error` | 静默清除效果，取消自有计时器，释放订阅与时钟引用。可重复调用。时钟由宿主管理，宿主须先释放效果容器。 |
+| `dispose() -> Error` | 静默清除效果，取消自有计时器，释放自身订阅、总线引用与时钟引用。可重复调用。时钟由宿主管理，宿主须先释放效果容器。 |
 
 无效定义或来源返回 `ERR_INVALID_PARAMETER`，同一项尚存续且收到冲突定义时返回 `ERR_ALREADY_IN_USE`，截止时间超出浮点可表示范围时返回 `ERR_PARAMETER_RANGE_ERROR`。缺少时钟返回 `ERR_UNCONFIGURED`，时钟拒绝调度或容器已释放时返回 `ERR_UNAVAILABLE`。通知期间重入应用或释放返回 `ERR_BUSY`。失败的应用保留已有层数与计时器。
 

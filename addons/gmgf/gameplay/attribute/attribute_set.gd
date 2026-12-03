@@ -5,6 +5,7 @@ extends RefCounted
 enum Operation { ADD, MULTIPLY, OVERRIDE }
 
 const VALUE_CHANGED: StringName = &"attribute_changed"
+const ComponentEvents = preload("../event_bus_injection/component_events.gd")
 
 
 class Modifier extends RefCounted:
@@ -36,8 +37,14 @@ class AttributeState extends RefCounted:
 
 
 var _attributes: Dictionary[StringName, AttributeState] = {}
-var _events: GmgfEventBus = GmgfEventBus.new()
+var _events: ComponentEvents = ComponentEvents.new()
 var _notifying: bool = false
+
+
+## 在首次组件订阅前绑定一次外部总线。总线由调用方管理。
+func bind_events(bus: GmgfEventBus) -> Error:
+	var status: Error = _write_status()
+	return _events.bind_events(bus) if status == OK else status
 
 
 ## 声明属性及初始值，无变化事件。定义的值和边界必须有限，范围为闭区间。
@@ -136,9 +143,7 @@ func snapshot() -> Dictionary[StringName, float]:
 
 ## 接收一个只读 GmgfEvent 的同步回调。返回订阅令牌，失败时返回 0。
 func subscribe_changed(callback: Callable) -> int:
-	if _events == null or not callback.is_valid() or callback.get_argument_count() != 1:
-		return 0
-	return _events.subscribe(VALUE_CHANGED, callback)
+	return _events.subscribe(VALUE_CHANGED, callback) if _events != null else 0
 
 
 ## 取消当前属性集内的订阅。令牌不存在或实例已关闭时返回 false。
@@ -146,10 +151,12 @@ func unsubscribe_changed(token: int) -> bool:
 	return _events != null and _events.unsubscribe(token)
 
 
-## 永久关闭并释放状态、总线及订阅。重复释放安全，事件派发期间返回 ERR_BUSY。
+## 永久关闭并释放状态、总线引用及自身订阅。重复释放安全，事件派发期间返回 ERR_BUSY。
 func dispose() -> Error:
 	if _notifying:
 		return ERR_BUSY
+	if _events != null:
+		_events.dispose()
 	_events = null
 	_attributes.clear()
 	return OK
@@ -193,7 +200,7 @@ func _commit(attribute_name: StringName, state: AttributeState) -> void:
 	state.unclamped_value = value
 	state.value = clampf(value, state.minimum, state.maximum)
 	if state.value != old_value:
-		# 总线由本实例独占，回调期间拒绝写入和释放。
+		# 本实例通知期间拒绝重入写入和释放。
 		_notifying = true
 		_events.publish(VALUE_CHANGED, {
 			"attribute_name": attribute_name, "old_value": old_value, "new_value": state.value,

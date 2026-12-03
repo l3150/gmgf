@@ -9,11 +9,13 @@ class Subscription extends RefCounted:
 	var name: StringName
 	var handler: Callable
 	var scope: StringName
+	var publisher_id: int
 
-	func _init(event_name: StringName, callback: Callable, scope_name: StringName) -> void:
+	func _init(event_name: StringName, callback: Callable, scope_name: StringName, source: int) -> void:
 		name = event_name
 		handler = callback
 		scope = scope_name
+		publisher_id = source
 
 
 class ScriptErrorMonitor extends Logger:
@@ -33,6 +35,7 @@ var _disabled_scopes: Dictionary[StringName, bool] = {}
 var _next_token: int = 1
 var _sequence: int = 0
 var _publishing: bool = false
+var _disposed: bool = false
 var _trace: Array[String] = []
 var _trace_next: int = 0
 
@@ -40,9 +43,17 @@ var _trace_next: int = 0
 ## 订阅指定事件。回调同步接收一个 GmgfEvent，可无返回值或返回整数错误码。
 ## 每次调用返回本总线内独立的 token，重复订阅会分别通知。
 func subscribe(name: StringName, handler: Callable, scope: StringName = &"") -> int:
+	return subscribe_from(0, name, handler, scope)
+
+
+## 只接收指定发布者的事件。发布者 ID 为 0 时接收该主题的全部事件。
+## ID 可取发布者的 get_instance_id()，总线只保存整数。总线关闭后返回 0。
+func subscribe_from(publisher_id: int, name: StringName, handler: Callable, scope: StringName = &"") -> int:
+	if _disposed:
+		return 0
 	var token: int = _next_token
 	_next_token += 1
-	_subscriptions[token] = Subscription.new(name, handler, scope)
+	_subscriptions[token] = Subscription.new(name, handler, scope, publisher_id)
 	return token
 
 
@@ -53,6 +64,8 @@ func unsubscribe(token: int) -> bool:
 
 ## 各作用域初始启用，包括缺省的空作用域。禁用期间保留订阅关系。
 func set_scope_enabled(scope: StringName, enabled: bool) -> void:
+	if _disposed:
+		return
 	if enabled:
 		_disabled_scopes.erase(scope)
 	else:
@@ -63,6 +76,13 @@ func set_scope_enabled(scope: StringName, enabled: bool) -> void:
 ## 广播期间新增的订阅从下次发布生效。尚未调用的订阅按当时的移除和禁用状态处理。
 ## 同一总线广播期间再次发布返回 ERR_BUSY，其余已接受的发布返回 OK。
 func publish(name: StringName, payload: Dictionary = {}) -> Error:
+	return publish_from(0, name, payload)
+
+
+## 带发布者 ID 广播，载荷形状和全总线顺序与 publish 相同。关闭后返回 ERR_UNAVAILABLE。
+func publish_from(publisher_id: int, name: StringName, payload: Dictionary = {}) -> Error:
+	if _disposed:
+		return ERR_UNAVAILABLE
 	if _publishing:
 		_append_trace("reentrant_publish sequence=%d event=%s" % [_sequence, name])
 		return ERR_BUSY
@@ -78,6 +98,8 @@ func publish(name: StringName, payload: Dictionary = {}) -> Error:
 		var subscription: Subscription = _subscriptions.get(token)
 		if subscription == null or subscription.name != name or _disabled_scopes.has(subscription.scope):
 			continue
+		if subscription.publisher_id != 0 and subscription.publisher_id != publisher_id:
+			continue
 		var before: int = monitor.count
 		var failure: String = _notify(subscription.handler, event)
 		# 脚本错误可中断回调并返回默认值，须在调用边界外核对引擎日志。
@@ -89,6 +111,22 @@ func publish(name: StringName, payload: Dictionary = {}) -> Error:
 			])
 	OS.remove_logger(monitor)
 	_publishing = false
+	return OK
+
+
+func is_disposed() -> bool:
+	return _disposed
+
+
+## 由总线所有者关闭，释放订阅与诊断记录。广播期间返回 ERR_BUSY。可重复调用。
+func dispose() -> Error:
+	if _publishing:
+		return ERR_BUSY
+	_disposed = true
+	_subscriptions.clear()
+	_disabled_scopes.clear()
+	_trace.clear()
+	_trace_next = 0
 	return OK
 
 

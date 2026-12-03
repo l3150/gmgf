@@ -4,9 +4,19 @@ extends RefCounted
 
 const RESOLVED: StringName = &"damage_resolved"
 const Stage = GmgfDamageResult.Stage
+const ComponentEvents = preload("../event_bus_injection/component_events.gd")
 
-var _events: GmgfEventBus = GmgfEventBus.new()
+var _events: ComponentEvents = ComponentEvents.new()
 var _resolving: bool = false
+
+
+## 在首次组件订阅前绑定一次外部总线。总线由调用方管理。
+func bind_events(bus: GmgfEventBus) -> Error:
+	if _events == null:
+		return ERR_UNAVAILABLE
+	if _resolving:
+		return ERR_BUSY
+	return _events.bind_events(bus)
 
 
 ## 可选的计算和修正回调接收上一阶段数值。拦截回调返回空 StringName 放行。
@@ -43,19 +53,19 @@ func resolve(
 
 ## 回调同步接收一个只读 GmgfEvent。失败时返回 0。
 func subscribe(callback: Callable) -> int:
-	if _events == null or not callback.is_valid() or callback.get_argument_count() != 1:
-		return 0
-	return _events.subscribe(RESOLVED, callback)
+	return _events.subscribe(RESOLVED, callback) if _events != null else 0
 
 
 func unsubscribe(token: int) -> bool:
 	return _events != null and _events.unsubscribe(token)
 
 
-## 永久关闭管线并释放订阅。目标组件由调用方持有。
+## 永久关闭管线并释放总线引用与自身订阅。目标组件由调用方持有。
 func dispose() -> Error:
 	if _resolving:
 		return ERR_BUSY
+	if _events != null:
+		_events.dispose()
 	_events = null
 	return OK
 

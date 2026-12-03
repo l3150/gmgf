@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F049 已实现，全量与兼容门禁通过**。属性集、生命组件、伤害管线和效果容器新增 `bind_events(bus)`，由宿主在装配时注入共享总线，缺省继续使用私有总线。共享总线实测收到属性变化、生命变化、死亡、伤害结算和效果结束，统一编号为 1 至 5。组件释放后，四组订阅捕获的弱引用均失效，宿主和另一属性集仍可收取事件。注入 `null` 返回 `ERR_INVALID_PARAMETER`，注入已关闭的总线返回 `ERR_UNAVAILABLE`。总线新增按发布者订阅和关闭接口。原有结算、事件载荷与存档契约兼容。 [注入契约](../addons/gmgf/gameplay/event_bus_injection/README.md) · [复核断言](../tests/integration/event_bus_injection/event_bus_injection_suite.gd)
+
+Windows x64 build 26300／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=all` 和 `--suite=compat`，实测 `all` 通过 2948 条（基线 2911 条，新增 37 条），`compat` 通过 10 条，均为 0 失败、0 跳过、退出 0。全量日志重现基线中的探针错误输出。当前验证覆盖 Windows 无头运行，复核入口为 `event_bus_injection` 的 F049-A1 至 A4。
+
 更新日期为 2026-12-03。**F031 已实现，待独立复核**。`gameplay.equipment` 复用物品定义和属性修改器，为单个所有者提供类型化槽位、穿脱及同槽替换，操作返回旧装备、新装备和受影响属性的前后值。F031-A1 实测类型不符返回 `slot_type_mismatch`，已穿戴的 `first` 及属性值 `13.0` 得以保留。F031-A2 实测穿戴时两项属性从 `20.0 → 26.0` 和 `5.0 → 3.0`，脱下后恢复为 `20.0` 和 `5.0`。F031-A3 实测槽位从 `first` 换为 `second`，旧装备专属加成被移除，另一槽位加成保留。由调用方选择启用组件并负责背包转移。组件释放会移除自身加成并清理属性集引用。代码新增两个公开类型，复用既有依赖和接口，兼容既有调用及存档。 [装备契约](../addons/gmgf/gameplay/equipment/README.md) · [复核断言](../tests/unit/equipment/equipment_suite.gd)
 
 Windows 11 x64／Godot `4.5.stable.official.876b29033` 运行 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`equipment` 通过 32 条，`all` 通过 2911 条（比改动前的 2879 多 32 条，比要求的 2802 多 109 条），`compat` 通过 10 条。三个套件均为 0 失败、0 跳过且退出 0。`all` 重现了改动前的探针错误输出。验证覆盖 Windows 无头环境。独立复核入口为 `equipment` 套件的 F031-A1 至 A3。

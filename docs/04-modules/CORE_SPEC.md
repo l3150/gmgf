@@ -75,6 +75,9 @@ Phase 1 核心是由宿主使用的库。下表描述行为边界，具体 GDScr
 | `set_scope_enabled(scope, enabled) -> void` | 初始启用，含缺省的空作用域。禁用只暂停该作用域的通知，启用恢复原订阅。 |
 | `publish(name, payload = {}) -> Error` | 接受时分配从 1 开始的实例内序号，无监听者时也分配。回调全部处理完后返回 `OK`。同一总线在广播期间拒绝重入，返回 `ERR_BUSY` 并记诊断。 |
 | `trace_lines(limit = 32) -> Array[String]` | 返回最近记录的副本，最早的在前。发布与诊断共用容量为 32 的内存环形缓冲。非正 limit 返回空数组。 |
+| `subscribe_from(publisher_id, name, handler, scope = &"") -> int` | 按主题及发布者 ID 匹配。ID 为 `0` 时匹配该主题的全部发布者。关闭后的订阅返回 `0`。 |
+| `publish_from(publisher_id, name, payload = {}) -> Error` | 提供发布者 ID，沿用同一序列与派发规则。`publish` 使用 ID `0`。关闭后的发布返回 `ERR_UNAVAILABLE`。 |
+| `is_disposed() -> bool`、`dispose() -> Error` | 查询已关闭状态，或由所有者关闭、清除订阅、作用域与 trace。关闭可重复，广播中关闭返回 `ERR_BUSY`。 |
 
 广播中的新增订阅从下次发布起生效。尚未执行的订阅以调用前的移除及作用域状态为准。重入诊断包含当前序号和被拒绝的事件名，且被拒绝的请求不消耗序号。遇到脚本运行错误、无效回调或非零错误码时，trace 记录事件名、序号、token 和原因，后续订阅者仍会收到该事实。回调应保持同步。
 

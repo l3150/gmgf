@@ -5,13 +5,23 @@ extends RefCounted
 const HEALTH_CHANGED: StringName = &"health_changed"
 const DIED: StringName = &"entity_died"
 const REVIVED: StringName = &"entity_revived"
+const ComponentEvents = preload("../event_bus_injection/component_events.gd")
 
 var _attributes: GmgfAttributeSet
 var _maximum_attribute: StringName
 var _health: float = NAN
 var _maximum_health: float = NAN
-var _events: GmgfEventBus = GmgfEventBus.new()
+var _events: ComponentEvents = ComponentEvents.new()
 var _notifying: bool = false
+
+
+## 在首次组件订阅前绑定一次外部总线。总线由调用方管理。
+func bind_events(bus: GmgfEventBus) -> Error:
+	if _events == null:
+		return ERR_UNAVAILABLE
+	if _notifying:
+		return ERR_BUSY
+	return _events.bind_events(bus)
 
 
 ## 绑定一个已声明的上限属性并设置初始生命值。配置成功时保持静默。
@@ -88,7 +98,7 @@ func refresh_maximum(source_id: StringName) -> Error:
 
 ## 回调同步接收一个只读 GmgfEvent。令牌仅在当前组件内有效，失败返回 0。
 func subscribe(event_name: StringName, callback: Callable) -> int:
-	if _events == null or not callback.is_valid() or callback.get_argument_count() != 1:
+	if _events == null:
 		return 0
 	if event_name != HEALTH_CHANGED and event_name != DIED and event_name != REVIVED:
 		return 0
@@ -99,10 +109,12 @@ func unsubscribe(token: int) -> bool:
 	return _events != null and _events.unsubscribe(token)
 
 
-## 永久关闭并释放属性引用与订阅，重复调用安全。
+## 永久关闭并释放属性引用、总线引用与自身订阅，重复调用安全。
 func dispose() -> Error:
 	if _notifying:
 		return ERR_BUSY
+	if _events != null:
+		_events.dispose()
 	_events = null
 	_attributes = null
 	_maximum_attribute = &""

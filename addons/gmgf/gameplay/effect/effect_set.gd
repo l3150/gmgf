@@ -3,6 +3,7 @@ extends RefCounted
 ## 每个实体持有一组持续效果，由显式注入的游戏时钟负责到期调度。
 
 const ENDED: StringName = &"effect_ended"
+const ComponentEvents = preload("../event_bus_injection/component_events.gd")
 
 
 class ActiveEffect extends RefCounted:
@@ -15,12 +16,21 @@ class ActiveEffect extends RefCounted:
 
 var _time: GmgfTimeService
 var _active: Dictionary[Array, ActiveEffect] = {}
-var _events: GmgfEventBus = GmgfEventBus.new()
+var _events: ComponentEvents = ComponentEvents.new()
 var _notifying: bool = false
 
 
 func _init(time: GmgfTimeService) -> void:
 	_time = time
+
+
+## 在首次组件订阅前绑定一次外部总线。总线由调用方管理。
+func bind_events(bus: GmgfEventBus) -> Error:
+	if _events == null:
+		return ERR_UNAVAILABLE
+	if _notifying:
+		return ERR_BUSY
+	return _events.bind_events(bus)
 
 
 ## 同一定义和来源合并为一项，增加一层至上限并刷新整项的截止时间。
@@ -79,16 +89,14 @@ func remaining_time(effect_id: StringName, source_id: StringName) -> float:
 
 ## 回调同步接收一个只读 GmgfEvent。令牌仅在当前容器内有效。
 func subscribe_ended(callback: Callable) -> int:
-	if _events == null or not callback.is_valid() or callback.get_argument_count() != 1:
-		return 0
-	return _events.subscribe(ENDED, callback)
+	return _events.subscribe(ENDED, callback) if _events != null else 0
 
 
 func unsubscribe(token: int) -> bool:
 	return _events != null and _events.unsubscribe(token)
 
 
-## 静默清除存量效果和自有计时器，释放时钟与订阅引用。可重复调用。
+## 静默清除存量效果和自有计时器，释放时钟、总线引用与自身订阅。可重复调用。
 func dispose() -> Error:
 	if _notifying:
 		return ERR_BUSY
@@ -96,6 +104,8 @@ func dispose() -> Error:
 		_time.cancel(effect.timer)
 	_active.clear()
 	_time = null
+	if _events != null:
+		_events.dispose()
 	_events = null
 	return OK
 

@@ -1,6 +1,6 @@
 # F024 生命与死亡状态
 
-`GmgfHealthComponent` 为单个实体维护当前生命、已提交的生命上限和死亡状态。调用方按需创建 `RefCounted` 组件，显式注入该实体的 `GmgfAttributeSet`，并指定已声明的上限属性 ID 和初始生命值。组件依赖 `gameplay.attribute` 的公开派生值查询和实例自己的 `GmgfEventBus`。组件随实体启用，作用域结束时由调用方释放。
+`GmgfHealthComponent` 为单个实体维护当前生命、已提交的生命上限和死亡状态。调用方按需创建 `RefCounted` 组件，显式注入该实体的 `GmgfAttributeSet`，并指定已声明的上限属性 ID 和初始生命值。组件依赖 `gameplay.attribute` 的公开派生值查询，默认使用私有 `GmgfEventBus`。组件随实体启用，作用域结束时由调用方释放。装配时可通过 `bind_events(bus)` 注入共享总线。 [F049 注入契约](../event_bus_injection/README.md)
 
 ## 类型化入口
 
@@ -12,7 +12,7 @@
 | `revive(value: float, source_id: StringName) -> Error` | 仅在死亡时可用。有限的指定值必须大于零且至多为已提交上限。成功后生命值精确等于指定值。 |
 | `refresh_maximum(source_id: StringName) -> Error` | 上限属性变化后由调用方显式同步。上限降低时裁剪当前值，上升时保留当前值。当前值随裁剪降至零时进入死亡。 |
 | `subscribe(event_name: StringName, callback: Callable) -> int`、`unsubscribe(token: int) -> bool` | 同步接收一个 `GmgfEvent`，按只读契约消费。订阅失败返回 `0`。令牌作用域为当前组件，退订返回令牌是否存在。 |
-| `dispose() -> Error` | 永久关闭并释放属性引用与订阅。可重复调用。属性集的生命周期由其所有者管理。 |
+| `dispose() -> Error` | 永久关闭并释放属性引用、总线引用与自身订阅。可重复调用。属性集的生命周期由其所有者管理。 |
 
 无效属性绑定或扣血量返回 `ERR_INVALID_PARAMETER`。找不到上限属性或属性集已关闭时，配置或同步返回 `ERR_DOES_NOT_EXIST`。数值越界返回 `ERR_PARAMETER_RANGE_ERROR`，重复配置或存活时复活返回 `ERR_ALREADY_IN_USE`。未配置时写入返回 `ERR_UNCONFIGURED`，释放后配置和写入返回 `ERR_UNAVAILABLE`。通知期间重入配置、写入或释放返回 `ERR_BUSY`。拒绝的操作保留已有状态和事件计数。
 

@@ -1,6 +1,6 @@
 # F023 属性与修改器
 
-`gameplay.attribute` 为单个所有者维护基础值、修改器和派生值。调用方按需创建 `GmgfAttributeSet`，显式传入 `GmgfAttributeDefinition`，并在作用域结束时调用 `dispose()`。每个属性集复制定义中的数值和边界，独立维护运行时状态，并拥有一个 `GmgfEventBus`。调用方通过类型化 API 推进操作。预设属性、上下限与数值由调用方提供。
+`gameplay.attribute` 为单个所有者维护基础值、修改器和派生值。调用方按需创建 `GmgfAttributeSet`，显式传入 `GmgfAttributeDefinition`，并在作用域结束时调用 `dispose()`。每个属性集复制定义中的数值和边界，独立维护运行时状态，默认拥有一个 `GmgfEventBus`。调用方通过类型化 API 推进操作。预设属性、上下限与数值由调用方提供。装配时可通过 `bind_events(bus)` 注入共享总线。 [F049 注入契约](../../addons/gmgf/gameplay/event_bus_injection/README.md)
 
 ## 接口
 
@@ -14,7 +14,7 @@
 | `explain(attribute_name: StringName) -> Dictionary` | 返回 `base`、`minimum`、`maximum`、`steps`、`unclamped_value` 和 `value` 的副本。每步包含 `id`、`operation`、`amount` 和 `result`。属性不存在时返回空字典。 |
 | `snapshot() -> Dictionary[StringName, float]` | 返回所有属性派生值的独立副本，供运行时比较。 |
 | `subscribe_changed(callback: Callable) -> int`、`unsubscribe_changed(token: int) -> bool` | 回调接收一个只读 `GmgfEvent`。订阅失败返回 `0`，令牌仅在当前实例有效。取消订阅返回令牌是否存在。 |
-| `dispose() -> Error` | 永久关闭并释放属性状态、总线和订阅。重复调用安全。 |
+| `dispose() -> Error` | 永久关闭并释放属性状态、总线引用和自身订阅。重复调用安全。 |
 
 越界的默认值、基础值或有限覆盖值返回 `ERR_PARAMETER_RANGE_ERROR`。空 ID、无效边界、非法操作或非有限修改器操作数返回 `ERR_INVALID_PARAMETER`。重复声明或重复修改器返回 `ERR_ALREADY_EXISTS`。修改未知属性或移除未知修改器返回 `ERR_DOES_NOT_EXIST`。关闭后，声明和写入返回 `ERR_UNAVAILABLE`。
 
