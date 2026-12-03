@@ -59,7 +59,7 @@
 | `gameplay.loot` | 必掉奖励、可选加权抽取与掉落重放 | F033，使用物品定义并显式注入随机流，[掉落契约与验收入口](../../addons/gmgf/gameplay/loot/README.md) |
 | `gameplay.currency` | 独立的多币种整数余额、入账和原子支付 | F034，显式登记货币定义，[货币契约与验收入口](../../addons/gmgf/gameplay/currency/README.md) |
 | `gameplay.quest` | 事件驱动的目标进度、自动完成和重复接取 | F035，宿主提供任务定义和已提交的领域事实，[任务契约与验收入口](../../addons/gmgf/gameplay/quest/README.md) |
-| `gameplay.shop` | 商品和交易 | 货币、库存 API |
+| `gameplay.shop` | 商品报价、库存与原子买卖 | F036，逐笔传入背包与钱包，[商店契约与验收入口](../../addons/gmgf/gameplay/shop/README.md) |
 | `gameplay.dialogue` | 对话图和分支 | 对话定义和条件 |
 | `gameplay.crafting` | 配方、消耗、产物 | 配方定义、库存事务 |
 | `gameplay.spawn` | 生成和波次 | PackedScene、位置与计时 |
