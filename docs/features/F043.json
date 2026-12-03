@@ -6,5 +6,5 @@
     "不装载 CardKit 时核心与其它模块不受影响"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#cardkit",
-  "notes": "门禁证据 2026-12-03T19:49:34Z：all=3475 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T19:49:34Z：all=3475 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T20:06:51Z by hermes：cardkit 34/0；只组装 CardPiles/AbilitySet/EffectSet/TurnManager，184 行接线，核心零改动"
 }

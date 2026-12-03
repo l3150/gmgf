@@ -843,15 +843,14 @@
         "不装载 CardKit 时核心与其它模块不受影响"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F029",
         "F028",
         "F026",
         "F027"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T20:06:51Z",
       "gate": {
         "all": 3475,
         "compat": 10,
@@ -868,15 +867,14 @@
         "卸载后相关服务全部解析不到"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F031",
         "F027",
         "F035",
         "F032"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T20:06:51Z",
       "gate": {
         "all": 3505,
         "compat": 10,
@@ -893,14 +891,21 @@
         "局内成长在结算时按规则转为局外资源"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F039",
         "F029",
         "F033",
         "F043"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 3561,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T20:15:47Z"
+      }
     },
     {
       "id": "F046",
@@ -911,14 +916,13 @@
         "采集与制作串成一条可用链"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F030",
         "F038",
         "F039"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T20:06:51Z",
       "gate": {
         "all": 3536,
         "compat": 10,

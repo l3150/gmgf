@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F045 RoguelikeKit 已实现，全量与兼容门禁通过，待独立复核**。宿主通过 Profile 装载 `kit.roguelikekit.module` 并解析 `kit.roguelikekit`。会话复用随机服务、F033 掉落表及宿主的 F034 钱包。`F045-A1-full-run` 实测依次进入 `vault`、`archive`、`gallery`，选择数量为 `[4, 2, 3]` 的三份奖励后完成结算。`F045-A2-growth-conversion` 实测成长点为 `[8, 12, 18]`，按每 4 点兑换一份得到 4 份局外资源，钱包余额由 7 增至 11。钱包拒绝时保留本局成长，允许重试。停机撤销服务，清空会话并释放随机服务引用。Profile 可禁用，既有组件 API、通知及存档协议兼容。 [RoguelikeKit 契约](../addons/gmgf/kits/roguelikekit/README.md) · [复核断言](../tests/integration/roguelikekit/roguelike_kit_suite.gd)
+
+Windows 11 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。使用 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 实测 `all` 为 `pass=3561`，较指定基线 3536 增加 25 条，`compat` 为 `pass=10`，`roguelikekit` 为 `pass=25`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志包含已有的五条探针及守卫诊断。验证覆盖 Windows 无头运行和独立兼容宿主，真实房间场景、跨平台及宿主持久化未执行。独立复核入口为 `roguelikekit`。
+
 更新日期为 2026-12-04。**F046 SurvivalKit 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.survivalkit.module`，解析 `kit.survivalkit`，并显式推进 `service.time`。`F046-A1-hunger-consequence` 实测饱食度为 `[8.0, 6.0, 1.0, 0.0]`，归零时建造返回 `starving` 且原材料保留，进食后恢复建造。`F046-A2-gather-craft` 实测从 F039 资源点采集后，同一背包中的纤维和建造物品由 `[3, 0]` 变为 `[1, 2]`。建造进一步消耗一件产物。宿主提供采集产出、天气和物品判定，并管理资源点及场景。停机撤销服务，清空旧会话并释放时钟引用。Profile 可禁用，既有组件 API、通知和存档协议兼容。 [SurvivalKit 契约](../addons/gmgf/kits/survivalkit/README.md) · [复核断言](../tests/integration/survivalkit/survival_kit_suite.gd)
 
 Windows 11 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。使用 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 实测 `all` 为 `pass=3536`，较指定参照 3441 多 95 条，较改动前实测 3505 多 31 条。`compat` 为 `pass=10`，`survivalkit` 为 `pass=31`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志复现改动前的五条探针及守卫诊断。验证覆盖 Windows 无头运行及独立兼容宿主，未运行真实游戏场景或其他平台。独立复核入口为 `survivalkit`。
