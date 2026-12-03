@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F046 SurvivalKit 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.survivalkit.module`，解析 `kit.survivalkit`，并显式推进 `service.time`。`F046-A1-hunger-consequence` 实测饱食度为 `[8.0, 6.0, 1.0, 0.0]`，归零时建造返回 `starving` 且原材料保留，进食后恢复建造。`F046-A2-gather-craft` 实测从 F039 资源点采集后，同一背包中的纤维和建造物品由 `[3, 0]` 变为 `[1, 2]`。建造进一步消耗一件产物。宿主提供采集产出、天气和物品判定，并管理资源点及场景。停机撤销服务，清空旧会话并释放时钟引用。Profile 可禁用，既有组件 API、通知和存档协议兼容。 [SurvivalKit 契约](../addons/gmgf/kits/survivalkit/README.md) · [复核断言](../tests/integration/survivalkit/survival_kit_suite.gd)
+
+Windows 11 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。使用 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 实测 `all` 为 `pass=3536`，较指定参照 3441 多 95 条，较改动前实测 3505 多 31 条。`compat` 为 `pass=10`，`survivalkit` 为 `pass=31`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志复现改动前的五条探针及守卫诊断。验证覆盖 Windows 无头运行及独立兼容宿主，未运行真实游戏场景或其他平台。独立复核入口为 `survivalkit`。
+
 更新日期为 2026-12-04。**F044 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.rpgkit.module` 并解析 `kit.rpgkit`。单角色会话组合装备、成长、技能和任务，复用共享属性集和宿主的 `service.time`。实测 `F044-A1-chain` 穿戴 `sabre` 后属性为 `14.0`，升级至 2 级后为 `17.0`，技能施放成功，目标进度为 `[1, 1]`，任务已交付。`F044-A2-unload` 实测停机诊断为 0，RPGKit 与时间服务均解析不到，时间服务登记表为空。旧会话拒绝写入，已释放的会话及时钟弱引用均失效。技能以等级作门槛，任务事实与奖励由宿主管理。现有组件 API、通知及存档协议兼容。 [RPGKit 契约](../addons/gmgf/kits/rpgkit/README.md) · [复核断言](../tests/integration/rpgkit/rpg_kit_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3505`，比指定参照 3441 多 64 条，比 F043 记录多 30 条。`compat` 为 `pass=10`，`rpgkit` 为 `pass=30`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志复现已有的五条探针及守卫诊断。验证覆盖 Windows 无头运行与独立兼容宿主，图形界面和其他平台未执行。独立复核入口为 `rpgkit`。

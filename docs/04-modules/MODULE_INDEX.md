@@ -75,5 +75,6 @@
 |---|---|---|
 | `kit.cardkit` | 按参与者组合牌堆、回合、技能费用与效果结算 | F043，宿主按 Profile 装载，[CardKit 契约与验收入口](../../addons/gmgf/kits/cardkit/README.md) |
 | `kit.rpgkit` | 组合角色装备、成长、等级门槛技能与任务交付 | F044，宿主按 Profile 装载，[RPGKit 契约与验收入口](../../addons/gmgf/kits/rpgkit/README.md) |
+| `kit.survivalkit` | 游戏时间驱动的饱食度、天气条件采集、背包制作和单格建造 | F046，宿主按 Profile 装载，[SurvivalKit 契约与验收入口](../../addons/gmgf/kits/survivalkit/README.md) |
 
-RoguelikeKit 面向地图和局内外奖励，SurvivalKit 面向采集、建造、饥饿和天气，CultivationKit 面向境界与功法，StrategyKit 面向网格、行动点与战术。各候选扩展包提取需有实际复用证据。
+RoguelikeKit 面向地图和局内外奖励，CultivationKit 面向境界与功法，StrategyKit 面向网格、行动点与战术。各候选扩展包提取需有实际复用证据。
