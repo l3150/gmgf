@@ -38,7 +38,7 @@ func configure(profile: GmgfProfile, factories: Dictionary) -> Error:
 	return OK
 
 
-## 计算依赖顺序，核对启用模块的工厂与配置形状。此过程零构造。
+## 检查能力与依赖顺序，核对启用模块的工厂与配置形状。此过程零构造。
 func preflight() -> GmgfPlan:
 	var plan: GmgfPlan = GmgfDependency.plan(_profile)
 	if not plan.ok:
@@ -77,6 +77,7 @@ func start() -> GmgfStartResult:
 		result.errors.append(GmgfDiagnostic.new(&"host_busy", "宿主当前无法启动"))
 		return result
 	var plan: GmgfPlan = preflight()
+	result.warnings = plan.warnings
 	if not plan.ok:
 		result.errors = plan.errors
 		return result

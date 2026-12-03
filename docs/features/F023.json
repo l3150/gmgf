@@ -8,5 +8,5 @@
     "一次变化只发一条事件，含属性名与新旧值"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#attribute",
-  "notes": "门禁证据 2026-12-03T13:41:45Z：all=2692 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T13:41:45Z：all=2692 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T13:43:24Z by hermes：attribute 45/0 独立复跑；加算→乘算→覆盖固定顺序 + 同类按 id 排序，轨迹可复算；NaN/inf/越界写入被拒；无任何游戏数值"
 }

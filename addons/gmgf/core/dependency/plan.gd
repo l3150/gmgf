@@ -8,3 +8,5 @@ var ordered: Array[String] = []
 var ok: bool = false
 ## 失败时的定位诊断。
 var errors: Array[GmgfDiagnostic] = []
+## 预检发现的非阻断诊断。
+var warnings: Array[GmgfDiagnostic] = []

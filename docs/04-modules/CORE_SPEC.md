@@ -7,7 +7,7 @@ Phase 1 核心是由宿主使用的库。下表描述行为边界，具体 GDScr
 | 入口或能力 | 输入与成功结果 | 失败与所有权 |
 |---|---|---|
 | 依赖图预检 | P1-02 的显式 Profile → `GmgfPlan`，提供完整稳定顺序 | 返回带 `code`、`message`、`subject` 的诊断，失败时顺序为空 |
-| 宿主预检 | Profile、工厂绑定和模块配置 → `GmgfPlan` | 核对启用模块的工厂及配置字典形状，零构造 |
+| 宿主预检 | Profile、工厂绑定和模块配置 → `GmgfPlan` | 核对能力缺口、启用模块的工厂及配置字典形状，零构造 |
 | 启动 | 预检后按计划同步装配 → `GmgfStartResult` | 全部激活并登记服务后一次性发布入口，失败逆序回滚，拒绝重复启动 |
 | 工厂 | 当前模块配置与声明的服务引用 → 新模块实例 | 工厂负责交接前的资源，宿主接管返回的实例 |
 | 实例生命周期 | 注入后调用 `initialize()`、`activate()`，回收使用 `deactivate()`、`dispose()` | 各阶段返回 `Error`。进入过初始化的实例都会停用，宿主接管的实例都会释放 |
@@ -54,6 +54,14 @@ Phase 1 核心是由宿主使用的库。下表描述行为边界，具体 GDScr
 | `initialize_failed`、`activate_failed` | 对应阶段返回错误或发生脚本错误 |
 | `service_registration_failed` | 服务返回值与声明不一致、对象无效、名称冲突或读取服务时报脚本错误 |
 | `deactivate_failed`、`dispose_failed` | 对应关停阶段返回错误或发生脚本错误 |
+
+## F022 能力声明与匹配
+
+- `GmgfModule` 导出 `provided_capabilities`、`required_capabilities` 和 `optional_capabilities`，类型均为 `PackedStringArray`，旧清单默认读为空数组。能力 ID 是区分大小写的非空字符串，按完整 ID 匹配。空字符串无法提供能力，作为需求声明时会报告缺失。
+- `GmgfDependency.plan()` 按 Profile 的启用覆盖计算本次启用集合。`GmgfCapability.check(enabled_modules, errors, warnings)` 检查该集合内的消费者和提供者，允许模块满足自身声明，也允许多个模块声明同一能力。该检查只读取声明，临时索引随预检结束释放。
+- 同一消费者对同一缺口报告一次，必需声明优先。预检按消费者 ID 升序报告，各消费者的缺口按清单声明顺序报告。诊断 `subject` 为消费者 ID，`message` 包含缺失的能力 ID。
+- `missing_required_capability` 进入 `GmgfPlan.errors` 和 `GmgfStartResult.errors`。宿主在调用任何工厂前拒绝启动，计划顺序为空，也没有发布入口。
+- `missing_optional_capability` 进入 `GmgfPlan.warnings` 和 `GmgfStartResult.warnings`，两者皆为 `Array[GmgfDiagnostic]`。这些条目供宿主展示，已有的启动条件仍然适用。能力检查只判断可用性，启动顺序和服务注入由显式的 `requires`／`provides` 契约决定。
 
 ## P1-04 领域事件
 

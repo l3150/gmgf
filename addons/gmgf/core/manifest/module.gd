@@ -12,3 +12,9 @@ extends Resource
 @export var requires: PackedStringArray = []
 ## Profile 无该模块覆盖项时使用的默认启用状态。
 @export var enabled: bool = true
+## 此模块声明提供的能力 ID。
+@export var provided_capabilities: PackedStringArray = []
+## 预检时必须满足的能力 ID。
+@export var required_capabilities: PackedStringArray = []
+## 预检时缺失可产生警告的能力 ID。
+@export var optional_capabilities: PackedStringArray = []

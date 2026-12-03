@@ -357,11 +357,18 @@
         "可选能力缺失只产生警告不阻断启动"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F020"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 2722,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T13:53:50Z"
+      }
     },
     {
       "id": "F023",
@@ -374,12 +381,11 @@
         "一次变化只发一条事件，含属性名与新旧值"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F005"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T13:43:24Z",
       "gate": {
         "all": 2692,
         "compat": 10,

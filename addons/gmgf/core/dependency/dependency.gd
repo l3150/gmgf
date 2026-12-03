@@ -21,12 +21,14 @@ static func plan(profile: GmgfProfile) -> GmgfPlan:
 	var module_ids: Array[String] = modules.keys()
 	module_ids.sort()
 	var enabled_ids: Array[String] = []
+	var enabled_modules: Array[GmgfModule] = []
 	var service_providers: Dictionary[String, PackedStringArray] = {}
 	for module_id: String in module_ids:
 		var module: GmgfModule = modules[module_id]
 		var enabled: bool = enabled_by_id[module_id]
 		if enabled:
 			enabled_ids.append(module_id)
+			enabled_modules.append(module)
 		for service: String in module.provides:
 			if not service_providers.has(service):
 				service_providers[service] = PackedStringArray()
@@ -52,6 +54,7 @@ static func plan(profile: GmgfProfile) -> GmgfPlan:
 				providers.append(provider)
 		providers.sort()
 		dependencies[module_id] = providers
+	GmgfCapability.check(enabled_modules, result.errors, result.warnings)
 	if not result.errors.is_empty():
 		return result
 

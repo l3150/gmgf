@@ -19,7 +19,7 @@
 | `core.command` | 操作请求、提交校验、FIFO 交付与身份诊断 | F019，[操作请求协议与验收入口](../../addons/gmgf/core/command/README.md) |
 | `core.tags` | 标签定义、层级匹配和集合内互斥 | F020，[标签契约与验收入口](../../addons/gmgf/core/tags/README.md) |
 | `core.scheduler` | 游戏时间驱动的延迟、周期、暂停和取消 | F021，[调度契约与验收入口](../../addons/gmgf/core/scheduler/README.md) |
-| `core.capability` | 能力发现、匹配及诊断 | Phase 1 用本索引，运行期匹配为候选 |
+| `core.capability` | Profile 启动前的能力声明、匹配及诊断 | F022，[能力契约](CORE_SPEC.md#f022-能力声明与匹配) |
 | `demo.score` | 计分持有、累加、查询和快照还原 | Phase 2 宿主模块，[数据驱动计分与存档](CORE_SPEC.md#p2-04-数据驱动计分与存档) |
 | `demo.action` | 查询定义、完成一次动作并通知 | Phase 2 宿主模块，依赖 `demo.score`，[数据驱动计分与存档](CORE_SPEC.md#p2-04-数据驱动计分与存档) |
 | `demo.phase` | 驱动演示流程、校验延迟计分及导出状态快照 | Phase 3 宿主模块，依赖 `demo.score`，[流程与存档契约](CORE_SPEC.md#p3-03-演示流程与存档) |

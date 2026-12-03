@@ -18,6 +18,10 @@ const INVALID_PROFILE: StringName = &"invalid_profile"
 const DUP_DEP: StringName = &"dup_dep"
 ## 依赖的服务有多个已启用的提供者。
 const AMBIGUOUS_SERVICE: StringName = &"ambiguous_service"
+## 已启用的模块未声明提供必需能力。
+const MISSING_REQUIRED_CAPABILITY: StringName = &"missing_required_capability"
+## 已启用的模块未声明提供可选能力。
+const MISSING_OPTIONAL_CAPABILITY: StringName = &"missing_optional_capability"
 
 ## 稳定的机器可读码。
 var code: StringName

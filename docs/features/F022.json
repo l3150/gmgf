@@ -6,5 +6,5 @@
     "可选能力缺失只产生警告不阻断启动"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#capability",
-  "notes": ""
+  "notes": "门禁证据 2026-12-03T13:53:50Z：all=2722 compat=10；自动门禁通过，待 Hermes 独立复核"
 }

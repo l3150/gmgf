@@ -19,5 +19,7 @@ var ok: bool = false
 var started: Array[String] = []
 ## 本次失败与回滚诊断。
 var errors: Array[GmgfDiagnostic] = []
+## 本次预检发现的非阻断诊断。
+var warnings: Array[GmgfDiagnostic] = []
 ## 仅在成功时交付。宿主停止后此入口失效。
 var entry: Entry
