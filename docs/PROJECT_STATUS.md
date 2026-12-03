@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F039 已实现，全量与兼容门禁通过**。宿主为每轮遭遇创建 `GmgfSpawn`，传入波次场景、数量、开始前的等待时间和在场总上限。宿主显式推进整数微秒时间，并接管返回的场景节点。`F039-A1` 实测首波分批生成 `3 + 1` 个单位，在场峰值为 `3`。`F039-A2` 实测距下一波到期还差 `1` 微秒时生成 `0` 个单位，到期时生成 `1` 个。`F039-A3` 实测 `3/3` 波发完即进入 `COMPLETED`，此时仍有 `4` 个单位在场。`dispose()` 清空资源引用和进度。组件由宿主按需启用，使用原生 `PackedScene` 和现有 `GmgfResult`，既有 API、事件和存档协议兼容。 [生成契约](../addons/gmgf/gameplay/spawn/README.md) · [复核断言](../tests/unit/spawn/spawn_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 通过 `3354` 条，较改动前实测 `3319` 新增 `35` 条，较任务参照 `3264` 多 `90` 条。`compat` 通过 `10` 条，`spawn` 通过 `35` 条。三套件均为 `fail=0 skip=0` 且退出 0。全量日志的五条探针及守卫诊断与基线一致。复核入口为 `spawn`。图形场景中的单位放置和其他平台未验证。
+
 更新日期为 2026-12-04。**F038 已实现，全量与兼容门禁通过**。宿主按需调用 `GmgfCrafting.craft(recipe, inventory)`，显式传入配方和 F030 背包。`F038-A1` 实测两种材料和产物的库存从 `[7, 3, 1]` 变为 `[5, 2, 3]`。`F038-A2` 实测拒绝缺料请求并报告 `{alpha: 1, beta: 1}`，背包保持原样。`F038-A3` 实测三次制作均返回 `{product: 2}`，库存变化均为 `[-2, -1, 2]`。入库失败时恢复原槽位顺序。调用结束后不保留配方或背包引用。新增入口可由宿主独立接入，既有 API、事件与存档协议兼容。 [制作契约](../addons/gmgf/gameplay/crafting/README.md) · [复核断言](../tests/unit/crafting/crafting_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 通过 3319 条，较实测基线 3288 新增 31 条，较指定参照 3264 多 55 条。`compat` 通过 10 条，`crafting` 通过 31 条。三套件均为 0 失败、0 跳过且退出 0。全量日志复现基线探针诊断。复核入口为 `crafting`，验证覆盖 Windows 无头运行和独立兼容宿主。图形界面和其他平台未验证。

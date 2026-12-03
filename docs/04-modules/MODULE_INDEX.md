@@ -62,7 +62,7 @@
 | `gameplay.shop` | 商品报价、库存与原子买卖 | F036，逐笔传入背包与钱包，[商店契约与验收入口](../../addons/gmgf/gameplay/shop/README.md) |
 | `gameplay.dialogue` | 对话图、条件分支与结束关闭 | F037，宿主传入对话定义、条件值和本地化服务，[对话契约与验收入口](../../addons/gmgf/gameplay/dialogue/README.md) |
 | `gameplay.crafting` | 配方扣料、缺口报告与确定性产出 | F038，显式传入配方与背包，[制作契约与验收入口](../../addons/gmgf/gameplay/crafting/README.md) |
-| `gameplay.spawn` | 生成和波次 | PackedScene、位置与计时 |
+| `gameplay.spawn` | 按时间与在场上限生成波次并查询进度 | F039，宿主提供 PackedScene、推进时间并放置生成节点，[生成契约与验收入口](../../addons/gmgf/gameplay/spawn/README.md) |
 | `gameplay.achievement` | 成就、统计与达成条件 | 领域事实和持久状态 |
 | `gameplay.faction` | 阵营、关系与判定 | 关系定义 |
 | `gameplay.ai` | 决策、行为选择 | Phase 5 交付七种行为树节点、跨帧续跑及有界装配，[行为树契约](CORE_SPEC.md#p5-02-行为树基础件)。感知和领域查询仍是候选输入。 |

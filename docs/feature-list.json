@@ -761,9 +761,16 @@
         "全部波次结束后状态为完成"
       ],
       "estimated_scope": "small",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 3354,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T19:05:55Z"
+      }
     },
     {
       "id": "F040",
