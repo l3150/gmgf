@@ -52,16 +52,16 @@ static func _check_animation(
 		check.call(String(animation) in animations, "AnimationPlayer 包含片段 %s，列表 %s" % [animation, animations])
 
 	var expected: Dictionary = {
-		&"battle.round.active": &"idle",
-		&"battle.round.move": &"move",
-		&"battle.round.hit": &"hit",
+		&"active": &"idle",
+		&"move": &"move",
+		&"hit": &"hit",
 	}
 	var mapping: Dictionary = demo.animation_mapping()
 	print("INFO 动画桥配置 ", mapping)
-	for path: StringName in expected:
-		var entry: Dictionary = mapping.get(path, {})
+	for state_id: StringName in expected:
+		var entry: Dictionary = mapping.get(state_id, {})
 		var animation: StringName = entry.get("travel", &"")
-		check.call(animation == expected[path], "动画桥映射 %s → %s" % [path, animation])
+		check.call(animation == expected[state_id], "动画桥映射 %s → %s" % [state_id, animation])
 
 	var playback: AnimationNodeStateMachinePlayback = tree.get("parameters/playback") as AnimationNodeStateMachinePlayback
 	check.call(playback != null, "原生播放对象 %s" % playback)
@@ -75,8 +75,10 @@ static func _check_animation(
 	check.call(character.scale.x > 1.0, "idle 呼吸缩放 %s" % character.scale)
 
 	demo.advance_frame(0.0, &"move", -1)
+	var move_hud: String = hud.text
 	check.call(playback.get_current_node() == &"move", "移动播放节点 %s" % playback.get_current_node())
 	check.call(demo.battle_path() == &"battle.round.active", "移动时 HFSM 路径 %s" % demo.battle_path())
+	check.call("反应栈  move" in move_hud.split("\n"), "移动 HUD 的反应栈单独显示 move")
 	check.call("动画节点  move" in hud.text, "移动 HUD %s" % hud.text)
 	check.call("分数  1" in hud.text, "完成移动后 HUD 显示分数 1")
 	var facing: Node2D = character.get_parent() as Node2D
@@ -93,7 +95,14 @@ static func _check_animation(
 	var stack: Array[StringName] = demo.reaction_snapshot()
 	check.call(playback.get_current_node() == &"hit", "受击播放节点 %s" % playback.get_current_node())
 	check.call(stack == [&"move", &"hit"], "受击栈深 %d，内容 %s" % [stack.size(), str(stack)])
-	check.call("battle.round.hit" in hud.text, "受击路径写入 HUD，实际 %s" % demo.state_path())
+	print("INFO 受击 HUD\n", hud.text)
+	var hit_lines: PackedStringArray = hud.text.split("\n")
+	check.call("HFSM 路径  battle.round.active" in hit_lines, "受击 HUD 显示真实 HFSM 路径")
+	check.call("反应栈  move → hit" in hit_lines, "受击 HUD 的反应栈以 hit 为栈顶")
+	for invalid_path: String in ["battle.round.hit", "battle.round.move"]:
+		var in_move: bool = invalid_path in move_hud
+		var in_hit: bool = invalid_path in hud.text
+		check.call(not in_move and not in_hit, "检查 HUD 路径 %s，移动命中=%s，受击命中=%s" % [invalid_path, in_move, in_hit])
 	demo.advance_frame(STEP)
 	check.call(character.modulate.r > character.modulate.g, "受击第一帧颜色 %s" % character.modulate)
 	check.call(character.position.x < 0.0, "受击抖动第一帧 position.x=%.3f" % character.position.x)
@@ -108,15 +117,19 @@ static func _check_animation(
 	demo.advance_frame(0.0, &"hit")
 	demo.advance_frame(Demo.HIT_SECONDS)
 	check.call(playback.get_current_node() == &"idle", "从 idle 受击并恢复后的节点 %s" % playback.get_current_node())
-	check.call(demo.state_path() == &"battle.round.active", "idle 受击恢复后的路径 %s" % demo.state_path())
+	check.call(demo.battle_path() == &"battle.round.active", "idle 受击恢复后的路径 %s" % demo.battle_path())
+	var recovered_lines: PackedStringArray = hud.text.split("\n")
+	check.call("HFSM 路径  battle.round.active" in recovered_lines, "恢复后的 HUD 仍显示活动回合路径")
+	check.call("反应栈  active" in recovered_lines, "恢复后的 HUD 反应栈只剩 active")
 
 	demo.advance_frame(0.0, &"hit")
 	demo.advance_frame(0.0, &"toggle")
-	check.call(demo.state_path() == &"standby", "退出 battle 后路径 %s" % demo.state_path())
+	check.call(demo.battle_path() == &"standby", "退出 battle 后路径 %s" % demo.battle_path())
 	check.call(demo.reaction_snapshot().is_empty(), "退出 battle 后清空受击栈")
+	check.call("反应栈  -" in hud.text.split("\n"), "退出 battle 后 HUD 用 - 显示空栈")
 	demo.advance_frame(0.0, &"toggle")
 	demo.advance_frame(1.0)
-	check.call(demo.state_path() == &"battle.round.active", "重返 battle 后路径 %s" % demo.state_path())
+	check.call(demo.battle_path() == &"battle.round.active", "重返 battle 后路径 %s" % demo.battle_path())
 	check.call(demo.reaction_snapshot() == [&"active"], "重返 battle 后栈 %s" % str(demo.reaction_snapshot()))
 
 

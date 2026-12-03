@@ -1,14 +1,14 @@
 extends Control
 ## 装配可见演示的状态、原生动画和可选截图序列。
 
-## 发布已经提交的表现路径，供动画桥消费。
-signal state_changed(path: StringName)
+## 发布已提交的状态 ID，供动画桥消费。
+signal state_changed(state_id: StringName)
 
 const ANIMATION_MAPPING: Dictionary = {
 	&"standby": {"travel": &"idle"},
-	&"battle.round.active": {"travel": &"idle"},
-	&"battle.round.move": {"travel": &"move"},
-	&"battle.round.hit": {"travel": &"hit"},
+	&"active": {"travel": &"idle"},
+	&"move": {"travel": &"move"},
+	&"hit": {"travel": &"hit"},
 }
 const CAPTURE_DIRECTORY: String = "res://docs/evidence/visual"
 const SEQUENCE_PREFIX: String = "--sequence="
@@ -25,7 +25,7 @@ var _battle: GmgfStateMachine = GmgfStateMachine.new()
 var _reactions: GmgfStackMachine = GmgfStackMachine.new()
 var _bridge: GmgfAnimationBridge
 var _sink: GmgfAnimationTreeSink
-var _published_path: StringName = &""
+var _published_state: StringName = &""
 var _hit_remaining: float = 0.0
 var _score: int = 0
 var _input_action: StringName = &""
@@ -118,10 +118,12 @@ func advance_frame(delta: float, action: StringName = &"", direction: int = 1) -
 			_hit_remaining = 0.0
 			if not _check(_reactions.pop()):
 				return
-	var path: StringName = state_path()
-	if path != _published_path:
-		_published_path = path
-		state_changed.emit(path)
+	var state_id: StringName = _reactions.top()
+	if state_id.is_empty():
+		state_id = _battle.active_path()
+	if state_id != _published_state:
+		_published_state = state_id
+		state_changed.emit(state_id)
 		for diagnostic: GmgfDiagnostic in _bridge.flush():
 			_fail("%s：%s" % [diagnostic.subject, diagnostic.message])
 			return
@@ -129,7 +131,11 @@ func advance_frame(delta: float, action: StringName = &"", direction: int = 1) -
 			_fail("%s：%s" % [diagnostic.subject, diagnostic.message])
 			return
 	_tree.advance(delta)
-	_hud.text = "状态路径  %s\n分数  %d\n动画节点  %s" % [path, _score, _sink.current_state()]
+	var stack: Array[StringName] = _reactions.snapshot()
+	var stack_text: String = "-" if stack.is_empty() else " → ".join(PackedStringArray(stack))
+	_hud.text = "HFSM 路径  %s\n反应栈  %s\n分数  %d\n动画节点  %s" % [
+		_battle.active_path(), stack_text, _score, _sink.current_state(),
+	]
 
 
 func _apply_action(action: StringName, direction: int) -> bool:
@@ -163,16 +169,6 @@ func _apply_action(action: StringName, direction: int) -> bool:
 
 func _change_reaction(trigger: StringName) -> bool:
 	return _check(_reactions.request(trigger)) and _check(_reactions.flush())
-
-
-## 查询已提交的表现路径。受击与移动临时覆盖活动回合的路径。
-func state_path() -> StringName:
-	match _reactions.top():
-		&"move":
-			return &"battle.round.move"
-		&"hit":
-			return &"battle.round.hit"
-	return _battle.active_path()
 
 
 ## 查询仍在运行的回合层级路径。
@@ -274,7 +270,7 @@ func _save_capture() -> void:
 
 func _finish_step() -> void:
 	print("VISUAL_SEQUENCE step=%s path=%s animation=%s frames=%d" %
-		[_sequence[_sequence_index], state_path(), _sink.current_state(), _stable_frames])
+		[_sequence[_sequence_index], _battle.active_path(), _sink.current_state(), _stable_frames])
 	_sequence_index += 1
 	_step_frames = 0
 	_stable_frames = 0
