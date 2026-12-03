@@ -803,11 +803,18 @@
         "敌对判定随关系值变化"
       ],
       "estimated_scope": "small",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F020"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 3413,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T19:29:45Z"
+      }
     },
     {
       "id": "F042",
