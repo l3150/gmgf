@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F032 已实现，全量与兼容门禁通过**。`gameplay.progression` 由宿主按需创建并提供累计经验曲线，可注入同一所有者的属性集应用各级成长。F032-A1 实测发放 `70` 经验后从 1 级升到 4 级，事件依次为 `[2, 3, 4]`。F032-A2 实测满级时经验截断为 `11`，再次发放后仍为 `11`。F032-A3 实测可查询第 2 级的 `guard` 从 `5.0` 变为 `3.0`、`power` 从 `20.0` 变为 `26.0`，以及第 4 级 `power` 从 `26.0` 钳制到 `100.0`。释放会移除组件自身的加成和订阅，属性集及订阅回调捕获对象的弱引用均失效。新增接口兼容既有调用与存档。 [成长契约](../addons/gmgf/gameplay/progression/README.md) · [复核断言](../tests/unit/progression/progression_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，引擎版本为 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`progression` 通过 33 条，`all` 通过 3091 条（比工作区基线 3058 多 33，比任务参照 3021 多 70），`compat` 通过 10 条。套件均为 0 失败、0 跳过且退出 0。全量复现基线探针诊断。验证覆盖 Windows 无头环境。独立复核入口为 `progression` 套件的 F032-A1 至 A3。
+
 更新日期为 2026-12-03。**F029 已实现，全量与兼容门禁通过**。`gameplay.card` 提供卡牌定义、独立卡牌实例和单所有者的牌库、手牌与弃牌堆，由宿主按需创建并注入 `GmgfRandomService`。F029-A1 实测从末尾抽出顶部的 `shared`，牌库 `3 → 2`。F029-A2 实测两种策略均返回 `null`，默认策略保留弃牌，回洗策略补入 2 张后等待下一次抽牌。F029-A3 实测种子 `314159` 的两组洗牌均为 `[b, c, a, g, e, f, d, h]`。释放时清空三堆和随机服务引用，弱引用验证通过。新增运行时接口兼容既有调用与存档。 [卡牌契约](../addons/gmgf/gameplay/card/README.md) · [复核断言](../tests/unit/card/card_suite.gd)
 
 Windows 11 x64 build 26300／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`card` 通过 37 条，`all` 通过 3058 条（基线 3021，增加 37 条），`compat` 通过 10 条，均为 0 失败、0 跳过且退出 0。全量日志包含既有探针和守卫诊断。验证覆盖 Windows 无头运行。独立复核入口为 `card` 的 F029-A1 至 A3。
