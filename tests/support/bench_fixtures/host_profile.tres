@@ -1,0 +1,38 @@
+[gd_resource type="Resource" script_class="GmgfProfile" load_steps=8 format=3]
+
+[ext_resource type="Script" path="res://addons/gmgf/core/config/profile.gd" id="1"]
+[ext_resource type="Script" path="res://addons/gmgf/core/manifest/module.gd" id="2"]
+
+[sub_resource type="Resource" id="Module_a"]
+script = ExtResource("2")
+id = "bench.a"
+version = "1.0.0"
+
+[sub_resource type="Resource" id="Module_b"]
+script = ExtResource("2")
+id = "bench.b"
+version = "1.0.0"
+requires = PackedStringArray("bench.a")
+
+[sub_resource type="Resource" id="Module_c"]
+script = ExtResource("2")
+id = "bench.c"
+version = "1.0.0"
+requires = PackedStringArray("bench.a")
+
+[sub_resource type="Resource" id="Module_d"]
+script = ExtResource("2")
+id = "bench.d"
+version = "1.0.0"
+requires = PackedStringArray("bench.b")
+
+[sub_resource type="Resource" id="Module_e"]
+script = ExtResource("2")
+id = "bench.e"
+version = "1.0.0"
+requires = PackedStringArray("bench.c", "bench.d")
+
+[resource]
+script = ExtResource("1")
+modules = Array[ExtResource("2")]([SubResource("Module_a"), SubResource("Module_b"), SubResource("Module_c"), SubResource("Module_d"), SubResource("Module_e")])
+name = "五模块启动基准"

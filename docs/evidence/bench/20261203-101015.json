@@ -1,0 +1,73 @@
+{
+	"engine": "4.5.stable",
+	"os": "Windows",
+	"utc": "2026-12-03T10:10:15Z",
+	"items": [
+		{
+			"name": "host_start",
+			"iters": 1,
+			"ms": 0.876,
+			"per_op_us": 876.0
+		},
+		{
+			"name": "service_resolve",
+			"iters": 100000,
+			"ms": 175.672,
+			"per_op_us": 1.7567200000000001
+		},
+		{
+			"name": "event_publish",
+			"iters": 100000,
+			"ms": 2289.2429999999999,
+			"per_op_us": 22.892430000000001
+		},
+		{
+			"name": "fsm_tick",
+			"iters": 100000,
+			"ms": 17844.131000000001,
+			"per_op_us": 178.44130999999999
+		},
+		{
+			"name": "hfsm_convert",
+			"iters": 10000,
+			"ms": 1896.654,
+			"per_op_us": 189.66540000000001
+		},
+		{
+			"name": "parallel_tick",
+			"iters": 10000,
+			"ms": 387.94400000000002,
+			"per_op_us": 38.794400000000003
+		},
+		{
+			"name": "stack_push_pop",
+			"iters": 10000,
+			"ms": 827.28700000000003,
+			"per_op_us": 82.728700000000003
+		},
+		{
+			"name": "bt_tick",
+			"iters": 10000,
+			"ms": 122.265,
+			"per_op_us": 12.2265
+		},
+		{
+			"name": "data_load",
+			"iters": 100,
+			"ms": 37.997999999999998,
+			"per_op_us": 379.98000000000002
+		},
+		{
+			"name": "save_roundtrip",
+			"iters": 100,
+			"ms": 280.81799999999998,
+			"per_op_us": 2808.1799999999998
+		},
+		{
+			"name": "inspector_record",
+			"iters": 100000,
+			"ms": 210.25,
+			"per_op_us": 2.1025
+		}
+	]
+}

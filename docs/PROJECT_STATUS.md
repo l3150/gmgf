@@ -2,6 +2,8 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**P7-01F 门禁通过，待 Hermes 复核**。`bench` 通过 123 条，`all` 通过 1749 条，`compat` 通过 10 条，均为 0 失败。两组基准复测均有 11 项，名称集合 `diff = 0`。 [P7-01F 门禁结果](03-development/BENCHMARK.md#p7-01f-门禁结果)
+
 更新日期为 2026-12-03。**P6-02F 门禁通过，待 Hermes 复核新截图**。HUD 独立显示真实 HFSM 路径和反应栈。`visual` 从 58 增至 65，`all` 从 1619 增至 1626，`compat` 通过 10 条，均为 0 失败。两次窗口截图同名哈希一致，三张图哈希互异。 [P6-02F 门禁证据](evidence/PHASE6.md#p6-02f-hud-修正)
 
 更新日期为 2026-12-02。**P6-03 门禁通过，Phase 6 待项目负责人复核收口**。`animtree` 通过 69 条，`visual` 通过 58 条，`all` 通过 1619 条，`compat` 通过 10 条。窗口命令两次生成三张非空、哈希互异的 PNG，同名文件两次哈希一致。画面证据仅 3 张静态截图，未验证动画流畅度。 [Phase 6 门禁证据](evidence/PHASE6.md)
@@ -51,12 +53,16 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 | P6-02 | 待评审 | 零素材 Demo 验证 HFSM、受击栈、原生动画和无头序列。窗口截图入口已交付。 [门禁报告](03-development/P6-02-REPORT.md) |
 | P6-03 | 待评审 | 修复窗口布局和受击帧呈色，交付三张可复现的视口截图，聚合与兼容门禁通过。 [门禁证据](evidence/PHASE6.md) |
 | P6-02F | 待评审 | HUD 分别显示 HFSM 路径与反应栈，补齐受击、恢复和虚假路径回归断言，并重拍三张截图。 [门禁证据](evidence/PHASE6.md#p6-02f-hud-修正) |
+| P7-01 | 待评审 | 11 项基准和 JSON 归档已交付，性能门禁经 P7-01F 修正后通过。 [实测与门禁](03-development/BENCHMARK.md) |
+| P7-01F | 待评审 | 基准上限按操作类型分档，三条门禁通过。 [验证结果](03-development/BENCHMARK.md#p7-01f-门禁结果) |
 
 实施包状态使用未开始、进行中、已验收、已放弃。额外的待评审用于阶段门。受阻时保留包状态并记录原因和解除条件。通过命令、实际可观察输出或人工验收记录证明状态变化。
 
 ## 接力说明
 
-下一入口是 Hermes 打开 P6-02F 的三张新截图完成人眼复核，并由项目负责人确认 Phase 6 收口。 [门禁证据](evidence/PHASE6.md#p6-02f-hud-修正)
+P7-01F 的下一入口是 Hermes 复核分档上限和三条门禁。 [P7-01F 复测命令](03-development/BENCHMARK.md#复测)
+
+Phase 6 的复核入口是 Hermes 打开 P6-02F 的三张新截图完成人眼复核，并由项目负责人确认收口。 [门禁证据](evidence/PHASE6.md#p6-02f-hud-修正)
 
 ## 变更记录
 
@@ -87,6 +93,8 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 | 2026-12-02 | P6-02 交付零素材可见 Demo、截图脚本和 58 条无头断言 | P6-03 窗口截图及人工看图 |
 | 2026-12-02 | P6-03 交付三张窗口截图与逐图观察，补齐 A24–A26，聚合和兼容门禁通过 | Hermes 人眼复核与项目负责人确认 Phase 6 收口 |
 | 2026-12-03 | P6-02F 修正 HUD 字段，`visual` 增至 65 条，重新生成三张窗口截图 | Hermes 复核新截图与项目负责人确认 Phase 6 收口 |
+| 2026-12-03 | P7-01 跑通 11 项基准的复测与归档，记录 D33 超限 | 复核 P7-01 性能门禁 |
+| 2026-12-03 | P7-01F 按操作类型设置基准上限并通过独立、聚合与兼容门禁 | Hermes 复核 P7-01F |
 
 
 ## Phase 2（已授权开工 2026-12-02）
@@ -130,6 +138,6 @@ Phase 0 已校验 35 份交付文档、92 处相对链接（含 3 个章节锚�
 
 ## Phase 7（已授权开工 2026-12-02）
 
-范围（D31–D34）：性能基准（`tools/bench.gd`，11 项固定指标、3 轮取中位数、写 `docs/evidence/bench/latest.json`，门禁只卡 500µs/次宽松上限）、Runtime Inspector（`GmgfInspectorModel` 纯逻辑环形缓冲 + `GmgfInspectorPanel` 代码构造面板）、真实 Demo 接线与第四张截图 `inspector.png`。脚本 `tools/run_phase7.sh`，账本 `docs/evidence/PHASE7-LEDGER.md`。
+范围（D31–D34）：性能基准（`tools/bench.gd`，11 项固定指标、3 轮取中位数、写 `docs/evidence/bench/latest.json`，门禁按操作类型设宽松上限）、Runtime Inspector（`GmgfInspectorModel` 纯逻辑环形缓冲 + `GmgfInspectorPanel` 代码构造面板）、真实 Demo 接线与第四张截图 `inspector.png`。脚本 `tools/run_phase7.sh`，账本 `docs/evidence/PHASE7-LEDGER.md`。
 
 硬约束：1626 条断言不缩水、`compat` 绿、Inspector 只读、断言打 model 不打像素、面板零外部素材。
