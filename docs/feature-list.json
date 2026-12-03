@@ -780,12 +780,11 @@
         "统计数据可快照与恢复"
       ],
       "estimated_scope": "small",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F005"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T19:39:13Z",
       "gate": {
         "all": 3386,
         "compat": 10,
@@ -803,12 +802,11 @@
         "敌对判定随关系值变化"
       ],
       "estimated_scope": "small",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F020"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T19:39:13Z",
       "gate": {
         "all": 3413,
         "compat": 10,
@@ -826,10 +824,9 @@
         "决策结果可记录用于回放"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T19:39:13Z",
       "gate": {
         "all": 3441,
         "compat": 10,
@@ -846,14 +843,21 @@
         "不装载 CardKit 时核心与其它模块不受影响"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F029",
         "F028",
         "F026",
         "F027"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 3475,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T19:49:34Z"
+      }
     },
     {
       "id": "F044",

@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F043 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.cardkit.module`，从启动入口解析 `kit.cardkit`。CardKit 使用现有随机和时间服务，组合 F029 牌堆、F028 回合、F027 技能和 F026 效果。`F043-A1` 实测抽到 `strike`，出牌后手牌为 0、弃牌为 1、余额为 1、技能冷却为 1 秒。结算后目标有 1 层效果，双方结束回合后进入第 2 轮。`F043-A2` 实测省略或禁用 CardKit 时构造次数均为 0。省略、禁用和启用三种装配的随机抽样均为 28，游戏时间均推进至 0.75 秒。关闭时取消自有计时器并释放会话引用。现有 API、事件和存档协议兼容。 [CardKit 契约](../addons/gmgf/kits/cardkit/README.md) · [复核断言](../tests/integration/cardkit/card_kit_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。`--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 的 `all` 为 `pass=3475`，比 3441 多 34 条。`compat` 为 `pass=10`，`cardkit` 为 `pass=34`。三个套件均为 `fail=0 skip=0` 且退出 0。全量日志复现了基线的五条探针及守卫诊断。验证覆盖 Windows 无头运行与独立兼容宿主。图形界面和其他平台未执行，复核入口为 `cardkit`。
+
 更新日期为 2026-12-04。**F042 已实现，全量与兼容门禁通过**。宿主按需创建 `GmgfAiDecision`，装配既有行为树并传入感知数据和整数微秒时间。`F042-A1` 实测宿主目标改为 `second` 后，运行中的分支两次读取的目标均为 `first`。`F042-A2` 实测到期前 1 微秒返回空值，叶子调用记录保持 `[1]`。`F042-A3` 实测在 `100`、`101`、`110` 微秒的记录经序列化恢复为 `RUNNING`、`SUCCESS(first)`、`FAILURE`。宿主保管回放记录。释放后树节点和回调捕获对象的弱引用均失效。新增依赖为既有 `GmgfBehaviorTree`、`GmgfResult` 和 Godot `RefCounted`，兼容已有 API、事件和存档协议。 [AI 决策契约](../addons/gmgf/gameplay/ai/README.md) · [复核断言](../tests/unit/ai/ai_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3441`，较实测基线 3413 增加 28 条，较任务参照 3354 增加 87 条。`compat` 为 `pass=10`，`ai` 为 `pass=28`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志复现基线中的五条探针及守卫诊断。验证覆盖 Windows 无头运行与独立兼容宿主。真实游戏接线及其他平台未验证，复核入口为 `ai`。

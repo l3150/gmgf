@@ -6,5 +6,5 @@
     "不装载 CardKit 时核心与其它模块不受影响"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#cardkit",
-  "notes": ""
+  "notes": "门禁证据 2026-12-03T19:49:34Z：all=3475 compat=10；自动门禁通过，待 Hermes 独立复核"
 }
