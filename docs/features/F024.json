@@ -7,5 +7,5 @@
     "复活后生命值等于指定值且死亡标记清除"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#health",
-  "notes": "门禁证据 2026-12-03T14:02:47Z：all=2767 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T14:02:47Z：all=2767 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T14:11:34Z by hermes：health 45/0 独立复跑；死亡只发布一次、死后扣血零事件、复活保留来源、订阅读已提交状态"
 }

@@ -47,7 +47,7 @@
 |---|---|---|
 | `gameplay.attribute` | 基础属性、可追溯的派生值和修改器 | F023，依赖领域事件总线，[属性规格与验收入口](ATTRIBUTE_SPEC.md) |
 | `gameplay.health` | 属性上限、生命变化、死亡和复活 | F024，显式注入属性集，[生命契约与验收入口](../../addons/gmgf/gameplay/health/README.md) |
-| `gameplay.combat` | 伤害请求、结果与规则 | 生命写入，条件式属性输入，[战斗规格](COMBAT_SPEC.md) |
+| `gameplay.combat` | F025 的四阶段伤害结算、阶段拦截与提交后结果事件 | 显式传入生命组件及可选规则，[战斗规格与验收入口](COMBAT_SPEC.md) |
 | `gameplay.ability` | 目标、消耗、冷却和施放 | 项目规则、必要的领域 API |
 | `gameplay.effect` | 持续效果、增减益、叠层 | 状态拥有者、计时输入 |
 | `gameplay.turn` | 回合状态、推进和行动窗口 | 项目应用流程 |

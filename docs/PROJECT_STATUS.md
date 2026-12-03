@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F025 已实现，待独立复核**。`gameplay.combat` 通过 `GmgfDamagePipeline.resolve` 依次判定命中、计算伤害、修正和应用。相同输入得到相同快照。四个阶段分别拦截时均返回对应原因，目标生命保持 `20.0`。成功结果事件实测包含命中 `true`、计算值 `10.0`、修正值 `5.0` 和生命值 `20.0 → 15.0`。命中输入和可选规则由调用方提供，新增 API 和事件复用生命组件及域内事件总线，兼容既有调用和存档。 [战斗契约](04-modules/COMBAT_SPEC.md) · [复核断言](../tests/unit/combat/combat_suite.gd)
+
+Windows x64／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`combat` 通过 40 条，`all` 通过 2842 条（比改动前的 2802 多 40 条），`compat` 通过 10 条。三项均为 0 失败、0 跳过且退出 0。`all` 重现了改动前已有的探针错误输出。验证覆盖 Windows 无头环境。独立复核入口为 `combat` 套件的 F025-A1 至 A3。
+
 更新日期为 2026-12-03。**F030 已实现，待独立复核**。`gameplay.inventory` 提供按槽位计容量的物品容器、按定义堆叠的整笔添加与移除、查询副本与实例释放。F030-A1 实测需要 3 个槽位、空闲 2 个时返回 `capacity_exceeded`，库存保持 0 格。F030-A2 实测堆叠上限 5，继续放入后占 2 格，数量为 `[5, 2]`。F030-A3 实测移除不存在的物品返回 `item_not_found`，库存保持原值。配置由调用方提供，新增依赖为既有核心结果类型，公开 API 为容器与物品定义，兼容既有调用及存档。 [容器契约](../addons/gmgf/gameplay/inventory/README.md) · [复核断言](../tests/unit/inventory/inventory_suite.gd)
 
 Windows x64／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`inventory` 通过 35 条，`all` 通过 2802 条（比本次改动前的 2767 多 35 条，比要求的 2722 多 80 条），`compat` 通过 10 条。三项均 0 失败、0 跳过且退出 0。`all` 重现了改动前已有的探针错误输出。其他平台和图形模式未验证。独立复核入口为 `inventory` 套件的 F030-A1 至 A3。
