@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F047 CultivationKit 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.cultivationkit.module`，解析 `kit.cultivationkit`，并提供 `service.time` 与 `service.random`。`F047-A1-breakthrough-success` 实测累计 10 点修为后进入下一境界，修为归零。`F047-A1-breakthrough-failure` 实测失败后境界停留在原处，修为从 20 降到 13，补足 7 点后重试成功。`F047-A2-modifier-sources` 实测基础属性 10.0，灵根提供 +3.0，功法提供 +4.0，派生值为 17.0。停机撤销服务并释放会话持有的依赖引用。Profile 可禁用，既有 API、通知与存档协议兼容。会话使用一个灵根和一门功法，宿主管理配置与持久化。 [CultivationKit 契约](../addons/gmgf/kits/cultivationkit/README.md) · [复核断言](../tests/integration/cultivationkit/cultivation_kit_suite.gd)
+
+Windows 11 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3596`，较指定参照 3536 增加 60 条，较改动前实测 3561 增加 35 条。`compat` 为 `pass=10`，`cultivationkit` 为 `pass=35`。三套件均为 `fail=0 skip=0`，退出 0。全量日志复现基线的五条探针及守卫诊断。验证覆盖 Windows 无头运行与独立兼容宿主，真实游戏场景、宿主持久化与其他平台未执行。独立复核入口为 `cultivationkit`。
+
 更新日期为 2026-12-04。**F045 RoguelikeKit 已实现，全量与兼容门禁通过，待独立复核**。宿主通过 Profile 装载 `kit.roguelikekit.module` 并解析 `kit.roguelikekit`。会话复用随机服务、F033 掉落表及宿主的 F034 钱包。`F045-A1-full-run` 实测依次进入 `vault`、`archive`、`gallery`，选择数量为 `[4, 2, 3]` 的三份奖励后完成结算。`F045-A2-growth-conversion` 实测成长点为 `[8, 12, 18]`，按每 4 点兑换一份得到 4 份局外资源，钱包余额由 7 增至 11。钱包拒绝时保留本局成长，允许重试。停机撤销服务，清空会话并释放随机服务引用。Profile 可禁用，既有组件 API、通知及存档协议兼容。 [RoguelikeKit 契约](../addons/gmgf/kits/roguelikekit/README.md) · [复核断言](../tests/integration/roguelikekit/roguelike_kit_suite.gd)
 
 Windows 11 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。使用 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 实测 `all` 为 `pass=3561`，较指定基线 3536 增加 25 条，`compat` 为 `pass=10`，`roguelikekit` 为 `pass=25`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志包含已有的五条探针及守卫诊断。验证覆盖 Windows 无头运行和独立兼容宿主，真实房间场景、跨平台及宿主持久化未执行。独立复核入口为 `roguelikekit`。

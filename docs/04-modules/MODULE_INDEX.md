@@ -77,5 +77,6 @@
 | `kit.rpgkit` | 组合角色装备、成长、等级门槛技能与任务交付 | F044，宿主按 Profile 装载，[RPGKit 契约与验收入口](../../addons/gmgf/kits/rpgkit/README.md) |
 | `kit.roguelikekit` | 生成随机房间路线、选择房间奖励并将局内成长兑换至局外钱包 | F045，宿主按 Profile 装载，[RoguelikeKit 契约与验收入口](../../addons/gmgf/kits/roguelikekit/README.md) |
 | `kit.survivalkit` | 游戏时间驱动的饱食度、天气条件采集、背包制作和单格建造 | F046，宿主按 Profile 装载，[SurvivalKit 契约与验收入口](../../addons/gmgf/kits/survivalkit/README.md) |
+| `kit.cultivationkit` | 修炼累积、境界突破、失败扣除修为及功法和灵根的属性明细 | F047，宿主按 Profile 装载，[CultivationKit 契约与验收入口](../../addons/gmgf/kits/cultivationkit/README.md) |
 
-CultivationKit 面向境界与功法，StrategyKit 面向网格、行动点与战术。各候选扩展包提取需有实际复用证据。
+StrategyKit 面向网格、行动点与战术。各候选扩展包提取需有实际复用证据。
