@@ -57,7 +57,7 @@
 | `gameplay.equipment` | 类型化装备槽、加成应用及穿脱变化明细 | F031，依赖属性集及物品定义，[装备契约与验收入口](../../addons/gmgf/gameplay/equipment/README.md) |
 | `gameplay.progression` | 累计经验曲线、多级升级通知和成长属性明细 | F032，宿主提供成长定义并按需注入属性集，[成长契约与验收入口](../../addons/gmgf/gameplay/progression/README.md) |
 | `gameplay.loot` | 必掉奖励、可选加权抽取与掉落重放 | F033，使用物品定义并显式注入随机流，[掉落契约与验收入口](../../addons/gmgf/gameplay/loot/README.md) |
-| `gameplay.currency` | 货币余额、扣减和支付 | 货币定义 |
+| `gameplay.currency` | 独立的多币种整数余额、入账和原子支付 | F034，显式登记货币定义，[货币契约与验收入口](../../addons/gmgf/gameplay/currency/README.md) |
 | `gameplay.quest` | 任务状态、条件和完成 | 任务定义、领域事实 |
 | `gameplay.shop` | 商品和交易 | 货币、库存 API |
 | `gameplay.dialogue` | 对话图和分支 | 对话定义和条件 |

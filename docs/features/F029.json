@@ -7,5 +7,5 @@
     "同种子洗牌顺序完全一致"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#card",
-  "notes": "门禁证据 2026-12-03T15:18:55Z：all=3058 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T15:18:55Z：all=3058 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T15:38:47Z by hermes：card 37/0；抽牌从顶部、连续抽保持顺序、同定义卡实例各自独立、拒绝重复弃置与外部卡（33/33/33）"
 }

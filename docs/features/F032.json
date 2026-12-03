@@ -7,5 +7,5 @@
     "等级提升带来的属性变化可查"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#progression",
-  "notes": "门禁证据 2026-12-03T15:29:59Z：all=3091 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T15:29:59Z：all=3091 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T15:38:47Z by hermes：progression 33/0；大额经验连升且每级事件各一次 [2,3,4]、逐级事件读到整笔已提交值、重入发经验与释放被拒 44"
 }

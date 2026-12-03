@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F034 已实现，全量与兼容门禁通过**。`gameplay.currency` 由宿主为每个所有者按需创建钱包并登记币种，余额以币种最小单位独立记账。`F034-A1` 实测支付 8 时余额 7 保持原值。`F034-A2` 实测 `beta` 余额 2、应付 3 时，`alpha`、`beta`、`gamma` 的余额仍为 `[10, 2, 30]`。`F034-A3` 实测补足后支付 `[4, 3]`，三项余额从 `[10, 3, 30]` 变为 `[6, 0, 30]`。钱包释放时清空余额和登记，弱引用验证共享定义未被钱包持有。新增运行时 API 兼容既有调用和存档。 [货币契约](../addons/gmgf/gameplay/currency/README.md) · [复核断言](../tests/unit/currency/currency_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，引擎版本为 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`currency` 通过 32 条，`all` 通过 3155 条（较实测基线 3123 多 32），`compat` 通过 10 条。套件均为 0 失败、0 跳过且退出 0。全量日志复现基线中的探针及守卫诊断。验证覆盖 Windows 无头运行，复核入口为 `currency` 的 F034-A1 至 F034-A3。
+
 更新日期为 2026-12-03。**F033 已实现，全量与兼容门禁通过**。`gameplay.loot` 由宿主按需创建，配置使用物品定义并注入确定性随机流。`F033-A1` 两次都返回 `kept` 的两条必掉奖励，数量分别为 `3` 和 `2`。`F033-A2` 两个种子为 `314159` 的随机流在推进一次后抽出相同的 8 组完整奖励，恢复快照后重放结果一致。`F033-A3` 空表配置成功，连续两次返回 `[]` 并保留随机快照。释放时解除随机流引用，弱引用验证通过。宿主负责发放奖励。新增接口兼容既有调用与存档。 [掉落契约](../addons/gmgf/gameplay/loot/README.md) · [复核断言](../tests/unit/loot/loot_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，引擎版本为 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`loot` 通过 32 条，`all` 通过 3123 条（比任务参照 3021 多 102），`compat` 通过 10 条。套件均为 0 失败、0 跳过且退出 0。全量日志包含既有探针及守卫诊断。验证覆盖 Windows 无头运行，复核入口为 `loot` 的 `F033-A1` 至 `F033-A3`。
