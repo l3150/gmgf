@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F040 已实现，全量与兼容门禁通过**。宿主为每个统计所有者按需创建 `GmgfAchievement`，配置阈值定义，并显式录入正整数增量。`F040-A1` 实测计数到 `5` 时解锁，继续加到 `6` 后仍只有一次通知。`F040-A2` 实测计数 `4` 时保持锁定且通知为 `0`。`F040-A3` 恢复计数 `[5, 2]` 并清除目标实例中快照未包含的旧计数，恢复时通知为 `0`。`dispose()` 解除信号连接并清空状态。宿主可通过 F005 转发通知，现有事件及存档协议兼容。 [成就契约](../addons/gmgf/gameplay/achievement/README.md) · [复核断言](../tests/unit/achievement/achievement_suite.gd)
+
+Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3386`（比 3354 多 32），`compat` 为 `pass=10`，`achievement` 为 `pass=32`。三套件均为 `fail=0 skip=0` 且退出 0。全量日志包含已有的五条探针及守卫诊断。验证覆盖 Windows 无头运行，其他平台未执行。复核入口为 `achievement`。
+
 更新日期为 2026-12-04。**F039 已实现，全量与兼容门禁通过**。宿主为每轮遭遇创建 `GmgfSpawn`，传入波次场景、数量、开始前的等待时间和在场总上限。宿主显式推进整数微秒时间，并接管返回的场景节点。`F039-A1` 实测首波分批生成 `3 + 1` 个单位，在场峰值为 `3`。`F039-A2` 实测距下一波到期还差 `1` 微秒时生成 `0` 个单位，到期时生成 `1` 个。`F039-A3` 实测 `3/3` 波发完即进入 `COMPLETED`，此时仍有 `4` 个单位在场。`dispose()` 清空资源引用和进度。组件由宿主按需启用，使用原生 `PackedScene` 和现有 `GmgfResult`，既有 API、事件和存档协议兼容。 [生成契约](../addons/gmgf/gameplay/spawn/README.md) · [复核断言](../tests/unit/spawn/spawn_suite.gd)
 
 Windows 11 x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。执行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 通过 `3354` 条，较改动前实测 `3319` 新增 `35` 条，较任务参照 `3264` 多 `90` 条。`compat` 通过 `10` 条，`spawn` 通过 `35` 条。三套件均为 `fail=0 skip=0` 且退出 0。全量日志的五条探针及守卫诊断与基线一致。复核入口为 `spawn`。图形场景中的单位放置和其他平台未验证。

@@ -7,5 +7,5 @@
     "全部波次结束后状态为完成"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#spawn",
-  "notes": "门禁证据 2026-12-03T19:05:55Z：all=3354 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T19:05:55Z：all=3354 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T19:14:41Z by hermes：spawn 35/0；满额保留波次余量、外部节点无法释放名额、退役只释放一次且保留所有权"
 }
