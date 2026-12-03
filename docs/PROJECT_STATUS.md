@@ -2,6 +2,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F026 已实现，待独立复核**。`gameplay.effect` 为单个实体维护持续效果，显式注入 `GmgfTimeService`，到期先移除再发布 `effect_ended`。F026-A1 实测同一效果 ID 和来源 ID 合并为 1 项、2 层、1 个计时器。F026-A2 实测到期后效果和计时器各剩 0，结束事件为 1 条。F026-A3 实测暂停前后剩余时间均为 4.0 秒。同源重挂会增加一层至上限并刷新整项时长。启用由调用方按需创建容器，释放后自有计时器、时钟及订阅引用均清除。新增 API 和事件兼容既有调用与存档。 [效果契约](../addons/gmgf/gameplay/effect/README.md) · [复核断言](../tests/unit/effect/effect_suite.gd)
+
+Windows 11 x64／Godot `4.5.stable.official.876b29033` 运行 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 退出 0。以同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`effect` 通过 37 条，`all` 通过 2879 条（比改动前的 2842 多 37 条，比要求的 2802 多 77 条），`compat` 通过 10 条。三项均为 0 失败、0 跳过且退出 0。`all` 重现了改动前已有的探针错误输出。其他平台及图形模式未验证。独立复核入口为 `effect` 套件的 F026-A1 至 A3。
+
 更新日期为 2026-12-03。**F025 已实现，待独立复核**。`gameplay.combat` 通过 `GmgfDamagePipeline.resolve` 依次判定命中、计算伤害、修正和应用。相同输入得到相同快照。四个阶段分别拦截时均返回对应原因，目标生命保持 `20.0`。成功结果事件实测包含命中 `true`、计算值 `10.0`、修正值 `5.0` 和生命值 `20.0 → 15.0`。命中输入和可选规则由调用方提供，新增 API 和事件复用生命组件及域内事件总线，兼容既有调用和存档。 [战斗契约](04-modules/COMBAT_SPEC.md) · [复核断言](../tests/unit/combat/combat_suite.gd)
 
 Windows x64／Godot `4.5.stable.official.876b29033` 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf --editor --import` 导入退出 0。以同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`combat` 通过 40 条，`all` 通过 2842 条（比改动前的 2802 多 40 条），`compat` 通过 10 条。三项均为 0 失败、0 跳过且退出 0。`all` 重现了改动前已有的探针错误输出。验证覆盖 Windows 无头环境。独立复核入口为 `combat` 套件的 F025-A1 至 A3。

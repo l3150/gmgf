@@ -448,12 +448,19 @@
         "暂停时效果剩余时间不减少"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F023",
         "F024"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 2879,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T14:28:46Z"
+      }
     },
     {
       "id": "F027",
