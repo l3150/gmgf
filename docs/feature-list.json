@@ -357,12 +357,11 @@
         "可选能力缺失只产生警告不阻断启动"
       ],
       "estimated_scope": "medium",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F020"
       ],
-      "completed_at": null,
-      "awaiting_review": true,
+      "completed_at": "2026-12-03T13:59:55Z",
       "gate": {
         "all": 2722,
         "compat": 10,
@@ -403,11 +402,18 @@
         "复活后生命值等于指定值且死亡标记清除"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F023"
       ],
-      "completed_at": null
+      "completed_at": null,
+      "awaiting_review": true,
+      "gate": {
+        "all": 2767,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-03T14:02:47Z"
+      }
     },
     {
       "id": "F025",

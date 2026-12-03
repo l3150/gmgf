@@ -2,6 +2,8 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F024 已实现，待独立复核**。`gameplay.health` 提供属性上限同步、扣血、死亡与复活，并在提交后发布带来源 ID 的事件。F024-A1 至 A3 实测归零时死亡事件 1 次、死后继续扣血新增事件 0 条、复活后生命值 `6.25` 且死亡标记为 `false`。释放时属性集与订阅捕获对象的弱引用由有效转为失效。Windows x64／Godot `4.5.stable.official.876b29033` 无头导入退出 0。以 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 复测，`health` 通过 45 条，`all` 通过 2767 条（比改动前 2722 多 45 条，比要求的 2692 多 75 条），`compat` 通过 10 条。三项均为 0 失败、0 跳过且退出 0。其他平台和图形模式未验证。 [生命契约](../addons/gmgf/gameplay/health/README.md) · [复核断言](../tests/unit/health/health_suite.gd)
+
 更新日期为 2026-12-03。**F022 已实现，待独立复核**。`core.capability` 在宿主调用工厂前校验已启用模块的能力声明。必需缺口实测 3 条，工厂调用 0 次。可选缺口实测警告 1 条，宿主成功发布入口，停止后两个实例的弱引用均失效。Windows x64／Godot `4.5.stable.official.876b29033` 运行 `--headless --path C:/dsh/gmgf --editor --import` 退出 0。使用 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，改动前 `all` 为 2692 条，独立 `capability` 尚无注册。改动后三项均退出 0，输出 `SUMMARY suite=capability pass=30 fail=0 skip=0`、`SUMMARY suite=all pass=2722 fail=0 skip=0` 和 `SUMMARY suite=compat pass=10 fail=0 skip=0`。验证覆盖 Windows 无头环境。独立复核入口为 `capability` 套件的 F022-A1 与 F022-A2。 [F022 能力契约](04-modules/CORE_SPEC.md#f022-能力声明与匹配)
 
 更新日期为 2026-12-03。**F023 已实现，待独立复核**。`gameplay.attribute` 提供有上下限的基础值、确定性修改器、计算轨迹、值快照和提交后通知。Windows x64／Godot `4.5.stable.official.876b29033` 无头导入退出 0。以 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 执行，`attribute` 通过 45 条，`all` 通过 2692 条（比要求的基线 2586 多 106 条，比本次改动前多 45 条），`compat` 通过 10 条，三项均为 0 失败、0 跳过且退出 0。释放断言实测订阅者捕获引用 `before=true after=false`。其他平台和图形模式未验证。复核入口为 `attribute` 套件及 F023-A1 至 A4。 [F023 契约与断言入口](04-modules/ATTRIBUTE_SPEC.md)
