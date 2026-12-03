@@ -2,6 +2,8 @@
 
 ## 当前状态
 
+更新日期为 2026-12-03。**F023 已实现，待独立复核**。`gameplay.attribute` 提供有上下限的基础值、确定性修改器、计算轨迹、值快照和提交后通知。Windows x64／Godot `4.5.stable.official.876b29033` 无头导入退出 0。以 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 执行，`attribute` 通过 45 条，`all` 通过 2692 条（比要求的基线 2586 多 106 条，比本次改动前多 45 条），`compat` 通过 10 条，三项均为 0 失败、0 跳过且退出 0。释放断言实测订阅者捕获引用 `before=true after=false`。其他平台和图形模式未验证。复核入口为 `attribute` 套件及 F023-A1 至 A4。 [F023 契约与断言入口](04-modules/ATTRIBUTE_SPEC.md)
+
 更新日期为 2026-12-03。**F021 已实现，待独立复核**。`core.scheduler` 提供按游戏时间执行的单次和周期任务、暂停恢复及取消。Windows x64／Godot `4.5.stable.official.876b29033` 无头导入退出 0，运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`scheduler` 通过 30 条，`all` 通过 2647 条（比要求的基线 2586 多 61 条，比 F020 多 30 条），`compat` 通过 10 条，均为 0 失败、0 跳过且退出 0。释放实测回调捕获引用 `before=true after=false`。其他平台和图形模式未验证。复核入口为 `scheduler` 套件及 F021-A1 至 A3 断言。 [F021 契约与断言入口](../addons/gmgf/core/scheduler/README.md)
 
 更新日期为 2026-12-03。**F020 已实现，待独立复核**。`core.tags` 提供标签注册、层级匹配及集合内互斥，由调用方按需实例化并显式注入。Windows x64／Godot `4.5.stable.official.876b29033` 运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`tags` 通过 31 条，`all` 通过 2617 条（比基线多 31 条），`compat` 通过 10 条，均为 0 失败、0 跳过且退出 0。释放断言实测 `before=true after=false`。其他平台和图形模式未验证。复核入口为 `tags` 套件及 F020-A1 至 A3 断言。 [F020 契约与断言入口](../addons/gmgf/core/tags/README.md)

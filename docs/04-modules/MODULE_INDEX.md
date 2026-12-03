@@ -45,7 +45,7 @@
 
 | ID | 能力 | 潜在依赖或输入 |
 |---|---|---|
-| `gameplay.attribute` | 基础属性、派生值和修改器 | 定义与实例，[属性规格](ATTRIBUTE_SPEC.md) |
+| `gameplay.attribute` | 基础属性、可追溯的派生值和修改器 | F023，依赖领域事件总线，[属性规格与验收入口](ATTRIBUTE_SPEC.md) |
 | `gameplay.health` | 生命边界、变化和死亡 | 生命上限值或公开查询 |
 | `gameplay.combat` | 伤害请求、结果与规则 | 生命写入，条件式属性输入，[战斗规格](COMBAT_SPEC.md) |
 | `gameplay.ability` | 目标、消耗、冷却和施放 | 项目规则、必要的领域 API |

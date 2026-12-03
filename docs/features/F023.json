@@ -8,5 +8,5 @@
     "一次变化只发一条事件，含属性名与新旧值"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#attribute",
-  "notes": ""
+  "notes": "门禁证据 2026-12-03T13:41:45Z：all=2692 compat=10；自动门禁通过，待 Hermes 独立复核"
 }

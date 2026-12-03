@@ -7,5 +7,5 @@
     "取消后不再执行"
   ],
   "source": "docs/GMGF-DESIGN-BASELINE.md#scheduler",
-  "notes": "门禁证据 2026-12-03T13:32:54Z：all=2647 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "门禁证据 2026-12-03T13:32:54Z：all=2647 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-03T13:34:29Z by hermes：scheduler 30/0 独立复跑；暂停冻结游戏时间、恢复补执行一次、重复恢复不重放三条已读"
 }
