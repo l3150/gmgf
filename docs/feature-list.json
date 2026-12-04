@@ -6,7 +6,7 @@
       "docs/05-adr/*.md"
     ],
     "generated_at": "2026-12-03T12:00:00Z",
-    "total_features": 51,
+    "total_features": 52,
     "details_dir": "docs/features/",
     "revisions_file": "docs/feature-list-revisions.json",
     "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。"
@@ -1021,7 +1021,7 @@
         "addons 零改动；all 3633 起至少 +20；compat 绿"
       ],
       "estimated_scope": "large",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F043",
         "F024",
@@ -1031,13 +1031,38 @@
         "F029",
         "F051"
       ],
-      "awaiting_review": true,
       "gate": {
         "all": 3737,
         "compat": 10,
         "note": "自动门禁通过，待 Hermes 独立复核",
         "at": "2026-12-04T14:11:04Z"
-      }
+      },
+      "completed_at": "2026-12-04T14:14:16Z"
+    },
+    {
+      "id": "F052",
+      "title": "health 支持治疗（heal）",
+      "source": "docs/features/F052.json",
+      "acceptance_criteria": [
+        "heal 按给定值回血并发布一次 HEALTH_CHANGED（载荷含 old/current/max 与 source_id）",
+        "治疗超过上限时裁剪到上限，事件只发一次",
+        "零值治疗返回 OK 且保持静默（不改状态、不增事件）",
+        "负数、NaN、INF 治疗被拒（ERR_INVALID_PARAMETER）且状态与事件计数不变",
+        "死亡期间治疗返回 OK 且静默，不复活、不发布 REVIVED",
+        "未配置时 heal 返回 ERR_UNCONFIGURED；释放后返回 ERR_UNAVAILABLE",
+        "通知回调里重入 heal 返回 ERR_BUSY",
+        "上限提升后 heal 能治到新上限；上限降低后 heal 不越过新上限",
+        "订阅者收到事件时读到的已是提交后状态",
+        "heal 与 apply_damage 交替调用，数值与事件序列都对得上（打印逐步值）",
+        "demo 改为调用 health.heal，删掉「销毁重建组件」的绕过路径，carddemo 套件仍全绿",
+        "addons 改动仅限 gameplay/health/**；all 3737 起至少 +20；compat 绿"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F024",
+        "F050"
+      ]
     }
   ]
 }

@@ -87,6 +87,16 @@
       ],
       "removed": [],
       "renumbered": []
+    },
+    {
+      "revision": 5,
+      "at": "2026-12-04T14:14:24Z",
+      "reason": "F050 装配时发现 health 组件只能扣血，活着不能回血，demo 被迫销毁重建组件（丢订阅、吞事件）→ 补 heal",
+      "added": [
+        "F052"
+      ],
+      "removed": [],
+      "renumbered": []
     }
   ]
 }

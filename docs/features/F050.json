@@ -16,5 +16,5 @@
     "addons 零改动；all 3633 起至少 +20；compat 绿"
   ],
   "source": "docs/features/F050-SPEC.md",
-  "notes": "实现规格：docs/features/F050-SPEC.md（必须逐条满足）。允许路径仅 examples/card_demo/**、tests/unit/carddemo/**、tests/run.gd 注册行、docs/**；addons/** 零改动——若发现必须改框架才能做，停下并在 SUMMARY 说明，不要擅自改。规则数值全部进 data/*.json。\n门禁证据 2026-12-04T14:11:04Z：all=3737 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "实现规格：docs/features/F050-SPEC.md（必须逐条满足）。允许路径仅 examples/card_demo/**、tests/unit/carddemo/**、tests/run.gd 注册行、docs/**；addons/** 零改动——若发现必须改框架才能做，停下并在 SUMMARY 说明，不要擅自改。规则数值全部进 data/*.json。\n门禁证据 2026-12-04T14:11:04Z：all=3737 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-04T14:14:16Z by hermes：carddemo 75/0；addons 零改动；4 个 .gd 零玩法数字（Python 复核）；三图 sha256 互异且实为一局（30→12→0）；两次运行 76 行输出逐行相同。遗留：health 无 heal API，demo 用「重建组件」绕过——另开 F052"
 }

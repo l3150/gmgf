@@ -1,0 +1,20 @@
+{
+  "id": "F052",
+  "description": "给 gameplay.health 补 heal(amount, source_id)：当前组件只能扣血、只能对死亡单位 revive，活着的人无法回血；F050 的 demo 只能靠「销毁重建组件」绕过，等于丢掉订阅并吞掉 HEALTH_CHANGED 事件。",
+  "acceptance_criteria": [
+    "heal 按给定值回血并发布一次 HEALTH_CHANGED（载荷含 old/current/max 与 source_id）",
+    "治疗超过上限时裁剪到上限，事件只发一次",
+    "零值治疗返回 OK 且保持静默（不改状态、不增事件）",
+    "负数、NaN、INF 治疗被拒（ERR_INVALID_PARAMETER）且状态与事件计数不变",
+    "死亡期间治疗返回 OK 且静默，不复活、不发布 REVIVED",
+    "未配置时 heal 返回 ERR_UNCONFIGURED；释放后返回 ERR_UNAVAILABLE",
+    "通知回调里重入 heal 返回 ERR_BUSY",
+    "上限提升后 heal 能治到新上限；上限降低后 heal 不越过新上限",
+    "订阅者收到事件时读到的已是提交后状态",
+    "heal 与 apply_damage 交替调用，数值与事件序列都对得上（打印逐步值）",
+    "demo 改为调用 health.heal，删掉「销毁重建组件」的绕过路径，carddemo 套件仍全绿",
+    "addons 改动仅限 gameplay/health/**；all 3737 起至少 +20；compat 绿"
+  ],
+  "source": "docs/features/F050-SPEC.md#四逻辑层",
+  "notes": "F050 实测缺口。纯加法：不改 apply_damage/revive/refresh_maximum 语义。允许路径：addons/gmgf/gameplay/health/**、tests/unit/health/**、examples/card_demo/assembly.gd 与 match.gd（仅把治疗接到 heal）、docs/**。禁止改其他 addons 模块与守门文件。"
+}
