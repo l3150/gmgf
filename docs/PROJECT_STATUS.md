@@ -6,6 +6,8 @@
 
 ## 当前状态
 
+更新日期为 2026-12-04。**F050 卡牌 Demo 已实现，待独立复核**。Demo 通过 Profile 装配 CardKit 和生命、属性组件，开局由 `draw_for()` 为双方发牌。规则数值来自 JSON，窗口状态来自真实组件。同种子复跑的 13 条战报逐条相同，实测打击使敌方生命从 30 降至 24，治疗使己方生命从 28 恢复到上限 30。窗口截图覆盖开局、第 2 回合和第 3 回合胜利，视口鼠标事件验证置灰出牌与重开。Windows 11 build 26300、Godot `4.5.stable.official.876b29033` 实测 `carddemo 75/0`、`all 3737/0`、`compat 10/0`，三个套件均为 `skip=0`，退出 0。全量较 3662 增加 75，`addons/` 差异检查为空。复核入口为 `carddemo` 套件及窗口截图。 [F050 验收证据](evidence/carddemo/README.md)
+
 更新日期为 2026-12-04。**F048 StrategyKit 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.strategykit.module` 并解析 `kit.strategykit`。会话复用 F028 回合管理与 Godot 四向寻路，由宿主提供单位、地形和每步费用。F039 场景生成与 F042 决策通过宿主组合验证。行动点验收实测余额 5 时拒绝费用 6 的移动，费用 4 的移动提交后余额为 1，恰好支付时余额为 0。阻挡验收实测绕墙 7 步，封住唯一缺口后预览为空且移动返回 `no_path`，解除后恢复原路径。单位占用也阻挡路径，移开后重新连通。Profile 可禁用，停机撤销服务并释放会话状态。既有 API、通知及存档协议兼容。 [StrategyKit 契约](../addons/gmgf/kits/strategykit/README.md) · [复核断言](../tests/integration/strategykit/strategy_kit_suite.gd)
 
 Windows 11 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。`--headless --path C:/dsh/gmgf --editor --import` 退出 0。执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`all` 为 `pass=3633`，较指定参照 3536 增加 97 条，较改动前实测 3596 增加 37 条。`compat` 为 `pass=10`，`strategykit` 为 `pass=37`。三套件均为 `fail=0 skip=0`，退出 0。全量日志与改动前的五条探针及守卫诊断一致。本次验证覆盖 Windows 无头运行与独立兼容宿主，真实图形窗口、其他平台与宿主持久化未验证。独立复核入口为 `strategykit`。

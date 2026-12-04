@@ -1,0 +1,61 @@
+[gd_resource type="Resource" script_class="GmgfProfile" load_steps=12 format=3]
+
+[ext_resource type="Script" path="res://addons/gmgf/core/config/profile.gd" id="1"]
+[ext_resource type="Script" path="res://addons/gmgf/core/manifest/module.gd" id="2"]
+
+[sub_resource type="Resource" id="random"]
+script = ExtResource("2")
+id = "service.random.module"
+version = "0.1.0"
+provides = PackedStringArray("service.random")
+
+[sub_resource type="Resource" id="time"]
+script = ExtResource("2")
+id = "service.time.module"
+version = "0.1.0"
+provides = PackedStringArray("service.time")
+
+[sub_resource type="Resource" id="attribute"]
+script = ExtResource("2")
+id = "gameplay.attribute"
+version = "0.1.0"
+provides = PackedStringArray("card_demo.attribute")
+
+[sub_resource type="Resource" id="health"]
+script = ExtResource("2")
+id = "gameplay.health"
+version = "0.1.0"
+requires = PackedStringArray("card_demo.attribute")
+provides = PackedStringArray("card_demo.health")
+
+[sub_resource type="Resource" id="effect"]
+script = ExtResource("2")
+id = "gameplay.effect"
+version = "0.1.0"
+
+[sub_resource type="Resource" id="card"]
+script = ExtResource("2")
+id = "gameplay.card"
+version = "0.1.0"
+
+[sub_resource type="Resource" id="ability"]
+script = ExtResource("2")
+id = "gameplay.ability"
+version = "0.1.0"
+
+[sub_resource type="Resource" id="turn"]
+script = ExtResource("2")
+id = "gameplay.turn"
+version = "0.1.0"
+
+[sub_resource type="Resource" id="cardkit"]
+script = ExtResource("2")
+id = "kit.cardkit.module"
+version = "0.1.0"
+requires = PackedStringArray("service.random", "service.time", "gameplay.effect", "gameplay.card", "gameplay.ability", "gameplay.turn")
+provides = PackedStringArray("kit.cardkit")
+
+[resource]
+script = ExtResource("1")
+name = "卡牌 Demo"
+modules = Array[ExtResource("2")]([SubResource("random"), SubResource("time"), SubResource("attribute"), SubResource("health"), SubResource("effect"), SubResource("card"), SubResource("ability"), SubResource("turn"), SubResource("cardkit")])

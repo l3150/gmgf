@@ -633,3 +633,17 @@ F051 - CardKit 支持按参与者抽牌（draw_for）
 ### 2026-12-04T13:50:34Z - F051 实现完成，等待独立复核
 
 门禁证据 2026-12-04T13:50:34Z：all=3662 compat=10；自动门禁通过，待 Hermes 独立复核
+
+### 2026-12-04T13:52:30Z - F051 验收通过（hermes）
+
+cardkit_draw_for 29/0；draw() 改为委托 draw_for(current_participant())，语义未变（cardkit 34/0 不变）；dispose 后 _participants 已清空故 draw_for 返回 null
+
+### 2026-12-04T13:52:42Z - F050 开始
+
+当前工作：
+
+F050 - 最小可玩卡牌 demo（cardkit 装配，零美术）
+
+### 2026-12-04T14:11:04Z - F050 实现完成，等待独立复核
+
+门禁证据 2026-12-04T14:11:04Z：all=3737 compat=10；自动门禁通过，待 Hermes 独立复核

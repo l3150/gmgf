@@ -1,0 +1,4 @@
+{
+  "player": {"id": "player", "name": "玩家", "max_health": 30, "energy_per_turn": 3},
+  "enemy": {"id": "enemy", "name": "游荡者", "max_health": 30, "energy_per_turn": 2}
+}

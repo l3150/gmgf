@@ -1,0 +1,10 @@
+{
+  "seed": 931,
+  "hand_limit": 5,
+  "log_limit": 20,
+  "visible_log_lines": 8,
+  "effect_seconds": 1,
+  "effect_max_stacks": 1,
+  "capture_mid_round": 2,
+  "capture_round_limit": 16
+}

@@ -12,5 +12,5 @@
     "宿主可在不推进回合的情况下完成双方发牌（打印 round/current 与双方手牌数）"
   ],
   "source": "docs/features/F050-SPEC.md#二装配",
-  "notes": "F050 实测缺口：draw() 只认 current_participant()，宿主无法在不 end_turn 的情况下给双方发初始手牌。本 Feature 只加 draw_for，不改既有语义、不改 draw 的失败策略；改动限于 addons/gmgf/kits/cardkit/** 与 tests/unit/cardkit/**（README 同步）。all 3633 起至少 +20，compat 必须绿。\n门禁证据 2026-12-04T13:50:34Z：all=3662 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "F050 实测缺口：draw() 只认 current_participant()，宿主无法在不 end_turn 的情况下给双方发初始手牌。本 Feature 只加 draw_for，不改既有语义、不改 draw 的失败策略；改动限于 addons/gmgf/kits/cardkit/** 与 tests/unit/cardkit/**（README 同步）。all 3633 起至少 +20，compat 必须绿。\n门禁证据 2026-12-04T13:50:34Z：all=3662 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-04T13:52:30Z by hermes：cardkit_draw_for 29/0；draw() 改为委托 draw_for(current_participant())，语义未变（cardkit 34/0 不变）；dispose 后 _participants 已清空故 draw_for 返回 null"
 }

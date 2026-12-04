@@ -1,0 +1,119 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://examples/card_demo/card_demo.gd" id="1"]
+
+[node name="CardDemo" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1")
+
+[node name="Margins" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme_override_constants/margin_left = 40
+theme_override_constants/margin_top = 28
+theme_override_constants/margin_right = 40
+theme_override_constants/margin_bottom = 24
+
+[node name="Table" type="VBoxContainer" parent="Margins"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Header" type="HBoxContainer" parent="Margins/Table"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="Player" type="Label" parent="Margins/Table/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+
+[node name="Energy" type="Label" parent="Margins/Table/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_font_sizes/font_size = 22
+
+[node name="Round" type="Label" parent="Margins/Table/Header"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 22
+
+[node name="EnemyPanel" type="PanelContainer" parent="Margins/Table"]
+layout_mode = 2
+
+[node name="EnemyMargin" type="MarginContainer" parent="Margins/Table/EnemyPanel"]
+layout_mode = 2
+theme_override_constants/margin_left = 20
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 20
+theme_override_constants/margin_bottom = 16
+
+[node name="EnemyStats" type="VBoxContainer" parent="Margins/Table/EnemyPanel/EnemyMargin"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Enemy" type="Label" parent="Margins/Table/EnemyPanel/EnemyMargin/EnemyStats"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 24
+horizontal_alignment = 1
+
+[node name="EnemyHealth" type="ProgressBar" parent="Margins/Table/EnemyPanel/EnemyMargin/EnemyStats"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 14)
+layout_mode = 2
+show_percentage = false
+
+[node name="Hand" type="HFlowContainer" parent="Margins/Table"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/h_separation = 10
+theme_override_constants/v_separation = 10
+
+[node name="Actions" type="HBoxContainer" parent="Margins/Table"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="EndTurn" type="Button" parent="Margins/Table/Actions"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(120, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "结束回合"
+
+[node name="Restart" type="Button" parent="Margins/Table/Actions"]
+unique_name_in_owner = true
+visible = false
+custom_minimum_size = Vector2(120, 42)
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "再来一局"
+
+[node name="Result" type="Label" parent="Margins/Table/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 26
+
+[node name="Error" type="Label" parent="Margins/Table"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+autowrap_mode = 2
+
+[node name="LogHeading" type="Label" parent="Margins/Table"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 18
+text = "战报"
+
+[node name="BattleLog" type="Label" parent="Margins/Table"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+autowrap_mode = 2

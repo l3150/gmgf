@@ -1,0 +1,4 @@
+{
+  "player": ["strike", "heavy", "mend", "focus", "guard", "strike", "heavy", "mend", "focus", "strike", "heavy", "strike"],
+  "enemy": ["heavy", "strike", "heavy", "strike", "strike", "heavy", "strike", "strike", "heavy", "strike"]
+}

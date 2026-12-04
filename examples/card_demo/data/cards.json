@@ -1,0 +1,7 @@
+[
+  {"id": "strike", "name": "打击", "cost": 1, "effect": "damage", "amount": 6},
+  {"id": "heavy", "name": "重击", "cost": 2, "effect": "damage", "amount": 10},
+  {"id": "mend", "name": "调息", "cost": 1, "effect": "heal", "amount": 4},
+  {"id": "focus", "name": "凝神", "cost": 1, "effect": "draw", "amount": 2},
+  {"id": "guard", "name": "铁壁", "cost": 1, "effect": "heal", "amount": 0}
+]
