@@ -6,10 +6,10 @@
       "docs/05-adr/*.md"
     ],
     "generated_at": "2026-12-03T12:00:00Z",
-    "total_features": 49,
+    "total_features": 50,
     "details_dir": "docs/features/",
     "revisions_file": "docs/feature-list-revisions.json",
-    "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。"
+    "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。"
   },
   "features": [
     {
@@ -974,6 +974,35 @@
         "note": "自动门禁通过，待 Hermes 独立复核",
         "at": "2026-12-03T20:34:01Z"
       }
+    },
+    {
+      "id": "F050",
+      "title": "最小可玩卡牌 demo（cardkit 装配，零美术）",
+      "source": "docs/features/F050-SPEC.md",
+      "acceptance_criteria": [
+        "同一种子两次运行战报逐条相同（确定性）",
+        "出牌扣能量、手牌减一、卡进弃牌堆",
+        "伤害卡按卡面数值扣血，治疗不超过上限",
+        "能量不足或非玩家回合出牌被拒且状态不变",
+        "敌人按 enemy_policy 顺序出牌",
+        "任一方 HP 归零即判定胜负且不再接受出牌",
+        "restart 重置满血、回合 1、手牌 5",
+        "status 每个字段都来自真实模块读取",
+        "源码扫描：examples/card_demo 内无玩法数字字面量（带正向对照）",
+        "源码扫描：UI 无数值拼接字符串",
+        "三张截图互异且非空白",
+        "addons 零改动；all 3633 起至少 +20；compat 绿"
+      ],
+      "estimated_scope": "large",
+      "status": "pending",
+      "depends_on": [
+        "F043",
+        "F024",
+        "F022",
+        "F027",
+        "F028",
+        "F029"
+      ]
     }
   ]
 }

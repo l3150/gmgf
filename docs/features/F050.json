@@ -1,0 +1,20 @@
+{
+  "id": "F050",
+  "description": "用 kit.cardkit 装配一局可玩的卡牌对战，验证框架能否承载玩法；规则全在 examples/card_demo/data/*.json，零美术，逻辑层与 UI 分离。",
+  "acceptance_criteria": [
+    "同一种子两次运行战报逐条相同（确定性）",
+    "出牌扣能量、手牌减一、卡进弃牌堆",
+    "伤害卡按卡面数值扣血，治疗不超过上限",
+    "能量不足或非玩家回合出牌被拒且状态不变",
+    "敌人按 enemy_policy 顺序出牌",
+    "任一方 HP 归零即判定胜负且不再接受出牌",
+    "restart 重置满血、回合 1、手牌 5",
+    "status 每个字段都来自真实模块读取",
+    "源码扫描：examples/card_demo 内无玩法数字字面量（带正向对照）",
+    "源码扫描：UI 无数值拼接字符串",
+    "三张截图互异且非空白",
+    "addons 零改动；all 3633 起至少 +20；compat 绿"
+  ],
+  "source": "docs/features/F050-SPEC.md",
+  "notes": "实现规格：docs/features/F050-SPEC.md（必须逐条满足）。允许路径仅 examples/card_demo/**、tests/unit/carddemo/**、tests/run.gd 注册行、docs/**；addons/** 零改动——若发现必须改框架才能做，停下并在 SUMMARY 说明，不要擅自改。规则数值全部进 data/*.json。"
+}
