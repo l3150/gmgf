@@ -1,0 +1,16 @@
+{
+  "id": "F051",
+  "description": "给 kit.cardkit 增加按参与者抽牌的公开接口 draw_for(id)，让宿主能在开局给双方各发手牌，而不必靠 end_turn 假造回合。纯加法：draw() 语义不变。",
+  "acceptance_criteria": [
+    "draw_for(玩家) 从该参与者牌库顶部取牌并入手牌，不影响另一参与者",
+    "draw_for(未知参与者) 返回 null 且不改变任何人的手牌",
+    "draw_for 在会话未开始、已释放、有待结算效果时返回 null 且无副作用",
+    "draw_for 对空牌库沿用既有 FAIL 策略（与 draw 一致）",
+    "draw_for 连续调用保持牌库顺序（先取顶）",
+    "draw() 语义不变：只给当前参与者抽牌，行为与 draw_for(current_participant()) 等价",
+    "同一随机种子下，双方开局各发 5 张的结果可复现",
+    "宿主可在不推进回合的情况下完成双方发牌（打印 round/current 与双方手牌数）"
+  ],
+  "source": "docs/features/F050-SPEC.md#二装配",
+  "notes": "F050 实测缺口：draw() 只认 current_participant()，宿主无法在不 end_turn 的情况下给双方发初始手牌。本 Feature 只加 draw_for，不改既有语义、不改 draw 的失败策略；改动限于 addons/gmgf/kits/cardkit/** 与 tests/unit/cardkit/**（README 同步）。all 3633 起至少 +20，compat 必须绿。"
+}

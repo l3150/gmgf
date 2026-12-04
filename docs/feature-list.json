@@ -6,7 +6,7 @@
       "docs/05-adr/*.md"
     ],
     "generated_at": "2026-12-03T12:00:00Z",
-    "total_features": 50,
+    "total_features": 51,
     "details_dir": "docs/features/",
     "revisions_file": "docs/feature-list-revisions.json",
     "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。"
@@ -976,6 +976,26 @@
       }
     },
     {
+      "id": "F051",
+      "title": "CardKit 支持按参与者抽牌（draw_for）",
+      "source": "docs/features/F051.json",
+      "acceptance_criteria": [
+        "draw_for(玩家) 从该参与者牌库顶部取牌并入手牌，不影响另一参与者",
+        "draw_for(未知参与者) 返回 null 且不改变任何人的手牌",
+        "draw_for 在会话未开始、已释放、有待结算效果时返回 null 且无副作用",
+        "draw_for 对空牌库沿用既有 FAIL 策略（与 draw 一致）",
+        "draw_for 连续调用保持牌库顺序（先取顶）",
+        "draw() 语义不变：只给当前参与者抽牌，行为与 draw_for(current_participant()) 等价",
+        "同一随机种子下，双方开局各发 5 张的结果可复现",
+        "宿主可在不推进回合的情况下完成双方发牌（打印 round/current 与双方手牌数）"
+      ],
+      "estimated_scope": "small",
+      "status": "pending",
+      "depends_on": [
+        "F043"
+      ]
+    },
+    {
       "id": "F050",
       "title": "最小可玩卡牌 demo（cardkit 装配，零美术）",
       "source": "docs/features/F050-SPEC.md",
@@ -1001,7 +1021,8 @@
         "F022",
         "F027",
         "F028",
-        "F029"
+        "F029",
+        "F051"
       ]
     }
   ]

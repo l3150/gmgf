@@ -77,6 +77,16 @@
       ],
       "removed": [],
       "renumbered": []
+    },
+    {
+      "revision": 4,
+      "at": "2026-12-04T13:42:32Z",
+      "reason": "做 F050 时实测缺口：cardkit.draw() 只给当前参与者抽牌，宿主无法在不推进回合的情况下给双方发初始手牌 → 先补 draw_for",
+      "added": [
+        "F051"
+      ],
+      "removed": [],
+      "renumbered": []
     }
   ]
 }

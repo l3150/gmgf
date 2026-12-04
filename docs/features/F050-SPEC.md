@@ -67,7 +67,7 @@
 
 | 方法 | 行为 |
 |---|---|
-| `setup(host_start_result, seed) -> Error` | 从宿主取 cardkit / health / attribute，按数据建两个单位，`cardkit.start([player, enemy], decks)`，给双方设初始能量，双方各抽 5 张 |
+| `setup(host_start_result, seed) -> Error` | 从宿主取 cardkit / health / attribute，按数据建两个单位，`cardkit.start([player, enemy], decks)`，给双方设初始能量；**用 `cardkit.draw_for(参与者)` 给双方各抽 5 张**（F051 新增接口，不要靠 `end_turn` 假造回合来发牌），发完后 `round_number()` 仍是 1、`current_participant()` 仍是玩家 |
 | `play_card(card_id: StringName) -> Dictionary` | 当前参与者出牌：校验能量 → `cardkit.play()` → **按卡面效果接到 health**（伤害/治疗）→ `cardkit.resolve_play()` → 更新手牌；返回 `{ok, message, damage, heal, drawn}`。UI 只用这个返回值 |
 | `end_player_turn() -> Dictionary` | 结束玩家回合 → 跑完敌人回合（敌人按 `enemy_policy.json` 依次尝试出牌）→ 回到玩家回合开始：能量重置、抽牌至上限 5、`round_number` 加一。返回本轮所有事件摘要 |
 | `status() -> Dictionary` | `{player_hp, player_max, enemy_hp, enemy_max, energy, energy_max, round, hand: Array[Dictionary], phase}`，字段全部来自真实模块状态，不许缓存副本 |
