@@ -69,6 +69,18 @@ func apply_damage(amount: float, source_id: StringName) -> Error:
 	return OK
 
 
+## 治疗存活实体，最多补至已提交的生命上限。
+func heal(amount: float, source_id: StringName) -> Error:
+	var status: Error = _write_status()
+	if status != OK:
+		return status
+	if not is_finite(amount) or amount < 0.0:
+		return ERR_INVALID_PARAMETER
+	if not is_dead():
+		_commit(minf(_health + amount, _maximum_health), _maximum_health, source_id)
+	return OK
+
+
 ## 复活到精确指定的正生命值。失败时保留现状。
 func revive(value: float, source_id: StringName) -> Error:
 	var status: Error = _write_status()

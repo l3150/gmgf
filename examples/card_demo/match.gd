@@ -55,7 +55,7 @@ func setup(host_start_result: GmgfStartResult, seed: int) -> Error:
 		error = _attributes.create_unit(id, {Assembly.MAX_HEALTH: unit.max_health,
 			Assembly.ENERGY_PER_TURN: unit.energy_per_turn})
 		if error == OK:
-			error = _health.set_unit_health(id, _attributes.unit(id).get_value(Assembly.MAX_HEALTH))
+			error = _health.create_unit(id, _attributes.unit(id).get_value(Assembly.MAX_HEALTH))
 		if error == OK:
 			error = _kit.shuffle_deck(id)
 		if error == OK:
@@ -271,11 +271,8 @@ func _play(actor: StringName, id: StringName) -> Dictionary:
 			error = health.apply_damage(amount, actor)
 			detail = "%s生命 %d → %d" % [unit_name(target), before, health.current_health()]
 		Content.HEAL:
-			var next: float = minf(health.maximum_health(), before + amount)
-			# The public health API has no live heal. This demo owns and replaces its component.
-			if next != before:
-				error = _health.set_unit_health(target, next)
-			detail = "%s生命 %d → %d" % [unit_name(target), before, _health.unit(target).current_health()]
+			error = health.heal(amount, actor)
+			detail = "%s生命 %d → %d" % [unit_name(target), before, health.current_health()]
 	if error != OK:
 		return _rejected(&"effect_failed", "应用效果失败：" + error_string(error))
 	error = _kit.resolve_play()
@@ -290,7 +287,7 @@ func _play(actor: StringName, id: StringName) -> Dictionary:
 	if error != OK:
 		return _rejected(&"effect_failed", "推进效果时间失败：" + error_string(error))
 
-	var after: float = _health.unit(target).current_health()
+	var after: float = health.current_health()
 	var message: String = "%s使用%s，能量 %d → %d，%s" % [
 		unit_name(actor), card.name, energy, _kit.balance(actor, ENERGY), detail,
 	]

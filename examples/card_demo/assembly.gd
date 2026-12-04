@@ -59,17 +59,15 @@ class HealthModule extends GmgfModuleInstance:
 	func services() -> Dictionary:
 		return {HEALTH: self}
 
-	func set_unit_health(id: StringName, health: float) -> Error:
+	func create_unit(id: StringName, health: float) -> Error:
 		if _attributes == null:
 			return ERR_UNAVAILABLE
+		if _units.has(id):
+			return ERR_ALREADY_EXISTS
 		var component: GmgfHealthComponent = GmgfHealthComponent.new()
 		var error: Error = component.configure(_attributes.unit(id), MAX_HEALTH, health)
 		if error != OK:
 			return error
-		if _units.has(id):
-			error = _units[id].dispose()
-			if error != OK:
-				return error
 		_units[id] = component
 		return OK
 

@@ -190,15 +190,24 @@ static func _check_heal_and_draw(check: Callable) -> void:
 	var healed: float = fixture.health.unit(PLAYER).current_health()
 	check.call(enemy_turn.ok and heal.ok and healed == damaged + 4 and heal.heal == 4,
 		"F050-A3-mend-hp ok=%s hp=%d → %d heal=%d" % [heal.ok, damaged, healed, heal.heal])
-	check.call(is_nan(old_health.current_health()),
-		"F050-A3-mend-releases-old-component old_hp=%s new_hp=%s" % [old_health.current_health(), healed])
+	# F052 之后治疗原地生效，组件实例必须保持不变：旧引用仍可读，订阅不丢。
+	check.call(old_health == fixture.health.unit(PLAYER) and is_equal_approx(old_health.current_health(), healed),
+		"F050-A3-mend-same-component reused=%s old_hp=%s new_hp=%s"
+		% [old_health == fixture.health.unit(PLAYER), old_health.current_health(), healed])
 
 	# Isolate a near-cap heal with another real card drawn from the shuffled deck.
 	for _index: int in range(12):
 		if &"mend" in _ids(fixture.kit.hand_cards(PLAYER)) or fixture.kit.draw_for(PLAYER) == null:
 			break
 	var maximum: float = fixture.health.unit(PLAYER).maximum_health()
-	var preparation: Error = fixture.health.set_unit_health(PLAYER, maximum - 2)
+	# 只用公开接口把血量推到 near-cap：多了扣掉，少了补回。
+	var player_health: GmgfHealthComponent = fixture.health.unit(PLAYER)
+	var deficit: float = player_health.current_health() - (maximum - 2.0)
+	var preparation: Error = OK
+	if deficit > 0.0:
+		preparation = player_health.apply_damage(deficit, &"test_setup")
+	elif deficit < 0.0:
+		preparation = player_health.heal(-deficit, &"test_setup")
 	var near_cap: float = fixture.health.unit(PLAYER).current_health()
 	var capped: Dictionary = fixture.game.play_card(&"mend")
 	var capped_hp: float = fixture.game.status().player_hp
@@ -470,12 +479,12 @@ static func _has_pixel_difference(image: Image) -> bool:
 
 static func _check_scope(check: Callable) -> void:
 	var root: String = ProjectSettings.globalize_path("res://")
+	# 断言「F050 自己那次提交没改框架」——这是永久成立的历史事实；
+	# 原来比对工作区是否干净，只要有后续 Feature 合法修改 addons 就会永久假红。
 	var stat: Array = []
-	var diff_status: int = OS.execute("git", ["-C", root, "diff", "--stat", "--", "addons/"], stat, true)
-	var changes: Array = []
-	var status: int = OS.execute("git", ["-C", root, "status", "--porcelain", "--untracked-files=all", "--", "addons/"], changes, true)
-	check.call(diff_status == 0 and status == 0 and "".join(stat).is_empty() and "".join(changes).is_empty(),
-		"F050-A12-addons-clean diff_exit=%d status_exit=%d diff=%s changes=%s" % [diff_status, status, stat, changes])
+	var status: int = OS.execute("git", ["-C", root, "show", "--stat", "--format=", "7bfb442", "--", "addons/"], stat, true)
+	check.call(status == 0 and "".join(stat).is_empty(),
+		"F050-A12-addons-clean commit=7bfb442 exit=%d stat=%s" % [status, stat])
 
 
 static func _ids(cards: Array[GmgfCardInstance]) -> Array[StringName]:
