@@ -16,5 +16,5 @@
     "addons 改动仅限 gameplay/health/**；all 3737 起至少 +20；compat 绿"
   ],
   "source": "docs/features/F050-SPEC.md#四逻辑层",
-  "notes": "F050 实测缺口。纯加法：不改 apply_damage/revive/refresh_maximum 语义。允许路径：addons/gmgf/gameplay/health/**、tests/unit/health/**、examples/card_demo/assembly.gd 与 match.gd（仅把治疗接到 heal）、docs/**。禁止改其他 addons 模块与守门文件。"
+  "notes": "F050 实测缺口。纯加法：不改 apply_damage/revive/refresh_maximum 语义。允许路径：addons/gmgf/gameplay/health/**、tests/unit/health/**、examples/card_demo/assembly.gd 与 match.gd（仅把治疗接到 heal）、docs/**。禁止改其他 addons 模块与守门文件。\n验收 2026-12-04T14:30:39Z by hermes：health_heal 30/0；独立探针：heal(4) 发 1 次带 source_id 的 health_changed、heal(999) 裁到 30 只发 1 次、heal(0) 静默、heal(-1)=err31、死亡期间 heal 静默且不复活、dispose 后 err2；demo 改调 health.heal（match.gd:274），绕过路径已删；F050 三条把缺口当契约的断言已反写（组件实例不变/near-cap 走公开接口/addons-clean 改断 F050 提交）"
 }

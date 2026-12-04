@@ -7,11 +7,12 @@
 ## 现在处于什么状态
 
 ```
-all    3633 / 0        框架门禁（63 个套件）
+all    3767 / 0        框架门禁（64 个套件）
 compat   10 / 0        独立宿主兼容门禁
 ```
 
-- **框架完成，游戏内容未开始**：49 条 Feature 全部交付并逐条独立复核。
+- **框架完成，并已用一局真牌局验收过**：49 条模块 Feature + 3 条装配 Feature（`draw_for` / 卡牌 demo / `heal`）全部交付并逐条独立复核。
+- **`examples/card_demo/`**：一局能真打完的卡牌对战（零美术，逻辑层不进场景树，数值全在 `data/*.json`）。它不是游戏，是**验收样本**——模块各自自洽时看不出的缺口，只有组装起来才会露出来。
 - **core 19 个模块**：模块清单/依赖、生命周期、事件总线、数据与存档、FSM / HFSM / 并行域 / 栈机 / 行为树 / 动画桥、调度、标签、能力、命令协议、Inspector、8 个 `service.*`。
 - **gameplay 21 个模块**：属性、生命、战斗、效果、装备、背包、技能、回合、卡牌、成长、掉落、货币、任务、商店、对话、制作、生成、成就、阵营、AI 决策。
 - **6 个扩展包**：cardkit / rpgkit / roguelikekit / survivalkit / cultivationkit / strategykit，只做装配。
@@ -50,7 +51,7 @@ tests/
   compatibility/ 独立宿主兼容门禁（**守门文件，禁改**）
 tools/         gate.sh / run_features.sh / bench.gd / feature_status.py
 docs/          设计基线、契约、ADR、模块规范、证据
-examples/      visual_demo（零素材演示）/ service_demo
+examples/      card_demo（一局完整卡牌对战，验收样本）/ visual_demo / service_demo
 ```
 
 ## 设计与工程约定

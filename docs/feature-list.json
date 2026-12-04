@@ -1058,11 +1058,12 @@
         "addons 改动仅限 gameplay/health/**；all 3737 起至少 +20；compat 绿"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "done",
       "depends_on": [
         "F024",
         "F050"
-      ]
+      ],
+      "completed_at": "2026-12-04T14:30:39Z"
     }
   ]
 }
