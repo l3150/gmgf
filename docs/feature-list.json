@@ -990,10 +990,17 @@
         "宿主可在不推进回合的情况下完成双方发牌（打印 round/current 与双方手牌数）"
       ],
       "estimated_scope": "small",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F043"
-      ]
+      ],
+      "awaiting_review": true,
+      "gate": {
+        "all": 3662,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-04T13:50:34Z"
+      }
     },
     {
       "id": "F050",

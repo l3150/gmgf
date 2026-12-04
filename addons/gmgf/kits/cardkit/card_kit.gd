@@ -75,7 +75,12 @@ func shuffle_deck(id: StringName) -> Error:
 
 
 func draw() -> GmgfCardInstance:
-	var participant: Participant = _participants.get(current_participant())
+	return draw_for(current_participant())
+
+
+## Moves the named participant's top card into their hand without advancing the turn.
+func draw_for(id: StringName) -> GmgfCardInstance:
+	var participant: Participant = _participants.get(id)
 	if participant == null or _pending_effect != null:
 		return null
 	return participant.piles.draw()
