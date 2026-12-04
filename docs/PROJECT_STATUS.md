@@ -1,5 +1,9 @@
 # GMGF 项目状态
 
+> **这是一份逐条实现日志（新 → 旧），不是概览。**
+> 当前框架状态、门禁数字与上手方式见仓根 `README.md`；版本里程碑见 `CHANGELOG.md`。
+> 截至 2026-12-04：49 条 Feature 全部交付并独立复核（`all 3633/0`、`compat 10/0`）。
+
 ## 当前状态
 
 更新日期为 2026-12-04。**F048 StrategyKit 已实现，全量与兼容门禁通过**。宿主通过 Profile 装载 `kit.strategykit.module` 并解析 `kit.strategykit`。会话复用 F028 回合管理与 Godot 四向寻路，由宿主提供单位、地形和每步费用。F039 场景生成与 F042 决策通过宿主组合验证。行动点验收实测余额 5 时拒绝费用 6 的移动，费用 4 的移动提交后余额为 1，恰好支付时余额为 0。阻挡验收实测绕墙 7 步，封住唯一缺口后预览为空且移动返回 `no_path`，解除后恢复原路径。单位占用也阻挡路径，移开后重新连通。Profile 可禁用，停机撤销服务并释放会话状态。既有 API、通知及存档协议兼容。 [StrategyKit 契约](../addons/gmgf/kits/strategykit/README.md) · [复核断言](../tests/integration/strategykit/strategy_kit_suite.gd)
