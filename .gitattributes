@@ -1,0 +1,5 @@
+# 会被 shell 直接执行的脚本固定为 LF。
+# 本机 core.autocrlf=true，若不锁定，Windows 上检出的 .sh 会带 CRLF，
+# bash 会报 `$'\r': command not found`——门禁脚本自己先挂掉。
+*.sh text eol=lf
+*.py text eol=lf
