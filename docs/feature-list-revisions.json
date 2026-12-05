@@ -97,6 +97,21 @@
       ],
       "removed": [],
       "renumbered": []
+    },
+    {
+      "revision": 6,
+      "at": "2026-12-05T09:52:38Z",
+      "reason": "用户要求补全 Phase 7 的 8 项编辑器工具（P7 按 D31–D34 曾把 EditorPlugin 整块排除，plugin.gd 至今 2 行）",
+      "added": [
+        "F053",
+        "F054",
+        "F055",
+        "F056",
+        "F057",
+        "F058"
+      ],
+      "removed": [],
+      "renumbered": []
     }
   ]
 }

@@ -1,0 +1,108 @@
+# 编辑器工具（8 项）总规格 —— F053 ~ F058
+
+设计原文 Phase 7 要求：*「建设 Godot EditorPlugin，实现模块浏览、模块安装、项目装配、配置编辑、依赖图、事件监控、状态机监控和数据验证。」*
+
+P7 当时按 D31–D34 把 EditorPlugin 整块排除了，`addons/gmgf/plugin.gd` 至今只有 `@tool` + `extends EditorPlugin` 两行。本组 Feature 把这 8 项补齐。
+
+---
+
+## 一、总原则（违反即判红）
+
+1. **两层，不许混**（与 D25 动画桥、D34 Inspector、D35 服务同一条原则）：
+   - **模型层** `addons/gmgf/editor/*_model.gd` —— `RefCounted`，纯逻辑，**headless 可断言**。路径一律由调用方传入，不许写 `res://` 字面量，不许引用 `EditorPlugin` / `EditorInterface` / `get_tree()` / `SceneTree`。
+   - **面板层** `addons/gmgf/editor/*_dock.gd` —— `Control`/`VBoxContainer`，**只把模型给的字符串与数字摆上去**。不许自己算减法、不许出现玩法数字字面量、不许自己读文件。
+2. **`plugin.gd` 只做三件事**：`@tool`、实例化各 dock、`add_control_to_dock()`。任何一行业务逻辑都不许写在里面。
+3. **headless 不许报错**：`all` 门禁是 headless 跑的，`--import` 与每次加载都不许因为编辑器脚本报 `SCRIPT ERROR`。`plugin.gd` 必须能被 `load()` 且判定为 `EditorPlugin`（有断言）。
+4. **零第三方依赖、不联网、不 commit**。
+5. **模型层测试不许碰真实工程文件**：写盘测试只写 `user://` 下的临时 `.tres`，跑完删掉。**禁止改 `examples/**` 下任何既有文件**。
+
+## 二、允许 / 禁止路径
+
+| | 路径 |
+|---|---|
+| 允许新增 | `addons/gmgf/editor/**`、`tests/unit/editor/**` |
+| 允许改 | `addons/gmgf/plugin.gd`（仅 F058）、`tests/run.gd` 的 `editor_*` 注册行、`docs/**` |
+| F058 另可新增 | `tools/capture_editor.sh`、`examples/editor_preview/**` |
+| **禁止改** | `addons/gmgf/core/**`、`addons/gmgf/gameplay/**`、`addons/gmgf/kits/**`、`addons/gmgf/debug/**`、`tests/compatibility/**`、`tools/compat_host/**`、`examples/**` 既有文件、`project.godot` 主场景 |
+
+发现"必须改既有模块才能做"时：**停手，在 SUMMARY 里写清原因与最小改动方案**，不许擅自改。
+
+## 三、8 个工具的语义与数据来源
+
+| # | 工具 | 模型 | 数据来源 | 只读/可写 |
+|---|---|---|---|---|
+| 1 | 模块浏览 | `module_catalog_model.gd` | 解析 `docs/04-modules/MODULE_INDEX.md` 的表格 + 扫 `addons/gmgf/**` 目录，做**双向比对** | 只读 |
+| 2 | 模块安装 | `profile_editor_model.gd` | 由 catalog 造 `GmgfModule` 追加/移除 profile 的 `modules` | 可写 |
+| 3 | 项目装配 | `assembly_model.gd` | `GmgfDependency.plan()` + 服务/能力汇总 | 只读 |
+| 4 | 配置编辑 | `profile_editor_model.gd` | profile 的 `name` / `overrides`，键必须是已声明模块 ID、值必须是 bool | 可写 |
+| 5 | 依赖图 | `dependency_graph_model.gd` | 由 `GmgfDependency.plan()` 的声明边构 DAG，做分层 + 环检测 + 孤立点 | 只读 |
+| 6 | 事件监控 | `event_feed_model.gd` | **包装既有 `GmgfInspectorModel`**（环形缓冲/eps/timeline 已在里面，不许重造） | 只读 |
+| 7 | 状态机监控 | `fsm_feed_model.gd` | `GmgfStateMachine.history()` / `active_path()` / `last_errors()` | 只读 |
+| 8 | 数据验证 | `data_check_model.gd` | `addons/gmgf/core/data/schema/**` 已有的 schema 校验 + `data/*.json` | 只读 |
+
+### 各模型对外接口（实现可增字段，不许减）
+
+```gdscript
+# 1 模块浏览
+func scan(project_root: String) -> Dictionary   # {"modules":[{id, category, status, path, exists}], "doc_only":[id], "dir_only":[path], "problems":[]}
+func module_ids() -> Array[String]             # 按 id 字典序（StringName 排序坑见技能）
+func module_count() -> int
+
+# 2/4 Profile 编辑
+func open(path: String) -> Error               # 读 .tres；失败不改内部状态
+func install_module(module: GmgfModule) -> Error   # 重复 id → ERR_ALREADY_EXISTS
+func uninstall_module(module_id: String) -> Error  # 不存在 → ERR_DOES_NOT_EXIST
+func set_override(module_id: String, enabled: bool) -> Error  # 未声明模块 → ERR_INVALID_PARAMETER
+func clear_override(module_id: String) -> Error
+func set_profile_name(text: String) -> Error
+func module_ids() -> Array[String]
+func overrides() -> Dictionary
+func unknown_overrides() -> Array[String]      # 不在 modules 里的键
+func save(path: String) -> Error               # 保存后再 open 必须一致（往返断言）
+
+# 3 项目装配
+func assemble(profile: GmgfProfile) -> Dictionary
+# {"ok","ordered":[...],"services":{name:[providers]},"duplicate_services":[...],
+#  "missing_requires":[{module,needs}],"capability_gaps":[...],"errors":[...],"warnings":[...]}
+
+# 5 依赖图
+func build(profile: GmgfProfile) -> Dictionary
+# {"nodes":[{id,layer,enabled,orphan}],"edges":[[from,to]],"layers":[[id...]],"cycles":[[id...]]}
+func has_cycle() -> bool
+func cycle_path() -> Array[String]
+
+# 6 事件监控
+func record(topic: StringName, source: StringName, tick_us: int = -1) -> void
+func set_filter(topic: StringName) -> void     # &"" 表示不过滤
+func pause() -> void ; func resume() -> void
+func entries() -> Array[Dictionary]            # 过滤后
+func topic_counts() -> Dictionary              # {topic: 次数}，暂停期间仍计数
+func is_paused() -> bool
+func snapshot() -> Dictionary                  # 含 total / filtered / dropped / eps
+
+# 7 状态机监控
+func attach(ok_path: StringName, machine: Node) -> Error   # 用 signal 或轮询？见下
+func poll() -> void                            # 读 history/active_path，去重后入缓冲
+func machines() -> Array[StringName]
+func current_states() -> Dictionary            # {path: active_state}
+func transitions() -> Array[Dictionary]        # [{machine,from,to,trigger,seq}]
+func errors() -> Array[String]
+
+# 8 数据验证
+func check_file(path: String) -> Dictionary    # {"path","ok","problems":[{line,path,message}]}
+func check_dir(dir_path: String) -> Dictionary # {"files":[...],"ok","problem_count"}
+```
+
+## 四、判据（每一组都要有正向对照）
+
+- **依赖图的环检测**必须用**故意构造的环**（A→B→A、自依赖）证明能抓到，再断言真实 profile 无环。只有"真实 profile 无环"这一条不算证据——扫描器可能是死的。
+- **数据验证**必须用**故意坏掉的 JSON 样本**（缺字段/类型错/坏语法）证明能报错，再断言仓库现有 `data/*.json` 零问题。
+- **模块浏览的双向比对**必须造一个"只在文档里"和"只在磁盘上"的样本（临时目录），证明两个方向都能报。
+- **面板层**：断言文本来自模型（改模型 → `refresh()` 后文本变化），并**源码扫描**证明 dock 里没有数字字面量（0/1 除外）与算术运算。
+- 每条断言打印**真实值**，不许只写 `ok=true`。
+
+## 五、截图（仅 F058）
+
+headless 出不了像素，所以 F058 另带 `tools/capture_editor.sh`：用 `--rendering-driver opengl3` 起真实窗口，加载 `examples/editor_preview/` 里的预览场景（把 8 个 dock 摆在一屏），`get_viewport().get_texture().get_image().save_png()` 存三张到 `docs/evidence/editor/`。要求三张尺寸 >100×100、sha256 互异、非纯色——和卡牌 demo 同一套判据。
+
+**注意**：这一步要真窗口，可能失败。失败时**不许伪造 PNG**，要把真实退出码与 stderr 写进 SUMMARY，截图列为未完成项。

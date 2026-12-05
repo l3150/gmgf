@@ -1,0 +1,26 @@
+{
+  "id": "F055",
+  "title": "编辑器·项目装配与依赖图",
+  "description": "编辑器·项目装配与依赖图",
+  "acceptance_criteria": [
+    "assemble() 对真实 profile 返回 ok=true，ordered 长度等于启用模块数（打印真实值）",
+    "ordered 与 GmgfDependency.plan() 的 ordered 逐项相同（不许自己另算一遍顺序）",
+    "services 汇总：每个服务列出提供者；两模块提供同一服务 → duplicate_services 报出（造样本）",
+    "missing_requires：require 一个不存在的模块 → 报出 {module,needs}（造样本）",
+    "capability_gaps：required_capabilities 未被满足 → 报出（造样本）",
+    "build() 对真实 profile：nodes 数量 == 启用模块数，edges 每条是 [依赖, 被依赖]",
+    "分层正确：layer=0 的节点无依赖；每条边满足 from.layer < to.layer（对真实数据逐边断言）",
+    "环检测正向对照：故意造 A→B→A → has_cycle()=true 且 cycle_path() 同时含 A 与 B",
+    "自依赖 A→A → 报环",
+    "真实 profile → cycles 为空（与上一条的正向对照配对）",
+    "孤立节点（无依赖、也无人依赖）→ orphan=true（造样本）",
+    "禁用模块：node.enabled=false，且不出现在 layers 的启用层里（排除但不丢）",
+    "plan 失败（坏 profile）时 build() 返回 errors 且不崩",
+    "同一 profile 两次 build()，layers 与 edges 顺序完全一致（确定性）",
+    "源码扫描：模型层零 res:// 字面量、无引擎单例",
+    "suite editor_graph 全绿且断言数 ≥22",
+    "all ≥ baseline + 20；compat 绿"
+  ],
+  "source": "docs/features/F053-SPEC.md",
+  "notes": "允许新增 addons/gmgf/editor/**、tests/unit/editor/**；允许改 tests/run.gd 的注册行与 docs/**；禁止改任何既有模块（core/gameplay/kits/debug）、守门文件、examples/** 既有文件、project.godot 主场景；模型层禁 res:// 字面量与 EditorPlugin/EditorInterface/get_tree；不联网、不加依赖、不 commit。发现必须改既有模块才能完成时，停手写 SUMMARY，不许擅自改。"
+}

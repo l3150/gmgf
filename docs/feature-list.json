@@ -6,7 +6,7 @@
       "docs/05-adr/*.md"
     ],
     "generated_at": "2026-12-03T12:00:00Z",
-    "total_features": 52,
+    "total_features": 58,
     "details_dir": "docs/features/",
     "revisions_file": "docs/feature-list-revisions.json",
     "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。"
@@ -1064,6 +1064,168 @@
         "F050"
       ],
       "completed_at": "2026-12-04T14:30:39Z"
+    },
+    {
+      "id": "F053",
+      "title": "编辑器·模块浏览（catalog 双向比对）",
+      "source": "docs/features/F053.json",
+      "acceptance_criteria": [
+        "scan() 解析 MODULE_INDEX.md 的表格，得到 id/阶段/路径三类信息，条数与文档表格行数一致（打印真实条数）",
+        "造「只在文档里」的样本：文档列了但磁盘没有 → doc_only 报出该 id",
+        "造「只在磁盘上」的样本：目录存在但文档未登记 → dir_only 报出该路径",
+        "真实仓库跑一遍，doc_only 与 dir_only 的真实内容打印进断言行（记录事实，不硬判为空）",
+        "category 能区分 core / service / gameplay / kit 四类",
+        "module_ids() 按字符串字典序返回（StringName 排序坑：用 sort_custom 按 String 比较，不许直接 sort()）",
+        "同一文档扫两次结果完全一致（确定性）",
+        "扫描跳过 .import/.uid/.godot 等非声明文件",
+        "传入不存在的 project_root → problems 有内容且不崩",
+        "空目录 → 模块清单为空且 ok=false",
+        "源码扫描：module_catalog_model.gd 里零 res:// 字面量（带故意违规样本做正向对照）",
+        "源码扫描：模型层不出现 EditorPlugin / EditorInterface / get_tree / SceneTree",
+        "suite editor_catalog 全绿且断言数 ≥22（打印真实条数）",
+        "all ≥ 上一个 Feature 的 baseline + 20；compat 10/0 保持绿"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "F054",
+      "title": "编辑器·模块安装与配置编辑（Profile 读写）",
+      "source": "docs/features/F054.json",
+      "acceptance_criteria": [
+        "open() 读 examples/card_demo/profile.tres（只读）→ module_ids() 非空（打印真实模块数与首个 id）",
+        "install_module() 后 module_ids() 含新 id；重复 install 返回 ERR_ALREADY_EXISTS 且不产生副本",
+        "uninstall_module() 不存在的 id 返回 ERR_DOES_NOT_EXIST 且 modules 不变",
+        "set_override() 只接受已声明模块：未声明 id → ERR_INVALID_PARAMETER 且 overrides 不变",
+        "set_override(false) 后 GmgfDependency.plan() 的 ordered 不含该模块（用真实 plan 验证，不自己算）",
+        "clear_override() 后该模块回到默认启用",
+        "unknown_overrides() 能报出拼错的键（造样本），并说明「覆盖项拼错会静默无效」",
+        "卸载模块后，其残留 override 被 unknown_overrides() 报出",
+        "save() 写到 user:// 临时路径，再 open 回来：模块数、顺序、provides、overrides 全等（往返断言）",
+        "open() 失败（路径不存在/坏文件）时内部状态不变：先加载好一个，再 open 坏路径，module_ids() 不变",
+        "set_profile_name() 往返一致；空串允许",
+        "save() 后 deleting 临时文件不影响已加载模型",
+        "源码扫描：profile_editor_model.gd 零 res:// 字面量、无 EditorPlugin/EditorInterface/get_tree",
+        "测试全程不改 examples/** 下任何文件（断言前后 examples 目录 mtime/哈希不变，或只读写 user://）",
+        "suite editor_profile 全绿且断言数 ≥24",
+        "all ≥ baseline + 20；compat 绿"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F053"
+      ]
+    },
+    {
+      "id": "F055",
+      "title": "编辑器·项目装配与依赖图",
+      "source": "docs/features/F055.json",
+      "acceptance_criteria": [
+        "assemble() 对真实 profile 返回 ok=true，ordered 长度等于启用模块数（打印真实值）",
+        "ordered 与 GmgfDependency.plan() 的 ordered 逐项相同（不许自己另算一遍顺序）",
+        "services 汇总：每个服务列出提供者；两模块提供同一服务 → duplicate_services 报出（造样本）",
+        "missing_requires：require 一个不存在的模块 → 报出 {module,needs}（造样本）",
+        "capability_gaps：required_capabilities 未被满足 → 报出（造样本）",
+        "build() 对真实 profile：nodes 数量 == 启用模块数，edges 每条是 [依赖, 被依赖]",
+        "分层正确：layer=0 的节点无依赖；每条边满足 from.layer < to.layer（对真实数据逐边断言）",
+        "环检测正向对照：故意造 A→B→A → has_cycle()=true 且 cycle_path() 同时含 A 与 B",
+        "自依赖 A→A → 报环",
+        "真实 profile → cycles 为空（与上一条的正向对照配对）",
+        "孤立节点（无依赖、也无人依赖）→ orphan=true（造样本）",
+        "禁用模块：node.enabled=false，且不出现在 layers 的启用层里（排除但不丢）",
+        "plan 失败（坏 profile）时 build() 返回 errors 且不崩",
+        "同一 profile 两次 build()，layers 与 edges 顺序完全一致（确定性）",
+        "源码扫描：模型层零 res:// 字面量、无引擎单例",
+        "suite editor_graph 全绿且断言数 ≥22",
+        "all ≥ baseline + 20；compat 绿"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F053"
+      ]
+    },
+    {
+      "id": "F056",
+      "title": "编辑器·事件监控与状态机监控",
+      "source": "docs/features/F056.json",
+      "acceptance_criteria": [
+        "event_feed 内部必须复用 GmgfInspectorModel（源码扫描出现该类型；不许自己再写一个环形缓冲）",
+        "record() 后 entries() 增长，topic_counts() 计数正确（打印各 topic 次数）",
+        "容量 5 记 7 条 → entries() 5 条、snapshot()[\"overwrites\"]==2（环形覆盖）",
+        "set_filter(topic) 后 entries() 只剩该 topic，但 snapshot()[\"total\"] 仍计全部（两个数都打印）",
+        "set_filter(&\"\") 恢复不过滤",
+        "pause() 后 entries() 不再增长，但 topic_counts() 仍累计；resume() 后继续入缓冲",
+        "eps/速率用注入的 tick_us 计算（不依赖真实墙钟），两次相同输入结果一致",
+        "两态：filter 与 pause 同时生效时，先过滤后暂停，计数规则一致（打印组合结果）",
+        "fsm_feed.attach() 两个真实 GmgfStateMachine → machines() 两条（打印路径）",
+        "机器发生转换后 poll() → transitions() 新记录，from/to/trigger 与真实转换一致",
+        "poll() 幂等：无新转换连跑两次，transitions() 不重复增长",
+        "current_states() 反映 active_path()（转换后取值变化）",
+        "非法转换（guard 拒绝 / 未知状态）→ errors() 有内容且不崩",
+        "attach 不存在的对象 → 返回错误码且不崩",
+        "同一转换序列跑两次，poll 结果完全一致（确定性）",
+        "源码扫描：两个模型零 res:// 字面量、无 EditorPlugin/get_tree",
+        "suite editor_feed 全绿且断言数 ≥24",
+        "all ≥ baseline + 20；compat 绿"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "F057",
+      "title": "编辑器·数据验证（schema 校验）",
+      "source": "docs/features/F057.json",
+      "acceptance_criteria": [
+        "坏语法 JSON → check_file 返回 ok=false 且 problems 含行号（正向对照，文件内容写进断言消息）",
+        "缺必填字段 → problems 报出字段名",
+        "类型错误（数字位置写字符串）→ 报出且指出类型",
+        "完全合法的文件 → ok=true、problems 为空",
+        "check_dir 扫 examples/card_demo/data/*.json → 全部 ok，打印文件数与问题数（真实值）",
+        "不存在的路径 → ok=false + problems，不崩",
+        "空目录 → 明确语义（ok=true 且 files 为空），断言写清这是有意为之",
+        "深层嵌套错误 → problems 的路径形如 a.b[2].c（造样本）",
+        "同一文件连跑两次结果一致（确定性）",
+        "check_dir 不受遍历顺序影响：问题按文件名排序返回",
+        "源码扫描：data_check_model.gd 零 res:// 字面量，且复用 core/data/schema 的既有校验（扫描出现该路径）",
+        "suite editor_data 全绿且断言数 ≥20",
+        "all ≥ baseline + 20；compat 绿"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": []
+    },
+    {
+      "id": "F058",
+      "title": "编辑器·8 个面板 + 插件注册 + 截图",
+      "source": "docs/features/F058.json",
+      "acceptance_criteria": [
+        "8 个 dock 类都能在 headless 下实例化，各自至少 3 个子节点（打印每类的子节点数）",
+        "每个 dock 的 refresh(model) 后，Label 文本包含 model 的真实数字（8 个 dock 逐个断言）",
+        "改 model 再 refresh，文本随之变化（证明不是硬编码：两次文本都打印）",
+        "dock 源码零数字字面量（0/1 除外，带故意违规样本做正向对照）",
+        "dock 源码不出现 EditorInterface / EditorPlugin / 文件读取（只吃模型）",
+        "plugin.gd 能被 load() 且判定为 EditorPlugin（headless 不报错）",
+        "plugin.gd 里 add_control_to_dock 恰好 8 次",
+        "plugin.gd 行数 ≤ 40（防止把业务逻辑塞进插件入口）",
+        "import 之后无 SCRIPT ERROR（扫描导入日志，打印命中的错误行）",
+        "tools/capture_editor.sh 用 --rendering-driver opengl3 起真实窗口，产出三张 PNG 到 docs/evidence/editor/",
+        "三张 PNG 尺寸 >100×100、sha256 互异、非纯色（打印真实尺寸与哈希）",
+        "人工看图结论写进 docs/evidence/editor/README.md（能看到哪些面板标题）；截图失败不许伪造，如实写进 SUMMARY",
+        "suite editor_dock 全绿且断言数 ≥24",
+        "all ≥ baseline + 20；compat 绿"
+      ],
+      "estimated_scope": "medium",
+      "status": "pending",
+      "depends_on": [
+        "F053",
+        "F054",
+        "F055",
+        "F056",
+        "F057"
+      ]
     }
   ]
 }

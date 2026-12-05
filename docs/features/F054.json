@@ -1,0 +1,25 @@
+{
+  "id": "F054",
+  "title": "编辑器·模块安装与配置编辑（Profile 读写）",
+  "description": "编辑器·模块安装与配置编辑（Profile 读写）",
+  "acceptance_criteria": [
+    "open() 读 examples/card_demo/profile.tres（只读）→ module_ids() 非空（打印真实模块数与首个 id）",
+    "install_module() 后 module_ids() 含新 id；重复 install 返回 ERR_ALREADY_EXISTS 且不产生副本",
+    "uninstall_module() 不存在的 id 返回 ERR_DOES_NOT_EXIST 且 modules 不变",
+    "set_override() 只接受已声明模块：未声明 id → ERR_INVALID_PARAMETER 且 overrides 不变",
+    "set_override(false) 后 GmgfDependency.plan() 的 ordered 不含该模块（用真实 plan 验证，不自己算）",
+    "clear_override() 后该模块回到默认启用",
+    "unknown_overrides() 能报出拼错的键（造样本），并说明「覆盖项拼错会静默无效」",
+    "卸载模块后，其残留 override 被 unknown_overrides() 报出",
+    "save() 写到 user:// 临时路径，再 open 回来：模块数、顺序、provides、overrides 全等（往返断言）",
+    "open() 失败（路径不存在/坏文件）时内部状态不变：先加载好一个，再 open 坏路径，module_ids() 不变",
+    "set_profile_name() 往返一致；空串允许",
+    "save() 后 deleting 临时文件不影响已加载模型",
+    "源码扫描：profile_editor_model.gd 零 res:// 字面量、无 EditorPlugin/EditorInterface/get_tree",
+    "测试全程不改 examples/** 下任何文件（断言前后 examples 目录 mtime/哈希不变，或只读写 user://）",
+    "suite editor_profile 全绿且断言数 ≥24",
+    "all ≥ baseline + 20；compat 绿"
+  ],
+  "source": "docs/features/F053-SPEC.md",
+  "notes": "允许新增 addons/gmgf/editor/**、tests/unit/editor/**；允许改 tests/run.gd 的注册行与 docs/**；禁止改任何既有模块（core/gameplay/kits/debug）、守门文件、examples/** 既有文件、project.godot 主场景；模型层禁 res:// 字面量与 EditorPlugin/EditorInterface/get_tree；不联网、不加依赖、不 commit。发现必须改既有模块才能完成时，停手写 SUMMARY，不许擅自改。"
+}
