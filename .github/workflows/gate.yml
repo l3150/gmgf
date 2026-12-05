@@ -1,18 +1,26 @@
 name: gate
 
-# 说明：本仓目前**没有远端**，这份工作流未在真实 CI 上跑过。
-# 它只是把 tools/gate.sh 里已验证过的同一组命令（导入 + all + compat）搬到 Ubuntu 上。
+# 把 tools/gate.sh 里已验证过的同一组命令（导入 + all + compat）搬到 Ubuntu 上。
 # 引擎版本必须与本地锁定版本一致（4.5.stable.official.876b29033），否则基线数字不可比。
+# fetch-depth: 0 是必需的：F050-A12 / F052-A12 两条断言要 git log --grep 找历史提交，
+# 浅克隆里没有那些提交，断言会假红。
 
 on:
   push:
   pull_request:
 
+concurrency:
+  group: gate-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   gate:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: 下载 Godot 4.5（headless）
         run: |

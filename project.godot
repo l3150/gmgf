@@ -14,6 +14,10 @@ config/name="GMGF"
 run/main_scene="res://examples/minimal_demo/main.tscn"
 config/features=PackedStringArray("4.5", "GL Compatibility")
 
+[editor_plugins]
+
+enabled=PackedStringArray("res://addons/gmgf/plugin.cfg")
+
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
