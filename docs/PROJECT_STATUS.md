@@ -6,6 +6,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-05。**F057 数据验证已实现，待独立复核**。`GmgfDataCheckModel.check_file()` 每次读取最新 JSON，并按调用方提供的文件名与 Schema 映射校验。真实语法错误定位到第 2 行，缺字段和类型错误分别报告 `count` 与 `int` / `String`，嵌套诊断定位到 `a.b[2].c`。`check_dir()` 按文件名排序汇总，卡牌样例实测 5 个文件、0 个问题。空目录返回成功，路径不存在时返回诊断。模型通过调用启用，新增依赖限于现有核心 Schema，已有宿主和存档沿用原契约。 [模型契约](features/F053-SPEC.md#f057-数据验证) · [F057 断言](../tests/unit/editor/editor_data_suite.gd)
+
+Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。用同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`。`editor_data` 为 `42/0/0`，`all` 为 `3973/0/0`，`compat` 为 `10/0/0`，依次为通过、失败、跳过，退出码均为 0。`F057-A13-gates` 校验全量较 3800 基线多 173 条，较 F056 记录多 42 条。日志位于 `%TEMP%\gmgf-f057-*.log`，全量包含 P1-03 与 P1-04 的预期子进程诊断。独立复核入口为 `editor_data`。图形编辑器和其他平台未运行，卡牌样例字符串数组元素类型与跨文件引用仍由宿主校验。
+
 更新日期为 2026-12-05。**F056 事件监控与状态机监控已实现，待独立复核**。事件监控复用 Inspector 缓冲，容量 5 写入 7 条后保留 5 条并累计覆盖 2 条。过滤在暂停前生效，主题统计仍覆盖所有观测，速率由调用方时间戳驱动。状态机监控通过弱引用轮询两台真实状态机，读取成功转换、活动路径与帧诊断。直接返回的错误由调用方通过 `observe_result()` 传入。原机历史窗口为 32 条，覆盖和重复快照限制可恢复的转换范围。两个模型使用现有公开 API，需要调用方驱动，无新增外部依赖、宿主开关或存档变更。 [模型契约](features/F053-SPEC.md#f056-事件与状态机监控) · [F056 断言](../tests/unit/editor/editor_feed_suite.gd)
 
 Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。接着执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`。`editor_feed` 实测 `52/0/0`，`all` 实测 `3931/0/0`，`compat` 实测 `10/0/0`，依次为通过、失败、跳过，退出码均为 0。`F056-A18-gates` 实测全量较 3800 增加 131 条，较 F055 记录增加 52 条。日志位于 `%TEMP%\gmgf-f056-*.log`。守卫拒绝夹具产生预期告警。独立复核入口为 `editor_feed`，图形编辑器与其他平台未验证。

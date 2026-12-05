@@ -14,7 +14,7 @@ P7 当时按 D31–D34 把 EditorPlugin 整块排除了，`addons/gmgf/plugin.gd
 2. **`plugin.gd` 只做三件事**：`@tool`、实例化各 dock、`add_control_to_dock()`。任何一行业务逻辑都不许写在里面。
 3. **headless 不许报错**：`all` 门禁是 headless 跑的，`--import` 与每次加载都不许因为编辑器脚本报 `SCRIPT ERROR`。`plugin.gd` 必须能被 `load()` 且判定为 `EditorPlugin`（有断言）。
 4. **零第三方依赖、不联网、不 commit**。
-5. **模型层测试不许碰真实工程文件**：写盘测试只写 `user://` 下的临时 `.tres`，跑完删掉。**禁止改 `examples/**` 下任何既有文件**。
+5. **模型层测试不许改真实工程文件**。写盘测试只写 `user://` 下的临时夹具，跑完删掉。**禁止改 `examples/**` 下任何既有文件**。
 
 ## 二、允许 / 禁止路径
 
@@ -91,8 +91,9 @@ func transitions() -> Array[Dictionary]        # [{machine,from,to,trigger,seq}]
 func errors() -> Array[String]
 
 # 8 数据验证
-func check_file(path: String) -> Dictionary    # {"path","ok","problems":[{line,path,message}]}
-func check_dir(dir_path: String) -> Dictionary # {"files":[...],"ok","problem_count"}
+func _init(schemas: Dictionary[String, GmgfSchema] = {}) -> void
+func check_file(path: String) -> Dictionary    # {"path","ok","problems":[{file,line,path,message}]}
+func check_dir(dir_path: String) -> Dictionary # {"files":[...],"ok","problem_count","problems"}
 ```
 
 ### F054 Profile 编辑行为
@@ -122,6 +123,23 @@ func check_dir(dir_path: String) -> Dictionary # {"files":[...],"ok","problem_co
 `GmgfFsmFeedModel.attach(path, machine)` 接受调用方提供的唯一非空路径和有效 `GmgfStateMachine`。空值和已释放对象返回 `ERR_DOES_NOT_EXIST`，空路径和类型错误返回 `ERR_INVALID_PARAMETER`，重复路径返回 `ERR_ALREADY_EXISTS`。`poll()` 按登记顺序读取 `history()`、`active_path()` 和 `last_errors()`，不会推进状态机。转换按各机提交顺序加入监控历史，`seq` 是该监控的递增序号。层级转换带有原机提供的 `path`。监控历史容量可配置，默认 `200`。`detach()` 或 `poll()` 发现对象失效时清除该机器的登记、当前状态和诊断。已收录的转换仍可查看，记录仅持有值字段。
 
 `errors()` 展示最近一次轮询读到的帧诊断和最近一次通过 `observe_result(path, result)` 报告的诊断。`start()`、`add_transition()` 和直接调用 `flush()` 的错误由调用方传入其返回结果。传入无诊断的结果会清除该路径此前显式报告的诊断。原机公开最近 32 条成功转换，轮询通过两次窗口间的重叠识别新增部分。轮询前已被覆盖的转换无法读取，窗口填满后的相同转换序列也可能产生相同快照。
+
+### F057 数据验证
+
+`GmgfDataCheckModel` 由调用方持有。构造时可传入以含扩展名的文件名为键的 Schema，按大小写精确匹配。每个 Schema 在 `value` 字段声明 JSON 根值类型，对象字段或对象数组元素由 `element_schema` 指定。未匹配到 Schema 时只检查 JSON 语法。模型持有 Schema 映射的副本和原 Schema 引用，调用方完成规则配置后再校验，释放模型即可释放这些引用。每次调用同步重新读取磁盘，关闭文件后用 Godot 的 JSON 解析器和 `GmgfSchema.validate()` 校验。该模型按需调用，无宿主开关或运行时注册。
+
+例如，以下声明要求 `settings.json` 的根对象包含整数 `limit`。
+
+```gdscript
+var fields := GmgfSchema.new().field("limit", TYPE_INT, true)
+var schema := GmgfSchema.new().field("value", TYPE_DICTIONARY, true, {"element_schema": fields})
+var model := GmgfDataCheckModel.new({"settings.json": schema})
+var report := model.check_file(settings_path)
+```
+
+每条问题包含 `file`、`line`、`path` 和 `message`。语法错误的 `line` 从 1 起算，Schema 和 I/O 问题用 `0` 表示无源码行号。`path` 使用 Schema 的字段路径，例如 `a.b[2].c`，根问题用 `$`。`check_dir()` 只检查目录直属的 `.json` 文件，扩展名不区分大小写。`files` 按文件名升序返回 `check_file()` 的结果，`problems` 按同一顺序汇总，`problem_count` 为问题总数。空目录返回 `ok=true`、空结果和零问题。无法打开或列举的目录返回 `ok=false` 并附目录诊断。
+
+卡牌样例的验证规则由 `editor_data` 套件注入，覆盖对象字段、对象数组元素和数组容器类型。现有核心 Schema 支持对象数组元素的子 Schema，字符串数组的元素类型和卡牌 ID 的跨文件引用仍由宿主校验。
 
 ## 四、判据（每一组都要有正向对照）
 

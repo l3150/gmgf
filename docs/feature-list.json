@@ -1216,8 +1216,15 @@
         "all ≥ baseline + 20；compat 绿"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
-      "depends_on": []
+      "status": "in_progress",
+      "depends_on": [],
+      "awaiting_review": true,
+      "gate": {
+        "all": 3973,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-05T10:42:52Z"
+      }
     },
     {
       "id": "F058",
