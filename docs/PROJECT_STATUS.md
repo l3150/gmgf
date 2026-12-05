@@ -6,6 +6,12 @@
 
 ## 当前状态
 
+更新日期为 2026-12-05。**F058 八个编辑器面板已实现，待独立复核**。面板通过 `refresh(model)` 展示传入的报告或模型，启用插件时注册八个控件，停用时释放控件。输入路径、Profile 写入、事件注入和状态机轮询由调用方负责。预览场景用真实模型驱动三种状态。在隔离工程的编辑器模式中验证启用、停用、重新启用分别有 8、0、8 个面板。无新增外部依赖和运行时协议变更。 [面板契约](features/F053-SPEC.md#f058-面板接线) · [F058 断言](../tests/unit/editor/editor_dock_suite.gd)
+
+Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0，命中的 `SCRIPT ERROR` 行为 `[]`。用同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`editor_dock` 为 `64/0/0`，`all` 为 `4037/0/0`，`compat` 为 `10/0/0`，依次为通过、失败、跳过，退出码均为 0。外部断言 `F058-A13-editor-dock-gate` 验证 64 ≥ 24，`F058-A14-all-compat-gate` 验证全量较 3973 增加 64，兼容失败数为 0。日志见 `%TEMP%\gmgf-f058-*.log`。
+
+`bash tools/capture_editor.sh` 使用 Windows OpenGL 窗口生成三张 1280×720 截图，退出 0，画面均非纯色且哈希互异。逐张查看确认八个标题均可读。截图进程启动时有 Windows 输入后端的 JoyButton 越界诊断，绘制和截图完成。全量日志另含 P1-03 和 P1-04 两个既有故障夹具的预期脚本诊断。其他平台未验证。独立复核入口为 `editor_dock`、隔离编辑器启停和截图复跑。 [真实窗口截图与看图记录](evidence/editor/README.md)
+
 更新日期为 2026-12-05。**F057 数据验证已实现，待独立复核**。`GmgfDataCheckModel.check_file()` 每次读取最新 JSON，并按调用方提供的文件名与 Schema 映射校验。真实语法错误定位到第 2 行，缺字段和类型错误分别报告 `count` 与 `int` / `String`，嵌套诊断定位到 `a.b[2].c`。`check_dir()` 按文件名排序汇总，卡牌样例实测 5 个文件、0 个问题。空目录返回成功，路径不存在时返回诊断。模型通过调用启用，新增依赖限于现有核心 Schema，已有宿主和存档沿用原契约。 [模型契约](features/F053-SPEC.md#f057-数据验证) · [F057 断言](../tests/unit/editor/editor_data_suite.gd)
 
 Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。用同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`。`editor_data` 为 `42/0/0`，`all` 为 `3973/0/0`，`compat` 为 `10/0/0`，依次为通过、失败、跳过，退出码均为 0。`F057-A13-gates` 校验全量较 3800 基线多 173 条，较 F056 记录多 42 条。日志位于 `%TEMP%\gmgf-f057-*.log`，全量包含 P1-03 与 P1-04 的预期子进程诊断。独立复核入口为 `editor_data`。图形编辑器和其他平台未运行，卡牌样例字符串数组元素类型与跨文件引用仍由宿主校验。
