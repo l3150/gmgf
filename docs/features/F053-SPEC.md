@@ -81,7 +81,9 @@ func is_paused() -> bool
 func snapshot() -> Dictionary                  # 含 total / filtered / dropped / eps
 
 # 7 状态机监控
-func attach(ok_path: StringName, machine: Node) -> Error   # 用 signal 或轮询？见下
+func attach(path: StringName, machine: Variant) -> Error   # 有效的 GmgfStateMachine 实例
+func detach(path: StringName) -> void
+func observe_result(path: StringName, result: GmgfResult) -> Error
 func poll() -> void                            # 读 history/active_path，去重后入缓冲
 func machines() -> Array[StringName]
 func current_states() -> Dictionary            # {path: active_state}
@@ -110,6 +112,16 @@ func check_dir(dir_path: String) -> Dictionary # {"files":[...],"ok","problem_co
 预检失败时，`layers` 为空，节点层为 `-1`，仍展示可识别的节点、已解析边和诊断。空清单与空 ID 跳过，重复 ID 取首个声明，非法布尔覆盖回退到声明默认值。环列表记录深度优先搜索发现的闭合路径，路径按边方向排列。`has_cycle()` 和 `cycle_path()` 查询最近一次构建，后者返回首条闭合路径的副本，无环时返回空数组。
 
 两个模型按调用方传入的 Profile 读取公开清单，使用现有启用覆盖，不写文件。装配模型无持久状态，图模型只保留最近一次构建的环路径，模型释放时一并释放。
+
+### F056 事件与状态机监控
+
+`GmgfEventFeedModel` 由调用方通过 `record(topic, source, tick_us)` 写入观测事件。`total` 和 `topic_counts()` 统计所有观测。写入先匹配当前主题，再检查暂停状态。未匹配使 `filtered_out` 增加，匹配且暂停使 `dropped` 增加，其余记录进入 `GmgfInspectorModel` 的时间线。`entries()` 读取符合当前主题的缓冲记录，`filtered` 为可见条数。清空过滤后可见缓冲中保留的所有主题，`overwrites` 为 Inspector 累计覆盖条数。
+
+`eps` 沿用 Inspector 对缓冲中最近一秒的计数，窗口为 `(最新观测微秒 - 1 秒, 最新观测微秒]`。暂停或过滤期间收到的时间戳也会推进窗口。缺省时间戳沿用最新观测时刻，初始为 `0`。调用方可以设置缓冲容量，默认 `200`。查询返回的记录、计数和快照可由调用方独立修改，释放模型即可回收缓冲。
+
+`GmgfFsmFeedModel.attach(path, machine)` 接受调用方提供的唯一非空路径和有效 `GmgfStateMachine`。空值和已释放对象返回 `ERR_DOES_NOT_EXIST`，空路径和类型错误返回 `ERR_INVALID_PARAMETER`，重复路径返回 `ERR_ALREADY_EXISTS`。`poll()` 按登记顺序读取 `history()`、`active_path()` 和 `last_errors()`，不会推进状态机。转换按各机提交顺序加入监控历史，`seq` 是该监控的递增序号。层级转换带有原机提供的 `path`。监控历史容量可配置，默认 `200`。`detach()` 或 `poll()` 发现对象失效时清除该机器的登记、当前状态和诊断。已收录的转换仍可查看，记录仅持有值字段。
+
+`errors()` 展示最近一次轮询读到的帧诊断和最近一次通过 `observe_result(path, result)` 报告的诊断。`start()`、`add_transition()` 和直接调用 `flush()` 的错误由调用方传入其返回结果。传入无诊断的结果会清除该路径此前显式报告的诊断。原机公开最近 32 条成功转换，轮询通过两次窗口间的重叠识别新增部分。轮询前已被覆盖的转换无法读取，窗口填满后的相同转换序列也可能产生相同快照。
 
 ## 四、判据（每一组都要有正向对照）
 

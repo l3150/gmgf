@@ -6,6 +6,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-05。**F056 事件监控与状态机监控已实现，待独立复核**。事件监控复用 Inspector 缓冲，容量 5 写入 7 条后保留 5 条并累计覆盖 2 条。过滤在暂停前生效，主题统计仍覆盖所有观测，速率由调用方时间戳驱动。状态机监控通过弱引用轮询两台真实状态机，读取成功转换、活动路径与帧诊断。直接返回的错误由调用方通过 `observe_result()` 传入。原机历史窗口为 32 条，覆盖和重复快照限制可恢复的转换范围。两个模型使用现有公开 API，需要调用方驱动，无新增外部依赖、宿主开关或存档变更。 [模型契约](features/F053-SPEC.md#f056-事件与状态机监控) · [F056 断言](../tests/unit/editor/editor_feed_suite.gd)
+
+Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。接着执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`。`editor_feed` 实测 `52/0/0`，`all` 实测 `3931/0/0`，`compat` 实测 `10/0/0`，依次为通过、失败、跳过，退出码均为 0。`F056-A18-gates` 实测全量较 3800 增加 131 条，较 F055 记录增加 52 条。日志位于 `%TEMP%\gmgf-f056-*.log`。守卫拒绝夹具产生预期告警。独立复核入口为 `editor_feed`，图形编辑器与其他平台未验证。
+
 更新日期为 2026-12-05。**F055 项目装配与依赖图已实现，待独立复核**。`GmgfAssemblyModel.assemble(profile)` 返回原生预检顺序与诊断，并汇总启用服务提供者、重复服务、未满足依赖及必需能力缺口。`GmgfDependencyGraphModel.build(profile)` 返回节点、从提供者到消费者的边、层级、环路径与预检错误。真实卡牌 Profile 的 9 个启用模块形成 7 条边和 2 层，双节点环、自依赖、禁用覆盖和无效 Profile 均有夹具断言。模型使用既有 Profile 启用覆盖与公开清单，沿用当前资源格式和运行时 API。 [模型契约](features/F053-SPEC.md#f055-项目装配与依赖图) · [F055 断言](../tests/unit/editor/editor_graph_suite.gd)
 
 Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。用同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`editor_graph` 为 `43/0/0`，`all` 为 `3879/0/0`，`compat` 为 `10/0/0`，依次为通过、失败、跳过，三次退出码均为 0。`F055-A17-gates` 对实际输出校验通过，全量较指定基线 3800 多 79 条。日志位于 `%TEMP%\gmgf-f055-*.log`。全量日志包含 P1-03 与 P1-04 预期的子进程断言诊断。测试覆盖 Windows 无头模型和独立宿主，图形编辑器和其他平台未验证。独立复核入口为 `editor_graph`。
