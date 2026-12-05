@@ -1325,17 +1325,17 @@
         "all ≥ 4111 + 20；compat 绿"
       ],
       "estimated_scope": "small",
-      "status": "in_progress",
+      "status": "done",
       "depends_on": [
         "F059"
       ],
-      "awaiting_review": true,
       "gate": {
         "all": 4149,
         "compat": 10,
         "note": "自动门禁通过，待 Hermes 独立复核",
         "at": "2026-12-05T11:38:45Z"
-      }
+      },
+      "completed_at": "2026-12-05T11:42:22Z"
     }
   ]
 }
