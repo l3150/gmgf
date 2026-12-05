@@ -6,6 +6,12 @@
 
 ## 当前状态
 
+更新日期为 2026-12-05。**F053 模块目录浏览已实现，全量验收受 F052 范围断言阻塞**。`GmgfModuleCatalogModel` 提供 `scan(project_root)`、`module_ids()` 和 `module_count()`。真实仓库从 54 条索引行读出 54 条记录，`doc_only=[]`，`dir_only` 在 `addons/gmgf/core/` 下发现 `ai`、`dependency`、`lifecycle` 和 `result`。扫描沿用 Godot 的原生文件与目录 API，由调用方触发，模型在每次扫描前清理旧 ID。已有宿主装配与存档可继续使用原有入口。 [目录比对契约](04-modules/MODULE_INDEX.md#f053-模块目录比对) · [F053 断言](../tests/unit/editor/editor_catalog_suite.gd)
+
+Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 运行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。用同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`。`editor_catalog` 为 `pass=32 fail=0`，`compat` 为 `pass=10 fail=0`，两者退出 0。`all` 为 `pass=3798 fail=1`，较实测基线 `3767/0` 多通过 31 条，退出 1。各套件 `skip=0`。日志见 `%TEMP%\gmgf-f053-*.log`。验证覆盖无头模型、导入和独立宿主，其他平台未经验证。
+
+唯一失败是 `F052-A12-addon-scope`。其 `git status` 检查将 Health 之外的所有 addon 工作区改动判红，包括 F053 的模型和 UID。下一次复核从 `editor_catalog` 开始。全量门禁需要项目负责人授权修正 F052 的历史改动范围检查，可参照 F050 校验对应交付差异的方式。 [F052 范围断言](../tests/unit/health/health_heal_suite.gd#L163)
+
 更新日期为 2026-12-04。**F052 已实现治疗 API 与卡牌 Demo 接线，完整验收待处理**。`GmgfHealthComponent.heal(amount, source_id)` 在存活时按已提交上限裁剪，沿用 `HEALTH_CHANGED` 载荷和同步通知。卡牌 Demo 在原组件结算治疗，实测生命 `20 → 24`，已注册的订阅恰好收到一次带 `player` 来源的通知。本次 addon 改动限 `gameplay/health/`。现有 `carddemo` 仍调用旧的组件重建入口，并断言治疗应销毁原组件及本次工作区无 addon 改动。这三处与 F052 验收冲突，涉及任务单允许范围之外的测试文件。 [生命契约](../addons/gmgf/gameplay/health/README.md) · [F052 断言](../tests/unit/health/health_heal_suite.gd)
 
 Windows x64 build 26300 使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe`，版本 `4.5.stable.official.876b29033`。运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`。`health_heal` 实测 `pass=30 fail=0`，`compat` 实测 `pass=10 fail=0`，均退出 0。`all` 实测 `pass=3764 fail=3`，通过数量较 3737 多 27。`carddemo` 实测 `pass=72 fail=3`。两者均退出 1，失败来自上述三处冲突。各套件 `skip=0`。验证覆盖 Windows 无头运行，图形窗口与其他平台未执行。

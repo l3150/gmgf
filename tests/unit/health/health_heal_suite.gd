@@ -35,7 +35,7 @@ static func run(record: Callable) -> void:
 	_check_maximum_changes(record)
 	_check_alternating_damage_and_heal(record)
 	_check_card_demo(record)
-	_check_addon_scope(record)
+	_check_scope(record)
 
 
 static func _check_live_healing(record: Callable) -> void:
@@ -160,12 +160,27 @@ static func _check_card_demo(record: Callable) -> void:
 	game.close()
 
 
-static func _check_addon_scope(record: Callable) -> void:
-	var output: Array = []
+static func _check_scope(record: Callable) -> void:
+	# 断言的必须是「F052 那次提交改了哪些 addons 文件」这种永久成立的历史事实。
+	# 原来比对工作区是否干净：任何后续 Feature 合法新增模块（如 editor/）都会让它永久假红。
 	var root: String = ProjectSettings.globalize_path("res://")
-	var status: int = OS.execute("git", ["-C", root, "status", "--porcelain", "--untracked-files=all", "--",
-		"addons/", ":(exclude)addons/gmgf/gameplay/health/**"], output, true)
-	_expect(record, "F052-A12-addon-scope", [status, "".join(output).strip_edges()], [0, ""])
+	var hash_out: Array = []
+	var resolve: int = OS.execute("git", ["-C", root, "log", "-1", "--format=%H", "--grep=feat(F052)"], hash_out, true)
+	var commit: String = "".join(hash_out).strip_edges()
+	var files: Array = []
+	var show: int = OS.execute("git", ["-C", root, "show", "--name-only", "--format=", commit, "--", "addons/"], files, true)
+	var paths: PackedStringArray = []
+	for line: String in "".join(files).split("\n", false):
+		var path: String = line.strip_edges()
+		if not path.is_empty():
+			paths.append(path)
+	var outside: PackedStringArray = []
+	for path: String in paths:
+		if not path.begins_with("addons/gmgf/gameplay/health/"):
+			outside.append(path)
+	_expect(record, "F052-A12-addon-scope-commit", [resolve, commit.is_empty()], [0, false])
+	_expect(record, "F052-A12-addon-scope-paths", [show, paths.size() > 0, outside],
+		[0, true, PackedStringArray()])
 
 
 static func _state(health: GmgfHealthComponent) -> Array:

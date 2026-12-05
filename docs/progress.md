@@ -671,3 +671,13 @@ F052 - health 支持治疗（heal）
 ### 2026-12-04T14:30:39Z - F052 验收通过（hermes）
 
 health_heal 30/0；独立探针：heal(4) 发 1 次带 source_id 的 health_changed、heal(999) 裁到 30 只发 1 次、heal(0) 静默、heal(-1)=err31、死亡期间 heal 静默且不复活、dispose 后 err2；demo 改调 health.heal（match.gd:274），绕过路径已删；F050 三条把缺口当契约的断言已反写（组件实例不变/near-cap 走公开接口/addons-clean 改断 F050 提交）
+
+### 2026-12-05T09:52:56Z - F053 开始
+
+当前工作：
+
+F053 - 编辑器·模块浏览（catalog 双向比对）
+
+### 2026-12-05T10:04:11Z - F053 打回复核
+
+原因：门禁未过（all=3798 base=3767 codex=0）
