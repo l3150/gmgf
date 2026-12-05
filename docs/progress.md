@@ -779,3 +779,13 @@ F059 - 编辑器·把 8 个面板接到真实工程数据
 ### 2026-12-05T11:28:09Z - F059 验收通过（hermes）
 
 独立复跑 editor_wiring 74/0、editor_dock 64/0、all 4111/0、compat 10/0。自写探针（已删）压 8 个面板，原文：Modules 58 / Index only 0 / Disk only 0、Installed 3、Ordered 3 Services 3 Errors 0、Overrides 0、Nodes 3 Edges 0 Cycles 0、Events 0、Machines 0、Files 5 Problems 0——八个面板无一停在 Awaiting model data，Modules 数与我独立算的索引 58 一致；两次 refresh JSON 深相等。静态：panel_feed.gd 零 res://EditorInterface/get_tree/SceneTree；plugin.gd 恰好 40 行、零 FileAccess/JSON/plan(。范围只动 editor/panel_feed.gd、tests、run.gd 注册行、plugin.gd、docs。遗留代价（已开 F060）：编辑器模式下每次 filesystem_changed 都会 OS.execute 拉起一个 headless 引擎读 Profile，且临时候读目录不清理。
+
+### 2026-12-05T11:28:45Z - F060 开始
+
+当前工作：
+
+F060 - 编辑器·面板刷新缓存（不再每次拉起引擎进程）
+
+### 2026-12-05T11:38:45Z - F060 实现完成，等待独立复核
+
+门禁证据 2026-12-05T11:38:45Z：all=4149 compat=10；自动门禁通过，待 Hermes 独立复核

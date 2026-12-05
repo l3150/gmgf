@@ -6,6 +6,12 @@
 
 ## 当前状态
 
+更新日期为 2026-12-05。**F060 编辑器面板刷新缓存已实现，待独立复核**。插件启用后复用 feed，按生效 Profile 路径、修改时间和大小缓存最近的成功声明读取。新增 `runtime_reader`、`read_count()`、`set_paths()`，沿用既有工程设置，未引入依赖。声明读取失败后可重试，目录与数据检查继续刷新。保存同尺寸内容且修改时间相同，或只修改外部清单时，当前 Profile 指纹不会变化。 [F060 交付契约](features/F060-SPEC.md#交付契约) · [断言](../tests/unit/editor/editor_cache_suite.gd)
+
+Windows 11 x64 build 26300，Godot `4.5.stable.official.876b29033`。用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>` 运行 `editor_cache`、`all`、`compat`，结果依次为 `38/0/0`、`4149/0/0`、`10/0/0`，三次退出 0。`F060-A15-editor-cache-gate` 验证 38 ≥ 18，`F060-A16-all-compat-gate` 验证全量较 4111 增加 38 且兼容失败为 0。20 次真实子进程读取全部成功，成功、注入失败以及真实读取失败三条路径在系统临时目录和用户数据目录中的 `gmgf-profile*` 计数均为 `0 → 0`。日志见 `%TEMP%\gmgf-f060-{editor_cache,all,compat,gate-assertions}.log`。
+
+同一引擎以 `--headless --path <隔离工程> --editor --quit-after 1800` 验证真实编辑器文件系统刷新。初始启用、保存数据文件、改写 Profile 后，累计声明读取旧版 `1 → 2 → 3`（在隔离副本加入口计数），新版 `1 → 1 → 2`。保存数据时数据面板读到 1 个文件，改写 Profile 后装配面板显示 9 个模块，停用后 feed 已释放。两次退出 0，日志见 `%TEMP%\gmgf-f060-editor-{baseline,smoke}.log`。图形窗口交互和其他平台未验证。独立复核从 `editor_cache`、`all`、`compat` 入手。
+
 更新日期为 2026-12-05。**F059 编辑器八面板接线已实现，待独立复核**。`GmgfPanelFeed` 提供确定性报告及 `push_to(docks)`。启用插件和文件系统变更时刷新八个面板，停用时释放面板。新增工程设置 `gmgf/editor/profile`、`gmgf/editor/data_dir`，缺省值来自工程侧配置。Profile 加载失败时，目录和数据校验仍可使用。装配和依赖图通过同版本无头 Godot 读取完整清单字段，适配 Godot 4.5 编辑器占位资源。沿用当前运行时契约与存档格式，依赖为仓内模型及 Godot 原生 API。 [F059 交付契约](features/F059-SPEC.md#交付契约) · [断言](../tests/unit/editor/editor_wiring_suite.gd)
 
 Windows 11 x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`。`editor_wiring` 为 `74/0/0`，`all` 为 `4111/0/0`，`compat` 为 `10/0/0`，依次为通过、失败、跳过，三次退出 0。`F059-A19-editor-wiring-gate` 验证 74 ≥ 20。`F059-A20-all-compat-gate` 验证全量较 4037 增加 74 且兼容失败数为 0。全量包含 P1-03 和 P1-04 预期的故障夹具诊断。

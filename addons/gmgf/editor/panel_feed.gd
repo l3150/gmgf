@@ -28,13 +28,33 @@ var _section: Dictionary = {}
 var _profile_problems: Array[String] = []
 var _profile_status: String = ""
 var _planning_status: String = ""
+var _profile_fingerprint: Array = []
+var _profile_declarations: Dictionary = {}
+var _profile_reads: int = 0
+
+## Optional declaration reader: (profile_path: String) -> Dictionary. Empty means failure.
+var runtime_reader: Callable = Callable():
+	set(reader):
+		runtime_reader = reader
+		_profile_fingerprint.clear()
+		_profile_declarations = {}
 
 
 func _init(project_root: String, profile_path: String = "", data_dir: String = "", defaults_path: String = "") -> void:
 	_project_root = project_root
+	set_paths(profile_path, data_dir)
+	_defaults_path = defaults_path
+
+
+## Updates the input paths for the next refresh while retaining the last declaration read.
+func set_paths(profile_path: String, data_dir: String) -> void:
 	_profile_path = profile_path
 	_data_dir = data_dir
-	_defaults_path = defaults_path
+
+
+## Counts declaration reads attempted by this feed, including failures and excluding cache hits.
+func read_count() -> int:
+	return _profile_reads
 
 
 ## Reloads the current inputs and returns a value snapshot, including Profile load problems.
@@ -140,14 +160,34 @@ static func _diagnostics(items: Array) -> Array[Dictionary]:
 
 func _planning_profile(path: String) -> GmgfProfile:
 	if path.is_empty():
+		_profile_fingerprint.clear()
+		_profile_declarations = {}
 		return null
-	if not Engine.is_editor_hint():
-		return _load_profile(path)
+	var size: int = FileAccess.get_size(path)
+	var fingerprint: Array = [path, FileAccess.get_modified_time(path), size]
+	if fingerprint != _profile_fingerprint:
+		_profile_fingerprint.clear()
+		_profile_declarations = _read_planning_declarations(path).duplicate(true)
+		if _profile_declarations.is_empty():
+			if _planning_status.is_empty():
+				_report_planning_error("Cannot read Profile declarations: %s" % path)
+			return null
+		if size >= 0:
+			_profile_fingerprint = fingerprint
+	return _profile_from_declarations(_profile_declarations)
+
+
+func _read_planning_declarations(path: String) -> Dictionary:
+	_profile_reads += 1
+	if runtime_reader.is_valid():
+		return runtime_reader.call(path)
 	# Editor placeholders for non-tool manifests lose packed string fields in 4.5.
-	# Load the declarations with the same engine in runtime mode and transfer only values.
-	var values: Dictionary = _read_in_runtime(path)
-	if values.is_empty():
-		return null
+	if Engine.is_editor_hint():
+		return _read_in_runtime(path)
+	return _read_declarations(path)
+
+
+static func _profile_from_declarations(values: Dictionary) -> GmgfProfile:
 	var profile: GmgfProfile = GmgfProfile.new()
 	profile.overrides = values["overrides"]
 	for declaration: Variant in values["modules"]:
@@ -165,7 +205,13 @@ func _read_in_runtime(path: String) -> Dictionary:
 	if temporary == null:
 		_report_planning_error("Cannot create temporary directory for Profile reader")
 		return {}
-	var script_path: String = temporary.get_current_dir().path_join("read_profile.gd")
+	var values: Dictionary = _run_profile_reader(path, temporary.get_current_dir().path_join("read_profile.gd"))
+	# The directory owns the script and removes it when this reference is released.
+	temporary = null
+	return values
+
+
+func _run_profile_reader(path: String, script_path: String) -> Dictionary:
 	var file: FileAccess = FileAccess.open(script_path, FileAccess.WRITE)
 	if file == null:
 		_report_planning_error("Cannot create Profile reader (%s)" % error_string(FileAccess.get_open_error()))

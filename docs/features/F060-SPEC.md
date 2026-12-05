@@ -63,3 +63,11 @@ var runtime_reader: Callable = Callable()   # (profile_path: String) -> Dictiona
 
 SUMMARY 里写：缓存前后「一次保存触发的读取次数」对比（1 vs 1、改文件后 1 vs 2 的真实数字），
 以及临时目录前后计数的真实数字。不许写「应该更快」这类话。
+
+## 交付契约
+
+插件启用后持有一个 `GmgfPanelFeed`，每次文件系统刷新时调用 `set_paths(profile_path, data_dir)`、`refresh()` 和 `push_to(docks)`，停用时释放 feed。缓存保留最近一次成功读取的 Profile 声明，键由生效路径、修改时间和文件大小组成。安装、配置、目录与数据检查继续从各自输入刷新。修改时间和大小同时相同的改写，以及只改动外部清单的情况，需要重新启用插件或另行触发 Profile 指纹变化。
+
+`runtime_reader` 接收生效的 Profile 路径，返回包含 `overrides` 和 `modules` 的声明字典。编辑器默认用同版本无头进程读取，普通无头模式默认直接读资源。两种默认读取方式和注入方式都走同一条装配与依赖图路径。空字典会生成 `problems` 诊断，下次刷新可重试。`read_count()` 统计 `refresh()` 发起的声明读取尝试，包含失败。更换读取器会清除上一份缓存。真实子进程读取返回后释放持有临时脚本的 `DirAccess`，由 Godot 清理目录。
+
+门禁断言以实际进程输出为输入。`F060-A15-editor-cache-gate` 检查 `editor_cache` 至少通过 18 条且零失败、零跳过。`F060-A16-all-compat-gate` 检查 `all` 至少通过 4131 条、`all` 和 `compat` 均零失败且 `compat` 至少执行一条断言。命令及日志位置见[项目状态](../PROJECT_STATUS.md#当前状态)。
