@@ -147,7 +147,12 @@ func _check_runtime() -> void:
 
 
 func _run_engine(arguments: Array[String]) -> Dictionary:
-	var engine: String = OS.get_executable_path().get_basename() + "_console.exe"
+	# 不能 preload 测试侧的脚本：独立宿主里没有 res://tests，因此这里自己判断平台。
+	var engine: String = OS.get_executable_path()
+	if OS.get_name() == "Windows":
+		var console: String = engine.get_basename() + "_console.exe"
+		if FileAccess.file_exists(console):
+			engine = console
 	var path: String = ProjectSettings.globalize_path("res://").trim_suffix("/")
 	var process: Dictionary = OS.execute_with_pipe(
 		engine, ["--headless", "--path", path] + arguments, false
