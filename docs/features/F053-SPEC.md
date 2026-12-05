@@ -93,6 +93,14 @@ func check_file(path: String) -> Dictionary    # {"path","ok","problems":[{line,
 func check_dir(dir_path: String) -> Dictionary # {"files":[...],"ok","problem_count"}
 ```
 
+### F054 Profile 编辑行为
+
+`GmgfProfileEditorModel` 由调用方持有，初始持有空 Profile。`open(path)` 使用 Godot 原生资源加载器读取一份独立的 Profile，读取成功后才替换当前内容。文件不存在时返回 `ERR_FILE_NOT_FOUND`，无法解析或资源类型错误时返回 `ERR_FILE_UNRECOGNIZED`。`save(path)` 仅在显式调用时写入调用方指定的路径，返回 `ResourceSaver` 的结果。替换 Profile 或释放模型会释放其持有的旧 Profile 引用。临时文件由创建方清理。
+
+`install_module(module)` 按声明顺序追加只读 `GmgfModule` 清单，拒绝空清单、空 ID 和重复 ID。`uninstall_module(module_id)` 保留该 ID 的覆盖项，调用方可通过 `unknown_overrides()` 发现残留。`set_override(module_id, enabled)` 仅接受已声明模块和布尔值。`clear_override(module_id)` 可清理任意键，键已不存在时也返回 `OK`。清除后依赖预检使用清单中的默认启用状态。
+
+`module_ids()` 和 `overrides()` 返回副本，`module_ids()` 保留声明顺序。`unknown_overrides()` 按字符串排序报告未知键。覆盖项拼错时，它无法作用于任何模块，编辑时显示该键可以避免编辑者漏查。现有 `GmgfDependency.plan()` 会以 `unknown_id` 拒绝含未知覆盖键的装配。`set_profile_name(text)` 接受空字符串。保存沿用现有 Profile 资源格式。
+
 ## 四、判据（每一组都要有正向对照）
 
 - **依赖图的环检测**必须用**故意构造的环**（A→B→A、自依赖）证明能抓到，再断言真实 profile 无环。只有"真实 profile 无环"这一条不算证据——扫描器可能是死的。

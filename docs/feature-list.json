@@ -1086,8 +1086,9 @@
         "all ≥ 上一个 Feature 的 baseline + 20；compat 10/0 保持绿"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
-      "depends_on": []
+      "status": "done",
+      "depends_on": [],
+      "completed_at": "2026-12-05T10:08:20Z"
     },
     {
       "id": "F054",
@@ -1112,10 +1113,17 @@
         "all ≥ baseline + 20；compat 绿"
       ],
       "estimated_scope": "medium",
-      "status": "pending",
+      "status": "in_progress",
       "depends_on": [
         "F053"
-      ]
+      ],
+      "awaiting_review": true,
+      "gate": {
+        "all": 3836,
+        "compat": 10,
+        "note": "自动门禁通过，待 Hermes 独立复核",
+        "at": "2026-12-05T10:16:36Z"
+      }
     },
     {
       "id": "F055",

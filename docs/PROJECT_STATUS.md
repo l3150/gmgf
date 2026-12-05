@@ -6,6 +6,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-05。**F054 Profile 读写已实现，待独立复核**。`GmgfProfileEditorModel` 提供 Profile 打开和保存、清单安装和卸载、启用覆盖编辑以及未知键查询。卡牌 Profile 只读打开后得到 9 个模块，首项为 `service.random.module`。加入测试清单后，真实依赖预检在禁用和清除覆盖时分别排入 9 和 10 个模块。往返保留 10 个模块的声明顺序、服务声明和覆盖项，71 个示例文件的哈希与修改时间一致。Profile 沿用已有资源格式，模块、宿主开关和外部依赖均沿用原有契约。 [编辑契约](features/F053-SPEC.md#f054-profile-编辑行为) · [F054 断言](../tests/unit/editor/editor_profile_suite.gd)
+
+Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 运行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。用同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`editor_profile` 为 `36/0/0`，`all` 为 `3836/0/0`，`compat` 为 `10/0/0`，数字依次为通过、失败、跳过。三个套件均退出 0，`F054-A16-gates` 实测全量较 3800 基线多 36 条。坏文件夹具触发 Godot 预期的资源解析诊断，模型保留已加载内容。日志见 `%TEMP%\gmgf-f054-*.log`。验证覆盖 Windows 无头模型和独立宿主，图形编辑器与其他平台未验证。独立复核入口为 `editor_profile`。
+
 更新日期为 2026-12-05。**F053 模块目录浏览已实现，全量验收受 F052 范围断言阻塞**。`GmgfModuleCatalogModel` 提供 `scan(project_root)`、`module_ids()` 和 `module_count()`。真实仓库从 54 条索引行读出 54 条记录，`doc_only=[]`，`dir_only` 在 `addons/gmgf/core/` 下发现 `ai`、`dependency`、`lifecycle` 和 `result`。扫描沿用 Godot 的原生文件与目录 API，由调用方触发，模型在每次扫描前清理旧 ID。已有宿主装配与存档可继续使用原有入口。 [目录比对契约](04-modules/MODULE_INDEX.md#f053-模块目录比对) · [F053 断言](../tests/unit/editor/editor_catalog_suite.gd)
 
 Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 运行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。用同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`。`editor_catalog` 为 `pass=32 fail=0`，`compat` 为 `pass=10 fail=0`，两者退出 0。`all` 为 `pass=3798 fail=1`，较实测基线 `3767/0` 多通过 31 条，退出 1。各套件 `skip=0`。日志见 `%TEMP%\gmgf-f053-*.log`。验证覆盖无头模型、导入和独立宿主，其他平台未经验证。
