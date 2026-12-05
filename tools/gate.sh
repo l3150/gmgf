@@ -40,7 +40,12 @@ for suite in $SUITES; do
   echo "[$suite] exit=$code $line"
   case "$line" in
     *"fail=0"*) ;;
-    *) gate_exit=1 ;;
+    *)
+      gate_exit=1
+      # 失败时把真正的失败行打出来，否则 CI 上只看到一个数字，没法修。
+      printf '%s\n' "$out" | grep -E '^FAIL' | head -20 >&2
+      printf '%s\n' "$out" | grep -E 'SCRIPT ERROR|Parse Error|Cannot open|Invalid' | head -10 >&2
+      ;;
   esac
   if [ "$code" -ne 0 ]; then gate_exit=1; fi
 done
