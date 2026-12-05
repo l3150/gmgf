@@ -20,6 +20,10 @@
 | `core.tags` | 标签定义、层级匹配和集合内互斥 | F020，[标签契约与验收入口](../../addons/gmgf/core/tags/README.md) | |
 | `core.scheduler` | 游戏时间驱动的延迟、周期、暂停和取消 | F021，[调度契约与验收入口](../../addons/gmgf/core/scheduler/README.md) | |
 | `core.capability` | Profile 启动前的能力声明、匹配及诊断 | F022，[能力契约](CORE_SPEC.md#f022-能力声明与匹配) | |
+| `core.dependency` | Profile 依赖解析与启动顺序（拓扑排序、环与缺依赖报错） | 已交付，`GmgfDependency.plan()` 自测见 `tests/unit/assembly` | `addons/gmgf/core/dependency` |
+| `core.lifecycle` | 模块实例的创建、启动、停止与上下文对象 | 已交付，自测 `tests/unit/lifecycle` | `addons/gmgf/core/lifecycle` |
+| `core.result` | 统一错误结果与诊断码（替代 bool） | 已交付，全部模块的返回值类型，随各套件覆盖 | `addons/gmgf/core/result` |
+| `core.ai` | 行为树：组合、条件、冷却、反转、重复 | 已交付，自测 `tests/unit/ai`、`tests/unit/bt` | `addons/gmgf/core/ai` |
 | `demo.score` | 计分持有、累加、查询和快照还原 | Phase 2 宿主模块，[数据驱动计分与存档](CORE_SPEC.md#p2-04-数据驱动计分与存档) | `examples/minimal_demo/modules` |
 | `demo.action` | 查询定义、完成一次动作并通知 | Phase 2 宿主模块，依赖 `demo.score`，[数据驱动计分与存档](CORE_SPEC.md#p2-04-数据驱动计分与存档) | `examples/minimal_demo/modules` |
 | `demo.phase` | 驱动演示流程、校验延迟计分及导出状态快照 | Phase 3 宿主模块，依赖 `demo.score`，[流程与存档契约](CORE_SPEC.md#p3-03-演示流程与存档) | `examples/minimal_demo/modules` |
