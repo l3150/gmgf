@@ -22,5 +22,5 @@
     "all ≥ baseline + 20；compat 绿"
   ],
   "source": "docs/features/F053-SPEC.md",
-  "notes": "允许新增 addons/gmgf/editor/**、tests/unit/editor/**；允许改 tests/run.gd 的注册行与 docs/**；禁止改任何既有模块（core/gameplay/kits/debug）、守门文件、examples/** 既有文件、project.godot 主场景；模型层禁 res:// 字面量与 EditorPlugin/EditorInterface/get_tree；不联网、不加依赖、不 commit。发现必须改既有模块才能完成时，停手写 SUMMARY，不许擅自改。\n门禁证据 2026-12-05T10:25:09Z：all=3879 compat=10；自动门禁通过，待 Hermes 独立复核"
+  "notes": "允许新增 addons/gmgf/editor/**、tests/unit/editor/**；允许改 tests/run.gd 的注册行与 docs/**；禁止改任何既有模块（core/gameplay/kits/debug）、守门文件、examples/** 既有文件、project.godot 主场景；模型层禁 res:// 字面量与 EditorPlugin/EditorInterface/get_tree；不联网、不加依赖、不 commit。发现必须改既有模块才能完成时，停手写 SUMMARY，不许擅自改。\n门禁证据 2026-12-05T10:25:09Z：all=3879 compat=10；自动门禁通过，待 Hermes 独立复核\n验收 2026-12-05T10:45:16Z by hermes：独立复跑 editor_graph 43/0、all 3973/0、compat 10/0。环检测有正向对照：A08-two-node-cycle(A↔B)、A09-self-cycle、A08-cycle-with-unresolved-requirement；再配 A10-real-no-cycle 反向。分层取 GmgfDependency.plan() 拓扑序（A02-planner-order 断言逐项相同），未自算。服务冲突/缺依赖/能力缺口各有样本；A14 两次 build 顺序一致；A15 源码扫描带正向对照。"
 }

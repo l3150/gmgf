@@ -735,3 +735,19 @@ F057 - 编辑器·数据验证（schema 校验）
 ### 2026-12-05T10:42:52Z - F057 实现完成，等待独立复核
 
 门禁证据 2026-12-05T10:42:52Z：all=3973 compat=10；自动门禁通过，待 Hermes 独立复核
+
+### 2026-12-05T10:45:15Z - F054 验收通过（hermes）
+
+独立复跑 editor_profile 36/0、all 3973/0、compat 10/0（codex 退出后跑，无并发假红）。open 失败不改内部状态（A10 两条）；重复 install=ERR_ALREADY_EXISTS；set_override 只认已声明模块，拼错=ERR_INVALID_PARAMETER；save→open 往返 6 项全等；关模块用真实 GmgfDependency.plan 验（A05-disabled-plan）；A13 扫描带违规样本正向对照；A14 证明测试没碰 examples/。仅动 editor/、tests/unit/editor/、注册行、docs。
+
+### 2026-12-05T10:45:16Z - F055 验收通过（hermes）
+
+独立复跑 editor_graph 43/0、all 3973/0、compat 10/0。环检测有正向对照：A08-two-node-cycle(A↔B)、A09-self-cycle、A08-cycle-with-unresolved-requirement；再配 A10-real-no-cycle 反向。分层取 GmgfDependency.plan() 拓扑序（A02-planner-order 断言逐项相同），未自算。服务冲突/缺依赖/能力缺口各有样本；A14 两次 build 顺序一致；A15 源码扫描带正向对照。
+
+### 2026-12-05T10:45:16Z - F056 验收通过（hermes）
+
+独立复跑 editor_feed 52/0、all 3973/0、compat 10/0。事件监控确实复用 GmgfInspectorModel（A01-inspector-reuse），环形缓冲未重写；容量 5 记 7 条覆盖 2 条（A03）；过滤后 entries 只剩该 topic 而 total 仍全量（A04）；暂停仍计数（A06）；eps 用注入 tick（A07）。状态机 A10 用原生历史窗口做 fixture，A11 幂等 poll，A13 guard 拒绝进 errors，无重复记录。
+
+### 2026-12-05T10:45:16Z - F057 验收通过（hermes）
+
+独立复跑 editor_data 42/0、all 3973/0、compat 10/0。正向对照齐：坏语法报行号(A01)、缺必填字段(A02)、数字位置写字符串(A03)、深层 a.b[2].c(A08)、缺目录/缺文件(A06)；空目录语义明确为有效(A07)；问题与文件按名排序(A10)；复用 core/data/schema（A11-core-schema-reuse，preload 相对路径，无 res://）；源码扫描带违规样本对照。
