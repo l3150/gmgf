@@ -2,6 +2,50 @@
 
 本仓从零长出，没有向后兼容包袱，版本号只用于标记**可交接的里程碑**。
 
+## v0.3.0 — 2026-12-05
+
+Phase 7 要求的 8 项编辑器工具补齐。`plugin.gd` 从 2 行空壳变成真正的 EditorPlugin。
+
+```
+all    4037 / 0        （+270）
+compat   10 / 0
+70 个测试套件 · 新增 editor_catalog / editor_profile / editor_graph / editor_feed / editor_data / editor_dock
+```
+
+### 8 个工具
+
+| 工具 | 数据来源 | 关键能力 |
+|---|---|---|
+| 模块浏览 | `docs/04-modules/MODULE_INDEX.md` × `addons/gmgf/**` | **双向比对**：文档有磁盘无、磁盘有文档无，两个方向都报 |
+| 模块安装 | catalog → `GmgfProfile.modules` | 重复安装拒绝、卸载保留覆盖项、save→open 往返全等 |
+| 项目装配 | `GmgfDependency.plan()` | 启动顺序直接取拓扑序、服务冲突、缺依赖、能力缺口 |
+| 配置编辑 | profile 的 `name` / `overrides` | 只认已声明模块；拼错的覆盖键单独报出 |
+| 依赖图 | plan 的声明边 | 分层 + **环检测**（A→B→A、自依赖都有正向对照） |
+| 事件监控 | 复用 `GmgfInspectorModel` | 环形缓冲不重写；过滤、暂停仍计数、注入时钟算 eps |
+| 状态机监控 | `history()` / `active_path()` | 幂等轮询（不重复记同一转换）、guard 拒绝进 errors |
+| 数据验证 | 复用 `core/data/schema` | 坏语法报行号、缺字段、类型错、深层 `a.b[2].c` |
+
+### 架构：一层能测，一层只能看
+
+- **模型层** `addons/gmgf/editor/*_model.gd`（`RefCounted`）：纯逻辑，headless 可断言，路径由调用方传入，零 `res://` 字面量、不碰 `EditorPlugin`
+- **面板层** `*_dock.gd`（`Control`）：只把模型给的字符串和数字摆上去，**零数字字面量、零文件读取**（有源码扫描断言）
+- `plugin.gd` 限死 32 行、8 次 `add_control_to_dock`，不许有业务逻辑
+
+理由：编辑器 UI 在 headless 门禁里跑不了。逻辑写进面板就等于这 8 项一条都测不了，只能是「看起来有」。
+
+### 第一次跑就揪出 4 处索引缺口
+
+模块浏览对真实仓库跑出 `Disk only: 4`——`core.ai`、`core.dependency`、`core.lifecycle`、`core.result` 四个真实模块从未登记进 `MODULE_INDEX.md`（索引里只写了设计期的名字：`core.module_manager`、`core.event_bus` 等）。补 4 行后重拍：58 个模块、双向差异 0。**工具的价值第一次运行就兑现了。**
+
+### 截图
+
+`tools/capture_editor.sh` 用 `--rendering-driver opengl3` 起真窗口，把 8 个面板摆一屏拍三张（基线 / 扩展装配 / 验证告警），1280×720，sha256 互异。三张图彼此自洽：加一个 `preview.report` 模块 → 装配阻断、状态机 `blocked`、事件 `validation.failed`、数据面板列出 2 条真实诊断。
+
+### 仍未做
+
+- CI 未在真实远端跑过（仓库无 remote）
+- 编辑器工具只做过「无头断言 + 真窗口截图」，没做过人工在 Godot 编辑器里点一遍
+
 ## v0.2.0 — 2026-12-04
 
 第一局能真打完的牌局跑通了。这一版不动玩法设计，只做**装配验收**：用框架自己组一局游戏，缺口出在哪儿就补哪儿。

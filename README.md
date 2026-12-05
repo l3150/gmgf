@@ -7,7 +7,7 @@
 ## 现在处于什么状态
 
 ```
-all    3767 / 0        框架门禁（64 个套件）
+all    4037 / 0        框架门禁（70 个套件）
 compat   10 / 0        独立宿主兼容门禁
 ```
 
@@ -16,6 +16,7 @@ compat   10 / 0        独立宿主兼容门禁
 - **core 19 个模块**：模块清单/依赖、生命周期、事件总线、数据与存档、FSM / HFSM / 并行域 / 栈机 / 行为树 / 动画桥、调度、标签、能力、命令协议、Inspector、8 个 `service.*`。
 - **gameplay 21 个模块**：属性、生命、战斗、效果、装备、背包、技能、回合、卡牌、成长、掉落、货币、任务、商店、对话、制作、生成、成就、阵营、AI 决策。
 - **6 个扩展包**：cardkit / rpgkit / roguelikekit / survivalkit / cultivationkit / strategykit，只做装配。
+- **编辑器工具 8 项**（Phase 7）：模块浏览（文档×磁盘双向比对）、模块安装、项目装配、配置编辑、依赖图（含环检测）、事件监控、状态机监控、数据验证。`addons/gmgf/editor/` 分两层——模型层 headless 可断言，面板层只渲染；`plugin.gd` 32 行只负责注册。
 
 版本与逐项变更见 [CHANGELOG.md](CHANGELOG.md)；逐条实现日志见 [docs/PROJECT_STATUS.md](docs/PROJECT_STATUS.md)。
 
@@ -44,6 +45,7 @@ addons/gmgf/
   core/        19 个基础模块（不依赖 gameplay）
   gameplay/    21 个玩法模块（只依赖 core 与同层声明）
   kits/        6 个扩展包（只装配，不改核心）
+  editor/      8 项编辑器工具（模型层 + 面板层）
   debug/       运行时 Inspector 面板
 tests/
   unit/        按模块分套件
@@ -51,7 +53,7 @@ tests/
   compatibility/ 独立宿主兼容门禁（**守门文件，禁改**）
 tools/         gate.sh / run_features.sh / bench.gd / feature_status.py
 docs/          设计基线、契约、ADR、模块规范、证据
-examples/      card_demo（一局完整卡牌对战，验收样本）/ visual_demo / service_demo
+examples/      card_demo（一局完整卡牌对战，验收样本）/ editor_preview（8 面板截图台）/ visual_demo / service_demo
 ```
 
 ## 设计与工程约定
@@ -79,4 +81,5 @@ examples/      card_demo（一局完整卡牌对战，验收样本）/ visual_de
 | 各模块契约 | `docs/04-modules/*_SPEC.md`、各模块目录下 `README.md` |
 | 关键决策与理由 | `docs/05-adr/` |
 | 阶段验收证据 | `docs/evidence/`、`docs/PHASE*-CONTRACT.md` |
-| 49 条 Feature 的拆解与状态 | `docs/feature-list.json`、`docs/features/F0*.json` |
+| 58 条 Feature 的拆解与状态 | `docs/feature-list.json`、`docs/features/F0*.json` |
+| 想读懂代码从哪下手 | `docs/LEARNING-PATH.md` |
