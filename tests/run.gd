@@ -7,7 +7,7 @@ const EventsSuite = preload("res://tests/unit/events/events_suite.gd")
 const DemoSuite = preload("res://tests/integration/demo/demo_suite.gd")
 const CompatSuite = preload("res://tests/compatibility/compat_suite.gd")
 # data 会清空全局加载缓存，须在任何 Demo 宿主读取定义前运行。
-const SUITES: Array[String] = ["probe", "assembly", "lifecycle", "events", "schema", "data", "demo", "compat", "save", "integration2", "fsm", "fsm_async", "integration3", "hfsm", "parallel", "integration4", "stack", "bt", "integration5", "animtree", "visual", "bench", "inspector", "integration7", "svc_core", "svc_state", "svc_io", "svc_host", "integration8", "command", "tags", "scheduler", "attribute", "capability", "health", "inventory", "combat", "effect", "equipment", "event_bus_injection", "ability", "turn", "card", "progression", "loot", "currency", "currency_source", "quest", "shop", "dialogue", "crafting", "spawn", "achievement", "faction", "ai", "cardkit", "rpgkit", "survivalkit", "roguelikekit", "cultivationkit", "strategykit", "cardkit_draw_for", "carddemo", "health_heal", "editor_catalog", "editor_profile"]
+const SUITES: Array[String] = ["probe", "assembly", "lifecycle", "events", "schema", "data", "demo", "compat", "save", "integration2", "fsm", "fsm_async", "integration3", "hfsm", "parallel", "integration4", "stack", "bt", "integration5", "animtree", "visual", "bench", "inspector", "integration7", "svc_core", "svc_state", "svc_io", "svc_host", "integration8", "command", "tags", "scheduler", "attribute", "capability", "health", "inventory", "combat", "effect", "equipment", "event_bus_injection", "ability", "turn", "card", "progression", "loot", "currency", "currency_source", "quest", "shop", "dialogue", "crafting", "spawn", "achievement", "faction", "ai", "cardkit", "rpgkit", "survivalkit", "roguelikekit", "cultivationkit", "strategykit", "cardkit_draw_for", "carddemo", "health_heal", "editor_catalog", "editor_profile", "editor_graph"]
 
 
 class ScriptErrorLogger extends Logger:
@@ -204,6 +204,8 @@ func _run_suite(suite: String) -> void:
 			preload("res://tests/unit/editor/editor_catalog_suite.gd").run(_record)
 		"editor_profile":
 			preload("res://tests/unit/editor/editor_profile_suite.gd").run(_record)
+		"editor_graph":
+			preload("res://tests/unit/editor/editor_graph_suite.gd").run(_record)
 		_:
 			_record(false, "未知 suite：%s" % suite)
 	if _pass + _fail == previous_count:

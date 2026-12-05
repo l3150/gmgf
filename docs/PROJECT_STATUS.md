@@ -6,6 +6,10 @@
 
 ## 当前状态
 
+更新日期为 2026-12-05。**F055 项目装配与依赖图已实现，待独立复核**。`GmgfAssemblyModel.assemble(profile)` 返回原生预检顺序与诊断，并汇总启用服务提供者、重复服务、未满足依赖及必需能力缺口。`GmgfDependencyGraphModel.build(profile)` 返回节点、从提供者到消费者的边、层级、环路径与预检错误。真实卡牌 Profile 的 9 个启用模块形成 7 条边和 2 层，双节点环、自依赖、禁用覆盖和无效 Profile 均有夹具断言。模型使用既有 Profile 启用覆盖与公开清单，沿用当前资源格式和运行时 API。 [模型契约](features/F053-SPEC.md#f055-项目装配与依赖图) · [F055 断言](../tests/unit/editor/editor_graph_suite.gd)
+
+Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。用同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`editor_graph` 为 `43/0/0`，`all` 为 `3879/0/0`，`compat` 为 `10/0/0`，依次为通过、失败、跳过，三次退出码均为 0。`F055-A17-gates` 对实际输出校验通过，全量较指定基线 3800 多 79 条。日志位于 `%TEMP%\gmgf-f055-*.log`。全量日志包含 P1-03 与 P1-04 预期的子进程断言诊断。测试覆盖 Windows 无头模型和独立宿主，图形编辑器和其他平台未验证。独立复核入口为 `editor_graph`。
+
 更新日期为 2026-12-05。**F054 Profile 读写已实现，待独立复核**。`GmgfProfileEditorModel` 提供 Profile 打开和保存、清单安装和卸载、启用覆盖编辑以及未知键查询。卡牌 Profile 只读打开后得到 9 个模块，首项为 `service.random.module`。加入测试清单后，真实依赖预检在禁用和清除覆盖时分别排入 9 和 10 个模块。往返保留 10 个模块的声明顺序、服务声明和覆盖项，71 个示例文件的哈希与修改时间一致。Profile 沿用已有资源格式，模块、宿主开关和外部依赖均沿用原有契约。 [编辑契约](features/F053-SPEC.md#f054-profile-编辑行为) · [F054 断言](../tests/unit/editor/editor_profile_suite.gd)
 
 Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 运行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0。用同一引擎运行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`editor_profile` 为 `36/0/0`，`all` 为 `3836/0/0`，`compat` 为 `10/0/0`，数字依次为通过、失败、跳过。三个套件均退出 0，`F054-A16-gates` 实测全量较 3800 基线多 36 条。坏文件夹具触发 Godot 预期的资源解析诊断，模型保留已加载内容。日志见 `%TEMP%\gmgf-f054-*.log`。验证覆盖 Windows 无头模型和独立宿主，图形编辑器与其他平台未验证。独立复核入口为 `editor_profile`。

@@ -101,6 +101,16 @@ func check_dir(dir_path: String) -> Dictionary # {"files":[...],"ok","problem_co
 
 `module_ids()` 和 `overrides()` 返回副本，`module_ids()` 保留声明顺序。`unknown_overrides()` 按字符串排序报告未知键。覆盖项拼错时，它无法作用于任何模块，编辑时显示该键可以避免编辑者漏查。现有 `GmgfDependency.plan()` 会以 `unknown_id` 拒绝含未知覆盖键的装配。`set_profile_name(text)` 接受空字符串。保存沿用现有 Profile 资源格式。
 
+### F055 项目装配与依赖图
+
+`GmgfAssemblyModel.assemble(profile)` 直接返回 `GmgfDependency.plan()` 的 `ok`、`ordered`、`errors` 和 `warnings`。`services` 按服务名列出已启用提供者的 ID，同一提供者只计一次。`duplicate_services` 按服务名字典序报告有多个启用提供者的服务。重复提供会显示在汇总中，必需服务匹配到多个提供者时由预检报告歧义。`missing_requires` 用 `{module, needs}` 报告无启用目标的必需项。`capability_gaps` 是预检错误中的必需能力诊断，诊断的 `subject` 定位消费者，`message` 包含能力 ID。可选能力缺口显示在 `warnings`。
+
+`GmgfDependencyGraphModel.build(profile)` 返回 `nodes`、`edges`、`layers`、`cycles` 和预检 `errors`。节点按 ID 排序。边从提供者指向消费者，按消费者 ID、提供者 ID 排序。同一对模块间的解析关系合成一条边。模块 ID 优先于同名服务。启用节点的层为最长前置依赖链长度，根节点为第 0 层，同层按预检顺序展示。禁用节点保留在 `nodes`，标为 `enabled=false`、`layer=-1`。启用节点在已解析的图中没有入边和出边时标为 `orphan=true`。
+
+预检失败时，`layers` 为空，节点层为 `-1`，仍展示可识别的节点、已解析边和诊断。空清单与空 ID 跳过，重复 ID 取首个声明，非法布尔覆盖回退到声明默认值。环列表记录深度优先搜索发现的闭合路径，路径按边方向排列。`has_cycle()` 和 `cycle_path()` 查询最近一次构建，后者返回首条闭合路径的副本，无环时返回空数组。
+
+两个模型按调用方传入的 Profile 读取公开清单，使用现有启用覆盖，不写文件。装配模型无持久状态，图模型只保留最近一次构建的环路径，模型释放时一并释放。
+
 ## 四、判据（每一组都要有正向对照）
 
 - **依赖图的环检测**必须用**故意构造的环**（A→B→A、自依赖）证明能抓到，再断言真实 profile 无环。只有"真实 profile 无环"这一条不算证据——扫描器可能是死的。
