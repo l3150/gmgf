@@ -2,6 +2,44 @@
 
 本仓从零长出，没有向后兼容包袱，版本号只用于标记**可交接的里程碑**。
 
+## v0.4.1 — 2026-12-05
+
+推到远端，CI 第一次真跑。**红的**，而且红得有价值：三个只有 Linux 才暴露的问题。
+
+```
+本地（Windows）  all 4149/0   compat 10/0
+第一次 CI        all 4138/2   compat 0/1
+修完 CI          all 4149/0   compat 10/0   ← 与本地逐字一致
+```
+
+### 1. 引擎路径写死了 Windows（真 bug）
+
+`compat_suite.gd` / `compat_runner.gd` 里是 `OS.get_executable_path().get_basename() + "_console.exe"`。
+Linux 的可执行文件叫 `godot`，拼出来是 `godot_console.exe`——不存在，独立宿主起不来，
+于是两条断言（`独立宿主退出协议不符`、`all 在 integration3 前通过 803 条`）同时红。
+
+改成：Windows 且 `_console.exe` 存在才用，否则用当前可执行文件。
+
+### 2. Python 解释器名写死（真 bug）
+
+`OS.execute("python", …)`。Ubuntu 上通常只有 `python3`。改为按平台探测，`python3` 优先。
+
+### 3. CI 上只看到数字，看不到原因（自己的工具问题）
+
+`gate.sh` 失败时只打 `[all] pass=4138 fail=2`，一行 FAIL 都不打——所以第一次 CI 红了我完全不知道是哪两条。
+改成失败时把 `FAIL` 行和 `SCRIPT ERROR` 打出来。**这条是给未来的自己省一次往返。**
+
+### 顺带
+
+- `fetch-depth: 0`（`F050-A12` 要 `git show 7bfb442`、`F052-A12` 要 `git log --grep`，浅克隆必假红）
+- `actions/checkout@v5`
+- 并发取消（同分支连推不排队）
+
+### 意义
+
+从这一版起，「4149 条断言全绿」不再只是本机结论：**Ubuntu + Godot 4.5.stable.official.876b29033 上逐字相同**。
+仓库 https://github.com/l3150/gmgf（私有）。
+
 ## v0.4.0 — 2026-12-05
 
 编辑器工具从"能看"变成"能用"。v0.3.0 交付的 8 个面板有一个致命缺口：**真编辑器里全是占位文本**。
