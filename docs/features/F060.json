@@ -1,0 +1,30 @@
+{
+ "id": "F060",
+ "title": "编辑器·面板刷新缓存（不再每次拉起引擎进程）",
+ "description": "编辑器·面板刷新缓存：Profile 按文件指纹缓存、临时目录清理、读取器可注入",
+ "acceptance_criteria": [
+  "连续两次 refresh（Profile 未改）→ read_count()==1，注入的假读取器只被调用 1 次",
+  "正向对照：把测试 Profile 重写成不同大小/内容后第三次 refresh → read_count()==2",
+  "换一个 Profile 路径 → 重新读取，两个 Profile 的模块数各自正确（缓存不串味）",
+  "交替 A,B,A 三次 refresh → 读取次数 3（每换一次读一次）",
+  "注入读取器返回 {} → 不崩、problems 非空、catalog 段仍 ok",
+  "注入路径与真读取走同一下游：模块数一致时装配段数字一致",
+  "临时目录不泄漏：20 次真读取前后 gmgf-profile* 目录数不增加",
+  "失败路径也清理：注入返回空后临时目录数同样不增加",
+  "refresh() 两次返回值深相等（缓存不改变输出）",
+  "push_to 后 8 个面板逐个不是 Awaiting model data，Modules: N 与索引行数一致（F059 回归）",
+  "panel_feed.gd 零 res://、零 EditorPlugin、零 EditorInterface、零 get_tree、零 SceneTree",
+  "panel_feed.gd 里 OS.execute 至多 1 处",
+  "plugin.gd 仍 ≤40 行、仍连 filesystem_changed",
+  "源码扫描带违规样本正向对照：*_dock.gd 仍零文件读取",
+  "suite editor_cache 全绿且 ≥18 条",
+  "all ≥ 4111 + 20；compat 绿"
+ ],
+ "estimated_scope": "small",
+ "status": "pending",
+ "depends_on": [
+  "F059"
+ ],
+ "source": "docs/features/F060-SPEC.md",
+ "notes": "按 docs/features/F060-SPEC.md 执行。现状：plugin.gd 把 filesystem_changed 直连 _refresh_panels，每次保存都刷新；编辑器模式下 panel_feed._planning_profile 走 _read_in_runtime 用 OS.execute 拉起 headless 引擎读 Profile，且 DirAccess.create_temp('gmgf-profile') 用完不删。要求：(1) 按 路径+修改时间+文件大小 缓存 Profile 声明；(2) 成功与失败路径都删临时目录；(3) 新增注入点 var runtime_reader: Callable 与只读 read_count() 供 headless 断言。允许改 panel_feed.gd、新增 tests/unit/editor/editor_cache_suite.gd、tests/run.gd 注册行、必要时 plugin.gd、docs/**；禁止改 *_dock.gd、既有 *_model.gd、examples/**、core/gameplay/kits/**、守门文件；不联网、不加依赖、不 commit。发现必须改既有模块才能完成时停手写 SUMMARY。"
+}
