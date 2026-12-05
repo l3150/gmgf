@@ -6,6 +6,12 @@
 
 ## 当前状态
 
+更新日期为 2026-12-05。**F059 编辑器八面板接线已实现，待独立复核**。`GmgfPanelFeed` 提供确定性报告及 `push_to(docks)`。启用插件和文件系统变更时刷新八个面板，停用时释放面板。新增工程设置 `gmgf/editor/profile`、`gmgf/editor/data_dir`，缺省值来自工程侧配置。Profile 加载失败时，目录和数据校验仍可使用。装配和依赖图通过同版本无头 Godot 读取完整清单字段，适配 Godot 4.5 编辑器占位资源。沿用当前运行时契约与存档格式，依赖为仓内模型及 Godot 原生 API。 [F059 交付契约](features/F059-SPEC.md#交付契约) · [断言](../tests/unit/editor/editor_wiring_suite.gd)
+
+Windows 11 x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`。`editor_wiring` 为 `74/0/0`，`all` 为 `4111/0/0`，`compat` 为 `10/0/0`，依次为通过、失败、跳过，三次退出 0。`F059-A19-editor-wiring-gate` 验证 74 ≥ 20。`F059-A20-all-compat-gate` 验证全量较 4037 增加 74 且兼容失败数为 0。全量包含 P1-03 和 P1-04 预期的故障夹具诊断。
+
+同一引擎以 `--headless --path <隔离工程> --editor --quit-after 1200` 启动真实编辑器。首次启用八个 Summary 均已填充，模块浏览显示 58，装配显示 3 个有序模块和 3 个服务，数据校验显示 5 个文件及零问题。停用后有 0 个面板，切换卡牌 Profile 并重新启用后显示 9 个已安装模块及 7 条依赖边。写入坏 JSON 后重新扫描文件系统，面板显示 2 个文件、1 个问题及 `Line 2`。`F059-A15-unwired-control` 用原插件入口复现 `Awaiting model data`，观察程序按预期退出 1。日志见 `%TEMP%\gmgf-f059-*.log`。独立复核从 `editor_wiring`、全量门禁及隔离编辑器启停入手。远程运行时事件和状态机接入、图形窗口像素和其他平台未经验证。
+
 更新日期为 2026-12-05。**F058 八个编辑器面板已实现，待独立复核**。面板通过 `refresh(model)` 展示传入的报告或模型，启用插件时注册八个控件，停用时释放控件。输入路径、Profile 写入、事件注入和状态机轮询由调用方负责。预览场景用真实模型驱动三种状态。在隔离工程的编辑器模式中验证启用、停用、重新启用分别有 8、0、8 个面板。无新增外部依赖和运行时协议变更。 [面板契约](features/F053-SPEC.md#f058-面板接线) · [F058 断言](../tests/unit/editor/editor_dock_suite.gd)
 
 Windows x64 build 26300，Godot `4.5.stable.official.876b29033`。使用 `C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe` 执行 `--headless --path C:/dsh/gmgf --editor --import`，退出 0，命中的 `SCRIPT ERROR` 行为 `[]`。用同一引擎执行 `--headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=<suite>`，`editor_dock` 为 `64/0/0`，`all` 为 `4037/0/0`，`compat` 为 `10/0/0`，依次为通过、失败、跳过，退出码均为 0。外部断言 `F058-A13-editor-dock-gate` 验证 64 ≥ 24，`F058-A14-all-compat-gate` 验证全量较 3973 增加 64，兼容失败数为 0。日志见 `%TEMP%\gmgf-f058-*.log`。

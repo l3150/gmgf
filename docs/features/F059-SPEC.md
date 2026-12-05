@@ -85,3 +85,13 @@ plugin.gd（≤40 行）
 `SUMMARY` 里写：8 个面板在真编辑器启用插件后各自显示的内容（用预览台或逐 dock 打印的方式给出真实字符串），
 以及"我确实没有接线到编辑器"这句如果在本次之前成立、现在怎么被断言钉住。
 不许出现伪造的截图或"应该会显示"这类措辞。
+
+## 交付契约
+
+`GmgfPanelFeed` 接收工程根、Profile 路径、数据目录和可选的工程默认配置路径。相对路径从工程根解析。插件传入 `ProjectSettings` 中的 `gmgf/editor/profile`、`gmgf/editor/data_dir` 和 [GMGF 工程默认配置](../04-modules/editor_defaults.cfg)。配置的 Profile 无法打开时尝试默认 Profile。配置的数据目录不存在时尝试默认目录。JSON 内容校验失败时保留当前目录和实际诊断。
+
+`refresh()` 重新读入当前工程数据，返回 `sections` 和 Profile 加载诊断 `problems`。`section()` 返回最近一次刷新的八段副本。装配与依赖图中的诊断包含 `code`、`message` 和 `subject`。数据段沿用文件和行号，语法错误的显示消息同时包含 `Line N`。`push_to(docks)` 按注册顺序刷新传入的前 N 个面板并返回数量。首次推送非空列表时自动读入数据。全部 Profile 候选失效时，安装、配置、装配和依赖图显示加载失败原因，目录与数据校验继续工作。
+
+Godot 4.5 的编辑器占位资源会丢失非 `@tool` 清单中的 `PackedStringArray` 值。编辑器刷新时，feed 运行一个同版本的短生命周期 Godot 无头进程读取 Profile 声明并返回值，装配和依赖图继续使用现有模型。临时脚本由 feed 创建的临时目录持有，读取结束后随目录释放。常规无头测试直接加载资源。插件启用时注册面板并首次推送，`filesystem_changed` 时重新生成结果，停用时断开连接并释放面板。
+
+编辑器中的事件与状态机监控使用初始空模型，显示未连接运行时的实际零值。数据目录按 F057 的默认行为执行 JSON 语法检查。

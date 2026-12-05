@@ -1,8 +1,8 @@
 @tool
 extends EditorPlugin
 
+const PanelFeed = preload("editor/panel_feed.gd")
 var _docks: Array[Control] = []
-
 
 func _enter_tree() -> void:
 	_docks = [
@@ -23,9 +23,17 @@ func _enter_tree() -> void:
 	add_control_to_dock(DOCK_SLOT_RIGHT_BL, _docks[5])
 	add_control_to_dock(DOCK_SLOT_RIGHT_BL, _docks[6])
 	add_control_to_dock(DOCK_SLOT_RIGHT_UL, _docks[7])
+	EditorInterface.get_resource_filesystem().filesystem_changed.connect(_refresh_panels)
+	_refresh_panels()
 
+func _refresh_panels() -> void:
+	var feed: PanelFeed = PanelFeed.new(ProjectSettings.globalize_path("res://"),
+		str(ProjectSettings.get_setting("gmgf/editor/profile", "")),
+		str(ProjectSettings.get_setting("gmgf/editor/data_dir", "")), "docs/04-modules/editor_defaults.cfg")
+	feed.push_to(_docks)
 
 func _exit_tree() -> void:
+	EditorInterface.get_resource_filesystem().filesystem_changed.disconnect(_refresh_panels)
 	for dock: Control in _docks:
 		remove_control_from_docks(dock)
 		dock.queue_free()
