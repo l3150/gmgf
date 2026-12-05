@@ -2,6 +2,53 @@
 
 本仓从零长出，没有向后兼容包袱，版本号只用于标记**可交接的里程碑**。
 
+## v0.4.0 — 2026-12-05
+
+编辑器工具从"能看"变成"能用"。v0.3.0 交付的 8 个面板有一个致命缺口：**真编辑器里全是占位文本**。
+
+```
+all    4149 / 0        （+112）
+compat   10 / 0
+72 个测试套件 · 新增 editor_wiring / editor_cache
+```
+
+### F059 把面板接到真实数据（`40f6c82`）
+
+v0.3.0 的 8 个面板只有 `refresh(model)`，而 `plugin.gd` 从不调用它——没人喂数据，界面上只有
+`Awaiting model data`。64 条断言全绿，因为**断言验证的是分层，不是可用性**。
+
+修法：新增模型层 `addons/gmgf/editor/panel_feed.gd`，负责打开 Profile、扫索引、算装配与依赖图、跑数据校验，
+然后 `push_to(docks)` 一次刷 8 块；`plugin.gd` 仍然 40 行、零文件读取、零业务逻辑。
+
+钉住这个缺口的断言：
+
+- 8 个面板**逐个**都不许等于占位文本（不是只看第一个）
+- 从面板文字正则抠出的 `Modules: N` 必须等于索引行数（证明数字不是硬编码）
+- `plugin.gd` 源码里必须出现 `panel_feed`（证明线真的接了）
+
+自查实测：`Modules: 58 / Index only: 0 / Disk only: 0`、`Installed: 3`、`Ordered: 3 / Services: 3`、
+`Nodes: 3 / Edges: 0 / Layers: 1`、`Files: 5 / Problems: 0`。
+
+### F060 刷新不再拉起引擎进程（`14ce4c3`）
+
+F059 为了在编辑器里读 Profile 声明，用 `OS.execute()` 拉起一个 headless 引擎子进程。
+但 `filesystem_changed` 直连刷新——**每保存一个文件就多一个进程，卡 1–3 秒**，临时目录还不删。
+
+修法：Profile 声明按 `路径 + mtime + 大小` 缓存；`plugin.gd` 复用同一个 feed 实例让缓存跨刷新生效；
+临时目录靠 `DirAccess.create_temp` 的自动回收（已用探针实测：持有 `true` → 释放 `false`）。
+
+关键设计：**读取器可注入**（`runtime_reader: Callable` + `read_count()`）。没有这个缝，这段代码在无头门禁里一行都测不到，只能靠人在编辑器里数。
+
+### 点检清单（`064ea58`）
+
+`docs/EDITOR-TOUR.md`：怎么开工程、怎么启用插件、8 个面板各该显示什么数字、三个让它动起来的练习（弄坏一个 JSON / 删一个模块 / 换 Profile）、以及报错怎么记。
+
+### 仍未做
+
+- 编辑器模式的真子进程路径（`is_editor_hint()` 分支）只能靠注入缝间接覆盖
+- 面板刷新没有做防抖：连续保存 N 次会跑 N 次索引扫描（扫描很便宜，Profile 读取已缓存）
+- 没有人在真编辑器里点过这 8 个面板（`docs/EDITOR-TOUR.md` 就是为这个写的）
+
 ## v0.3.0 — 2026-12-05
 
 Phase 7 要求的 8 项编辑器工具补齐。`plugin.gd` 从 2 行空壳变成真正的 EditorPlugin。
