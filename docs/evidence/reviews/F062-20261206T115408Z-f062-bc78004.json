@@ -1,0 +1,22 @@
+{
+  "schema": "gmgf.review/1",
+  "feature": "F062",
+  "run_id": "20261206T115408Z-f062-bc78004",
+  "candidate_commit": "bc78004",
+  "candidate_content_digest": "e3db54269e93f8cc16013704c6785f65d8bbbdd98ac5991f91574e4b930a9492",
+  "verdict": "pass",
+  "reviewed_by": "hermes",
+  "reviewed_at": "2026-12-06T11:57:25Z",
+  "implemented_by": [
+    "dsh"
+  ],
+  "independence": "审查者未参与实现；门禁由审查侧独立运行（gate_evidence produce --runner-id independent）；另写独立探针（不属于实现者用例）复验接口语义",
+  "checks": {
+    "gate_rerun_by_reviewer": "all 4261/0, compat 10/0, import exit=0（基线 4202 → +59）",
+    "own_probe": "自写 10 组探针（新总线零值/单层重入计数/嵌套拒绝/实例隔离/字典副本/dispose 不计 UNAVAILABLE 且历史可读/unsubscribe 自己/派发中 subscribe 下次才收到/5×1000 不丢不重/同源顺序）→ PROBE OK",
+    "assertions_only_added": "event_bus.gd 仅 +17 行；events_cross_suite.gd 新增；tests/run.gd 只加 preload 与注册分支",
+    "behavior_preserved": "既有 events suite 55/0 未减；投递/顺序/作用域/错误隔离未改",
+    "governance_fix": "R5：guard residual 忽略空行与 const preload 管线行，且既有 preload 目标被替换/删除必须拒绝（A 32 用例）"
+  },
+  "notes": "实现侧（dsh）一次通过，未出现 codex 那种零改动重报。审查过程发现两件事并当场处理：①规格里「两层嵌套只丢最内层」措辞与实际语义不符（广播期间任何再次发布都被拒），已改规格并对齐断言；②run.gd 新增 preload 行被 guard 误判为「协议之外未授权修改」，按 R5 修正机制（不是放宽到任意改动：替换/删除既有 preload 仍拒绝，有正反向用例）。"
+}

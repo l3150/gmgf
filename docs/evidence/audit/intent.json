@@ -1,0 +1,33 @@
+{
+  "accepted_by": "hermes",
+  "before": {
+    "awaiting_review": true,
+    "baseline": {
+      "all": 4202,
+      "at": "2026-12-06T11:35:12Z",
+      "compat": 10,
+      "feature": "F061",
+      "tx_id": "tx-F061-7fd90580c625"
+    },
+    "completed_at": null,
+    "progress_size": 30389,
+    "revisions_len": 1,
+    "status": "in_progress"
+  },
+  "candidate_commit": "bc78004e8a66cdf3dd05c9b4573935430c0cbf7d",
+  "candidate_content_digest": "e3db54269e93f8cc16013704c6785f65d8bbbdd98ac5991f91574e4b930a9492",
+  "evidence": "docs/evidence/gates/F062/20261206T115408Z-f062-bc78004/evidence.json",
+  "feature": "F062",
+  "gate": {
+    "all": 4261,
+    "compat": 10
+  },
+  "implemented_by": "dsh",
+  "phase": "written",
+  "review": "docs/evidence/reviews/F062-20261206T115408Z-f062-bc78004.json",
+  "reviewed_by": "hermes",
+  "run_id": "20261206T115408Z-f062-bc78004",
+  "schema": "gmgf.accept-intent/1",
+  "started_at": "2026-12-06T11:57:29Z",
+  "tx_id": "tx-F062-79788b84cf9c"
+}
