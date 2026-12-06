@@ -76,12 +76,13 @@ def sha256_bytes(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def sha256_file(path):
-    h = hashlib.sha256()
+def sha256_file(path, normalize=True):
+    """行尾归一化后再哈希：Windows 检出 CRLF、CI 检出 LF，同一内容必须同哈希。"""
     with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
+        data = f.read()
+    if normalize:
+        data = data.replace(b"\r\n", b"\n")
+    return sha256_bytes(data)
 
 
 def read_text(path):

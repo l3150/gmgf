@@ -33,7 +33,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-06T08:56:19Z",
+  "generated_at": "2026-12-06T09:02:18Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -68,43 +68,43 @@
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "tools/feature_status.py",
-      "sha256": "ccd3cdcdb5451afc7ac1508452104359530ee7733aa5a14904799550129e9c53"
+      "sha256": "cd3fc0c1b97f92e44d2b47b7715d4fdd348a8c3a2176e429de4fe12062c5a585"
     },
     {
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "tools/run_features.sh",
-      "sha256": "0768d5fb3f2ff0d6316686751cb6d7bc54f29310294ae0dedb2815c4ecfa17c3"
+      "sha256": "a68668a7045a2e821e9d53062341f057f9ba6825fa6d6f8f5d90d55aa6d77bde"
     },
     {
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "AGENTS.md",
-      "sha256": "36a2f50e4ade39ad3ae1c829846f95a83cc54a8a9ec649188bdaa6263c8e0832"
+      "sha256": "ffc80e0281502002227ede241c6fc422bcb35a8524d2438caf3539b76fb9a97b"
     },
     {
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "docs/00-project/PROJECT_CONSTITUTION.md",
-      "sha256": "cee09989a76609acc3e632e49cf26d4d9326a06eb71eec6092080dece86a90a8"
+      "sha256": "ac3a1b67cdde2424341f68188a11b2d388bf9a89a375ea2ac0b68e7961cede9d"
     },
     {
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "docs/02-standards/ENGINEERING_STANDARD.md",
-      "sha256": "d1ad25858f246f0d8577ae8d95f6e2b7838a95b4c2b6f82af08199af41e13e57"
+      "sha256": "498309b7f4e946b1e3f3df7d8f8856f8ec9b2d7884f0ba46479113be18d223f5"
     },
     {
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "docs/02-standards/TESTING_STANDARD.md",
-      "sha256": "531ff4244fc00e4b8fdeae64cb8935b9fa3099ffc612f6faf386e1df44bf3d73"
+      "sha256": "2e2ba67b43573dd468a871ec9e83415b9c2763b0e13cae0f124bb1d995f5e937"
     },
     {
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "docs/02-standards/AI_AGENT_PROTOCOL.md",
-      "sha256": "0810ed2031850b60fefcae4a8f2bb2d198ca41cc1e2aefb2aa3f36106de812f5"
+      "sha256": "5ddce53cb2e759e1eb1fc90ec547205a2657e580497ea6b6ec922004e3e845b3"
     },
     {
       "class": "STATIC_PROTECTED",
@@ -128,7 +128,7 @@
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "docs/05-adr/ADR-0005-gate-integrity.md",
-      "sha256": "af90bcc490d85fe7cff3bac233ce2714f9c4450506585b4b10504d594c994fdd"
+      "sha256": "9a61bb52af16336953295ee73b87097636d5e8cdf65e1f24af63642ab41eb15f"
     },
     {
       "class": "STATIC_PROTECTED",
@@ -161,7 +161,7 @@
       "files": 3,
       "kind": "tree",
       "path": "tools/governance",
-      "sha256": "eb11cb2cfd1ab94c35210dfb148fbcc9516c0231c0b0403704a1c80039b82eb3"
+      "sha256": "3d2fc6cbbc89c0b4da2f536337392252e647f609d445bb6aa89f0ecb01eeb27b"
     },
     {
       "arms": {
@@ -332,14 +332,14 @@
   ],
   "repo": {
     "branch": "main",
-    "head": "1833ace679be621b07c0051a6e03e1c8e7bc04e2",
+    "head": "67c99396fb58c97db0d606ddbd9ef12bae559c99",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",
   "schema": "gmgf.guard-manifest/1",
   "self": {
     "path": "tools/governance/check_guard.py",
-    "sha256": "a7a9dba69eee7401cd5e8d3791c04c2b083a57b41400d09b389add857cb82ff5"
+    "sha256": "c78c9b3f2690106653f69fa45fa911e84fce89fe56a5b37bed1754f23f53452c"
   },
   "task_specs": {
     "class": "TASK_FROZEN",

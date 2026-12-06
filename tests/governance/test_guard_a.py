@@ -234,6 +234,14 @@ class GuardBaselineTest(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         self.assertIn("注册与协议段之外存在未授权修改", out)
 
+    # A9 行尾差异不算改动（Windows CRLF / CI LF 必须同哈希）
+    def test_line_ending_change_not_a_modification(self):
+        p = self.f.root / "tools/gate.sh"
+        data = p.read_bytes().replace(b"\n", b"\r\n")
+        p.write_bytes(data)
+        rc, out = self.verify()
+        self.assertEqual(rc, 0, out)
+
     # A8 历史
     def test_history_lists_manifest_commits(self):
         rc, out = self.f.guard("history")
