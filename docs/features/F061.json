@@ -27,5 +27,11 @@
   "status": "pending",
   "depends_on": [],
   "source": "docs/features/F061-SPEC.md",
-  "notes": "按 docs/features/F061-SPEC.md 执行。落点：tools/analysis/{dependency_scanner.gd,scan_repo.gd,unresolved_allowlist.json}（注意：tools/governance 是受保护目录，不许写入，设计稿里的路径作废）。扫描器输入是 {路径: 源码} 字典，测试用合成源码喂，不把违规代码放进 addons/。允许改：tools/analysis/**、tests/unit/governance/**、tests/run.gd 注册行、docs/**。禁止改 addons/**、tests/compatibility/**、tools/gate.sh、tools/feature_status.py、tools/run_features.sh、tools/governance/**、AGENTS.md 与规范文件；不联网、不加依赖、不 commit、不自行 await/accept。发现必须改保护文件才能完成时停手写 SUMMARY。"
+  "notes": "按 docs/features/F061-SPEC.md 执行。落点：tools/analysis/{dependency_scanner.gd,scan_repo.gd,unresolved_allowlist.json}（注意：tools/governance 是受保护目录，不许写入，设计稿里的路径作废）。扫描器输入是 {路径: 源码} 字典，测试用合成源码喂，不把违规代码放进 addons/。允许改：tools/analysis/**、tests/unit/governance/**、tests/run.gd 注册行、docs/**。禁止改 addons/**、tests/compatibility/**、tools/gate.sh、tools/feature_status.py、tools/run_features.sh、tools/governance/**、AGENTS.md 与规范文件；不联网、不加依赖、不 commit、不自行 await/accept。发现必须改保护文件才能完成时停手写 SUMMARY。",
+  "allowed_paths": [
+    "tools/analysis/**",
+    "tests/unit/governance/**",
+    "tests/run.gd",
+    "docs/**"
+  ]
 }

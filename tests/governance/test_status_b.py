@@ -237,6 +237,16 @@ class StateMachineTest(unittest.TestCase):
         rc, out = self.f.status("await", "F001", "--by", "scheduler", "--run-id", "r1")
         self.assertEqual(rc, 10, out)
 
+    def test_start_rejects_missing_allowed_paths(self):
+        """没 allowed_paths 的任务定义不许冻结：否则实现者跑完一轮才发现什么都没授权。"""
+        spec_p = self.f.root / "docs/features/F001.json"
+        spec = json.loads(spec_p.read_text(encoding="utf-8"))
+        spec.pop("allowed_paths", None)
+        spec_p.write_text(json.dumps(spec, ensure_ascii=False, indent=2), encoding="utf-8")
+        rc, out = self.f.status("start", "F001", "--by", "scheduler")
+        self.assertEqual(rc, 10, out)
+        self.assertIn("allowed_paths", out)
+
     def test_await_requires_run_id(self):
         self.f.status("start", "F001", "--by", "scheduler")
         rc, out = self.f.status("await", "F001", "--by", "scheduler")

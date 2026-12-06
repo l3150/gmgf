@@ -17,6 +17,10 @@
       "writer": "feature_status / 手工追加"
     },
     {
+      "path": "docs/progress.md",
+      "writer": "feature_status"
+    },
+    {
       "path": "docs/evidence/gates",
       "writer": "gate_evidence"
     },
@@ -33,7 +37,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-06T09:35:08Z",
+  "generated_at": "2026-12-06T10:55:14Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -42,7 +46,12 @@
       "docs/evidence/reviews/**",
       "docs/evidence/guard/**",
       "docs/evidence/audit/**",
-      "*.log"
+      "*.log",
+      "**/*.uid",
+      "demo.avi",
+      "examples/video/**",
+      "**/__pycache__/**",
+      ".pytest_cache/**"
     ],
     "classes": {
       "CONTROLLED_MUTABLE": "只允许规定的状态转换与事务修改",
@@ -68,7 +77,7 @@
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "tools/feature_status.py",
-      "sha256": "fc08a5af5b89f2c25e9f1eed4e7160d40a1b8e03eaf114c1e8263b4a4d928bfe"
+      "sha256": "ce81a739e2df703c4ee60aa0d7cfbd2933ad305684f82d057a872b5a9b8c1b2e"
     },
     {
       "class": "STATIC_PROTECTED",
@@ -161,7 +170,7 @@
       "files": 5,
       "kind": "tree",
       "path": "tools/governance",
-      "sha256": "824ff3659d46754f3c9ad7c340739bd752cbb53c78012656f4da20c1dd431e15"
+      "sha256": "bf5ce9262ea346112ea6eabd24fdba54f611be4174061de38594f08038508309"
     },
     {
       "arms": {
@@ -332,14 +341,14 @@
   ],
   "repo": {
     "branch": "main",
-    "head": "182a768f9ec9ef99d6543fc9a295309ce3498d2d",
+    "head": "0c98b30f4e5c5695bf7561debcaf14af45e502d1",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",
   "schema": "gmgf.guard-manifest/1",
   "self": {
     "path": "tools/governance/check_guard.py",
-    "sha256": "c78c9b3f2690106653f69fa45fa911e84fce89fe56a5b37bed1754f23f53452c"
+    "sha256": "639ee5bec32503895e077c81c0259026f75af91ba5a6a1393a053e83c9502dcd"
   },
   "task_specs": {
     "class": "TASK_FROZEN",

@@ -345,6 +345,11 @@ def build_manifest(repo, old=None):
             "allowed_untracked": [
                 ".godot/**", "docs/evidence/gates/**", "docs/evidence/reviews/**",
                 "docs/evidence/guard/**", "docs/evidence/audit/**", "*.log",
+                # Godot 4.4+ 为每个脚本自动生成 .uid；引擎导入时必然产生，不是人工改动
+                "**/*.uid",
+                # 素材与视频：按用户决定不入库，磁盘保留
+                "demo.avi", "examples/video/**",
+                "**/__pycache__/**", ".pytest_cache/**",
             ],
             "classes": {
                 "STATIC_PROTECTED": "仅专项治理授权可改，改动需重建清单并封印",
@@ -364,6 +369,7 @@ def build_manifest(repo, old=None):
             {"path": "docs/feature-list.json", "writer": "feature_status"},
             {"path": "docs/feature-list-revisions.json", "writer": "feature_status"},
             {"path": "docs/PROJECT_STATUS.md", "writer": "feature_status / 手工追加"},
+            {"path": "docs/progress.md", "writer": "feature_status"},
             {"path": "docs/evidence/gates", "writer": "gate_evidence"},
             {"path": "docs/evidence/reviews", "writer": "reviewer"},
             {"path": "docs/evidence/guard", "writer": "check_guard"},
@@ -630,10 +636,14 @@ def cmd_scope(repo, args, report):
     report["changes"] = len(changes)
 
     allowed_patterns = auth["allowed_paths"]
+    # 受控可变：状态机/证据生成器/检查器自己写的文件，不属于路径授权范围
+    # （docs/feature-list.json、docs/progress.md、docs/evidence/** …），否则任何任务都会被自己的状态记录判成越界
+    man = load_json(os.path.join(repo, MANIFEST_REL)) or {}
+    controlled_globs = [e.get("path", "") for e in man.get("controlled", [])] + ["docs/evidence/**"]
     allowed_hits, violations, controlled = [], [], []
     for status, path, old in changes:
-        if any_glob(path, ["docs/evidence/**"]):
-            controlled.append(path)   # 证据/验收记录的写入由事务负责，不在路径授权范围
+        if any_glob(path, controlled_globs):
+            controlled.append(path)
             continue
         for one in [p for p in (path, old) if p]:
             if any_glob(one, allowed_patterns):
@@ -646,7 +656,6 @@ def cmd_scope(repo, args, report):
                                "why": "符号链接绕过路径检查"})
 
     # 大小写碰撞：与受保护路径仅差大小写
-    man = load_json(os.path.join(repo, MANIFEST_REL)) or {}
     protected_keys = {case_key(e["path"]) for e in man.get("protected", [])}
     for status, path, _old in changes:
         norm = case_key(path)
@@ -881,6 +890,8 @@ def main(argv):
             print("  可信状态 %s" % report["trusted_state"])
         for r in report.get("reasons", [])[:12]:
             print("  ! %s" % r)
+        if report.get("controlled"):
+            print("  受控写入 %d 处（状态机/证据，不在路径授权范围）" % len(report["controlled"]))
         for v in (report.get("violations") or [])[:12]:
             print("  ! [%s] %s —— %s" % (v.get("status", "?"), v.get("path", "?"), v.get("why", "")))
         for pl in (report.get("protected_problems") or [])[:12]:

@@ -51,3 +51,13 @@ python tests/governance/test_status_b.py
 ```
 
 实现者（codex / dsh）只交付候选与报告；`await`、`accept`、正式提交都在调度侧。
+
+## 修订 R3（2026-12-06，F061 首次实战暴露）
+
+| 问题 | 修正 |
+|---|---|
+| `start` 冻结出空 `allowed_paths`（任务 JSON 没写这个字段），实现者跑一轮才发现 | `start` 冻结前读任务 JSON 校验 `allowed_paths` 非空非空串，否则退出 10 |
+| `scope` 把状态机自己写的 `docs/feature-list.json` / `docs/progress.md` 判成越界 | `scope` 按清单 `controlled` 列表放行受控写入并打印「受控写入 N 处」 |
+| Godot 自动生成的 `*.uid`、用户决定不入库的视频被判成「gitignore 藏文件」 | 清单默认 `allowed_untracked` 明确列出 `**/*.uid`、`demo.avi`、`examples/video/**`、`**/__pycache__/**`；其余仍必须显式授权 |
+
+对应测试：`test_start_rejects_missing_allowed_paths`、`test_controlled_state_file_not_violation`、`test_godot_uid_not_violation`（A 29 / B 28 / C 9 全绿）。

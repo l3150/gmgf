@@ -303,6 +303,21 @@ def cmd_start(d, fid, args):
     if miss:
         die(E_STATE, "%s 依赖未完成：%s" % (fid, miss))
 
+    # 冻结前先校验任务定义可执行：没有 allowed_paths 的授权等于什么都没授权，
+    # 让实现者跑一轮才发现，代价是一次实现会话。
+    task_rel = f.get("task") or os.path.join(d.get("meta", {}).get("details_dir", "docs/features/"), fid + ".json")
+    task_path = task_rel if os.path.isabs(task_rel) else os.path.join(ROOT, task_rel)
+    if not os.path.exists(task_path):
+        die(E_STATE, "%s 的任务定义不存在：%s" % (fid, task_rel))
+    with io.open(task_path, encoding="utf-8") as fh:
+        task = json.load(fh)
+    paths = task.get("allowed_paths") or []
+    if not paths:
+        die(E_STATE, "%s 的任务定义缺少 allowed_paths，拒绝冻结空授权（%s）" % (fid, task_rel))
+    bad = [p for p in paths if not isinstance(p, str) or not p.strip()]
+    if bad:
+        die(E_STATE, "%s 的 allowed_paths 含非法条目：%s" % (fid, bad))
+
     p = subprocess.run([sys.executable, CHECKER, "freeze", "--feature", fid,
                         "--by", args.by or "scheduler", "--repo", ROOT],
                        cwd=ROOT, capture_output=True, text=True)

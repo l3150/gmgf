@@ -303,6 +303,19 @@ class GuardScopeTest(unittest.TestCase):
         self.assertEqual(rc, 3, out)
         self.assertIn("gitignore", out)
 
+    def test_controlled_state_file_not_violation(self):
+        """状态机自己写的 docs/feature-list.json 不该被算成越界（真跑 F061 时踩到）。"""
+        self.f.write("docs/feature-list.json", json.dumps({"features": [{"id": "F001", "status": "in_progress"}]}))
+        rc, out = self.scope()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("受控写入", out)
+
+    def test_godot_uid_not_violation(self):
+        """Godot 导入时为每个脚本生成 .uid，被 gitignore 忽略但不是人工改动。"""
+        self.f.write("addons/gmgf/core/x/new.gd.uid", "uid://abc123\n")
+        rc, out = self.scope()
+        self.assertEqual(rc, 0, out)
+
     def test_allowed_untracked_noise_accepted(self):
         self.f.write(".godot/imported/a.bin", "x")
         rc, out = self.scope()

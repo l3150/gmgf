@@ -793,3 +793,9 @@ F060 - 编辑器·面板刷新缓存（不再每次拉起引擎进程）
 ### 2026-12-05T11:42:22Z - F060 验收通过（hermes）
 
 独立复跑 editor_cache 38/0、editor_wiring 74/0、editor_dock 64/0、all 4149/0、compat 10/0。自写探针（已删）实测缓存：注入假读取器后 refresh 两次 = 读 1 次，把 Profile 写成不同大小后第三次 = 读 2 次（正向对照成立）；真路径 push_to 8 面板仍是 Modules 58 / Ordered 3 Services 3，未退化。另写探针验证 F060 依赖的机制确实成立：DirAccess.create_temp 目录在引用释放后 exists=false（无头实测 true→false）。plugin.gd 仍 40 行、改为复用同一个 feed 实例以便缓存跨 filesystem_changed 生效；OS.execute 在 panel_feed 中仅 1 处。未覆盖：编辑器模式（is_editor_hint）下真实子进程路径无法在无头门禁里跑，只能靠注入缝 + 目录自动回收机制验证。
+
+### 2026-12-06T10:37:50Z - F061 开始（授权已冻结，base 0c98b30f4e5c）
+
+### 2026-12-06T10:38:47Z - F061 被打回
+
+原因：改动超出 allowed_paths

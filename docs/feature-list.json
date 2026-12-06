@@ -1,277 +1,261 @@
 {
-  "meta": {
-    "generated_from": [
-      "docs/GMGF-DESIGN-BASELINE.md",
-      "docs/PHASE8-CONTRACT.md",
-      "docs/05-adr/*.md"
-    ],
-    "generated_at": "2026-12-03T12:00:00Z",
-    "total_features": 61,
-    "details_dir": "docs/features/",
-    "revisions_file": "docs/feature-list-revisions.json",
-    "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。"
-  },
   "features": [
     {
-      "id": "F001",
-      "title": "提供框架启动与模块生命周期",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#bootstrap",
       "acceptance_criteria": [
         "5 个模块的 Profile 能启动成功并返回 started 列表",
         "某模块 initialize 失败时已初始化模块被反序清理，started 为空",
         "失败诊断包含模块 ID 与阶段"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "medium",
+      "id": "F001",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#bootstrap",
+      "status": "done",
+      "title": "提供框架启动与模块生命周期"
     },
     {
-      "id": "F002",
-      "title": "提供模块注册与生命周期管理",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#module-manager",
       "acceptance_criteria": [
         "同一 ID 重复注册被拒绝并返回错误码",
         "停用后服务从注册表消失，激活后重新出现"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [
         "F001"
       ],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "small",
+      "id": "F002",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#module-manager",
+      "status": "done",
+      "title": "提供模块注册与生命周期管理"
     },
     {
-      "id": "F003",
-      "title": "提供服务注册与依赖注入",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#service-registry",
       "acceptance_criteria": [
         "解析未注册服务返回 null 并计数",
         "注册同名服务被拒绝"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [
         "F002"
       ],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "medium",
+      "id": "F003",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#service-registry",
+      "status": "done",
+      "title": "提供服务注册与依赖注入"
     },
     {
-      "id": "F004",
-      "title": "提供配置加载与校验",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#config",
       "acceptance_criteria": [
         "字段类型错误一次报出全部问题而非只报第一个",
         "合法配置加载后可直接被宿主使用"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [
         "F001"
       ],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "small",
+      "id": "F004",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#config",
+      "status": "done",
+      "title": "提供配置加载与校验"
     },
     {
-      "id": "F005",
-      "title": "提供领域事件总线",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#event-bus",
       "acceptance_criteria": [
         "发布后订阅者按注册顺序收到且收到同一份数据",
         "取消订阅后不再收到",
         "订阅者抛错被收集为诊断而不是中断其它订阅者"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [
         "F003"
       ],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "medium",
+      "id": "F005",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#event-bus",
+      "status": "done",
+      "title": "提供领域事件总线"
     },
     {
-      "id": "F006",
-      "title": "提供通用状态机（FSM/HFSM/并行/栈）",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#state-machine",
       "acceptance_criteria": [
         "FSM 转换在 tick 后生效且进入/退出顺序正确",
         "HFSM 内层优先，未命中才冒泡父层",
         "并行域互不干扰",
         "栈机器弹出走 resume 且不重复 enter"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [
         "F005"
       ],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "medium",
+      "id": "F006",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#state-machine",
+      "status": "done",
+      "title": "提供通用状态机（FSM/HFSM/并行/栈）"
     },
     {
-      "id": "F007",
-      "title": "提供日志与运行诊断",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#diagnostics",
       "acceptance_criteria": [
         "同一诊断码在不同模块中产生结构相同的记录",
         "诊断可带定位路径"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [
         "F001"
       ],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "small",
+      "id": "F007",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#diagnostics",
+      "status": "done",
+      "title": "提供日志与运行诊断"
     },
     {
-      "id": "F008",
-      "title": "提供数据加载、索引与校验",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#data",
       "acceptance_criteria": [
         "1000 条定义加载后可按 ID 索引命中",
         "缺字段的定义被拒绝且报出文件与字段名"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [
         "F003"
       ],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "medium",
+      "id": "F008",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#data",
+      "status": "done",
+      "title": "提供数据加载、索引与校验"
     },
     {
-      "id": "F009",
-      "title": "提供存档、读档与迁移",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#save",
       "acceptance_criteria": [
         "写入中途失败时旧存档仍可用",
         "低版本存档读入后按模块 migrate 升级"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [
         "F008"
       ],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "medium",
+      "id": "F009",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#save",
+      "status": "done",
+      "title": "提供存档、读档与迁移"
     },
     {
-      "id": "F010",
-      "title": "提供可控随机数与种子",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#random",
       "acceptance_criteria": [
         "同种子两次实例的前 100 次抽样完全一致",
         "快照恢复后序列与快照时刻完全接续",
         "加权选择比例在容差内"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "small",
+      "id": "F010",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#random",
+      "status": "done",
+      "title": "提供可控随机数与种子"
     },
     {
-      "id": "F011",
-      "title": "提供游戏时间与计时器",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#time",
       "acceptance_criteria": [
         "暂停时游戏时间冻结而真实时间继续",
         "2 倍速下推进 1 秒游戏时间增加 2 秒",
         "取消后的计时器不再触发"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "small",
+      "id": "F011",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#time",
+      "status": "done",
+      "title": "提供游戏时间与计时器"
     },
     {
-      "id": "F012",
-      "title": "提供用户设置读写",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#settings",
       "acceptance_criteria": [
         "int 键写入 float 被拒绝且返回错误码",
         "同值重复写入只触发一次变更回调",
         "快照只包含已声明键"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "small",
+      "id": "F012",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#settings",
+      "status": "done",
+      "title": "提供用户设置读写"
     },
     {
-      "id": "F013",
-      "title": "提供对象池",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#pool",
       "acceptance_criteria": [
         "借满容量后继续借返回 null 且不再创建对象",
         "重复归还未归还对象被拒绝",
         "释放时报告未归还数量"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T00:00:00Z",
       "depends_on": [],
-      "completed_at": "2026-12-03T00:00:00Z"
+      "estimated_scope": "small",
+      "id": "F013",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#pool",
+      "status": "done",
+      "title": "提供对象池"
     },
     {
-      "id": "F014",
-      "title": "提供输入映射与绑定",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#input",
       "acceptance_criteria": [
         "两个动作绑定同一键时冲突被报出",
         "死区内输出 0，死区外按归一化公式输出",
         "重绑定到已占用键时行为确定"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T12:50:14Z",
       "depends_on": [],
-      "completed_at": "2026-12-03T12:50:14Z"
+      "estimated_scope": "small",
+      "id": "F014",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#input",
+      "status": "done",
+      "title": "提供输入映射与绑定"
     },
     {
-      "id": "F015",
-      "title": "提供多语言文本查表",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#localization",
       "acceptance_criteria": [
         "当前语言缺键时回退链命中",
         "全链缺键返回键本身且计入缺失列表",
         "占位符替换缺失时保留原样"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T12:50:14Z",
       "depends_on": [],
-      "completed_at": "2026-12-03T12:50:14Z"
+      "estimated_scope": "small",
+      "id": "F015",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#localization",
+      "status": "done",
+      "title": "提供多语言文本查表"
     },
     {
-      "id": "F016",
-      "title": "提供音频播放请求管理",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#audio",
       "acceptance_criteria": [
         "预算满时高优先级抢占低优先级并先 stop 后 play",
         "同优先级不抢占",
         "无 sink 时逻辑照常不崩溃"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T12:50:21Z",
       "depends_on": [],
-      "completed_at": "2026-12-03T12:50:21Z"
+      "estimated_scope": "small",
+      "id": "F016",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#audio",
+      "status": "done",
+      "title": "提供音频播放请求管理"
     },
     {
-      "id": "F017",
-      "title": "提供场景切换流程",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#scene",
       "acceptance_criteria": [
         "完整一次切换的状态序列固定",
         "淡出阶段取消后不会发生场景交换",
         "交换阶段取消被拒绝"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T12:50:21Z",
       "depends_on": [],
-      "completed_at": "2026-12-03T12:50:21Z"
+      "estimated_scope": "small",
+      "id": "F017",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#scene",
+      "status": "done",
+      "title": "提供场景切换流程"
     },
     {
-      "id": "F018",
-      "title": "验证八个服务可在同一宿主中协同",
-      "source": "infrastructure",
       "acceptance_criteria": [
         "宿主启动后 started 数量等于服务模块数",
         "八服务全部可从注册表解析",
         "反序释放后全部解析不到"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T12:50:21Z",
       "depends_on": [
         "F010",
         "F011",
@@ -282,703 +266,704 @@
         "F016",
         "F017"
       ],
-      "completed_at": "2026-12-03T12:50:21Z"
+      "estimated_scope": "medium",
+      "id": "F018",
+      "source": "infrastructure",
+      "status": "done",
+      "title": "验证八个服务可在同一宿主中协同"
     },
     {
-      "id": "F019",
-      "title": "提供操作请求协议",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#command",
       "acceptance_criteria": [
         "命令在提交时被校验，非法命令被拒绝并返回错误码",
         "命令按提交顺序被消费，一次 tick 内不重入",
         "命令携带提交者与目标，可在诊断中还原"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T13:06:29Z",
       "depends_on": [
         "F005"
       ],
-      "completed_at": "2026-12-03T13:06:29Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 2586,
+        "at": "2026-12-03T13:06:19Z",
         "compat": 10,
-        "note": "command 29/0 独立复跑通过",
-        "at": "2026-12-03T13:06:19Z"
-      }
+        "note": "command 29/0 独立复跑通过"
+      },
+      "id": "F019",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#command",
+      "status": "done",
+      "title": "提供操作请求协议"
     },
     {
-      "id": "F020",
-      "title": "提供游戏标签管理",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#tags",
       "acceptance_criteria": [
         "注册重复标签被拒绝",
         "层级标签父级匹配子级",
         "互斥标签不能同时挂载"
       ],
-      "estimated_scope": "small",
-      "status": "done",
-      "depends_on": [],
       "completed_at": "2026-12-03T13:34:29Z",
+      "depends_on": [],
+      "estimated_scope": "small",
       "gate": {
         "all": 2617,
+        "at": "2026-12-03T13:24:17Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T13:24:17Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F020",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#tags",
+      "status": "done",
+      "title": "提供游戏标签管理"
     },
     {
-      "id": "F021",
-      "title": "提供延迟任务与调度",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#scheduler",
       "acceptance_criteria": [
         "延迟任务在时间未到时不被执行",
         "暂停期间已到期任务不执行，恢复后补执行一次",
         "取消后不再执行"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T13:34:29Z",
       "depends_on": [
         "F011"
       ],
-      "completed_at": "2026-12-03T13:34:29Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 2647,
+        "at": "2026-12-03T13:32:54Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T13:32:54Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F021",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#scheduler",
+      "status": "done",
+      "title": "提供延迟任务与调度"
     },
     {
-      "id": "F022",
-      "title": "提供能力声明与匹配",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#capability",
       "acceptance_criteria": [
         "缺少必需能力的 Profile 在启动前被拒绝并列出缺口",
         "可选能力缺失只产生警告不阻断启动"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T13:59:55Z",
       "depends_on": [
         "F020"
       ],
-      "completed_at": "2026-12-03T13:59:55Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 2722,
+        "at": "2026-12-03T13:53:50Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T13:53:50Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F022",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#capability",
+      "status": "done",
+      "title": "提供能力声明与匹配"
     },
     {
-      "id": "F023",
-      "title": "提供属性与修改器",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#attribute",
       "acceptance_criteria": [
         "三种修改器叠加顺序固定且结果可复算",
         "越界写入被拒绝并返回错误码",
         "移除修改器后数值与原始快照完全相等",
         "一次变化只发一条事件，含属性名与新旧值"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T13:43:24Z",
       "depends_on": [
         "F005"
       ],
-      "completed_at": "2026-12-03T13:43:24Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 2692,
+        "at": "2026-12-03T13:41:45Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T13:41:45Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F023",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#attribute",
+      "status": "done",
+      "title": "提供属性与修改器"
     },
     {
-      "id": "F024",
-      "title": "提供生命与死亡状态",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#health",
       "acceptance_criteria": [
         "扣血到 0 时进入死亡且死亡事件只发一次",
         "死亡状态下继续扣血不产生新事件",
         "复活后生命值等于指定值且死亡标记清除"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T14:11:34Z",
       "depends_on": [
         "F023"
       ],
-      "completed_at": "2026-12-03T14:11:34Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 2767,
+        "at": "2026-12-03T14:02:47Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T14:02:47Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F024",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#health",
+      "status": "done",
+      "title": "提供生命与死亡状态"
     },
     {
-      "id": "F025",
-      "title": "提供伤害与战斗结算",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#combat",
       "acceptance_criteria": [
         "同一输入两次结算结果完全一致",
         "结算被拦截时目标生命值不变且返回拦截原因",
         "结算结果事件包含全部阶段中间值"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T14:40:18Z",
       "depends_on": [
         "F023",
         "F024"
       ],
-      "completed_at": "2026-12-03T14:40:18Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 2842,
+        "at": "2026-12-03T14:20:39Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T14:20:39Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F025",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#combat",
+      "status": "done",
+      "title": "提供伤害与战斗结算"
     },
     {
-      "id": "F026",
-      "title": "提供 Buff 与持续效果",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#effect",
       "acceptance_criteria": [
         "同时挂两个同源效果按叠加规则合并而非并存",
         "持续时间到期后自动移除且只触发一次结束事件",
         "暂停时效果剩余时间不减少"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T14:40:18Z",
       "depends_on": [
         "F023",
         "F024"
       ],
-      "completed_at": "2026-12-03T14:40:18Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 2879,
+        "at": "2026-12-03T14:28:46Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T14:28:46Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F026",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#effect",
+      "status": "done",
+      "title": "提供 Buff 与持续效果"
     },
     {
-      "id": "F049",
-      "title": "玩法组件的事件总线可注入",
-      "module": "gameplay.event_bus_injection",
-      "status": "done",
-      "size": "small",
+      "acceptance_criteria": [
+        "attribute/health/combat/effect 四类组件都接受可选的外部总bus 注入，默认行为不变",
+        "注入共享总线后，受伤与死亡事件出现在共享总线上",
+        "未注入时行为与现在完全一致（既有断言不减少）"
+      ],
+      "completed_at": "2026-12-03T15:10:44Z",
       "depends_on": [
         "F023",
         "F024",
         "F025",
         "F026"
       ],
-      "acceptance_criteria": [
-        "attribute/health/combat/effect 四类组件都接受可选的外部总bus 注入，默认行为不变",
-        "注入共享总线后，受伤与死亡事件出现在共享总线上",
-        "未注入时行为与现在完全一致（既有断言不减少）"
-      ],
       "gate": {
         "all": 2948,
+        "at": "2026-12-03T14:51:16Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T14:51:16Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-03T15:10:44Z"
+      "id": "F049",
+      "module": "gameplay.event_bus_injection",
+      "size": "small",
+      "status": "done",
+      "title": "玩法组件的事件总线可注入"
     },
     {
-      "id": "F027",
-      "title": "提供技能与能力释放",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#ability",
       "acceptance_criteria": [
         "冷却中释放被拒绝并返回剩余时间",
         "目标不合法时释放被拒绝且不扣消耗",
         "成功释放后进入冷却并按配置扣除消耗"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T15:10:44Z",
       "depends_on": [
         "F025",
         "F026"
       ],
-      "completed_at": "2026-12-03T15:10:44Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 2985,
+        "at": "2026-12-03T15:01:09Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T15:01:09Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F027",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#ability",
+      "status": "done",
+      "title": "提供技能与能力释放"
     },
     {
-      "id": "F028",
-      "title": "提供回合管理",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#turn",
       "acceptance_criteria": [
         "一轮结束回到首位且轮次计数加一",
         "跳过回合不改变轮次计数",
         "插入行动在当前回合结束后立即执行"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T15:10:44Z",
       "depends_on": [
         "F025"
       ],
-      "completed_at": "2026-12-03T15:10:44Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 3021,
+        "at": "2026-12-03T15:09:00Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T15:09:00Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F028",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#turn",
+      "status": "done",
+      "title": "提供回合管理"
     },
     {
-      "id": "F029",
-      "title": "提供卡牌、牌库与手牌",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#card",
       "acceptance_criteria": [
         "抽牌从牌库顶部取且牌库减少一张",
         "牌库空时抽牌返回空并触发洗牌或失败策略",
         "同种子洗牌顺序完全一致"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T15:38:47Z",
       "depends_on": [
         "F026"
       ],
-      "completed_at": "2026-12-03T15:38:47Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 3058,
+        "at": "2026-12-03T15:18:55Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T15:18:55Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F029",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#card",
+      "status": "done",
+      "title": "提供卡牌、牌库与手牌"
     },
     {
-      "id": "F030",
-      "title": "提供背包与物品容器",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#inventory",
       "acceptance_criteria": [
         "超过容量放入被拒绝并返回原因",
         "同物品堆叠到上限后新占一格",
         "移除不存在的物品被拒绝"
       ],
-      "estimated_scope": "small",
-      "status": "done",
-      "depends_on": [],
       "completed_at": "2026-12-03T14:11:34Z",
+      "depends_on": [],
+      "estimated_scope": "small",
       "gate": {
         "all": 2802,
+        "at": "2026-12-03T14:09:57Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T14:09:57Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F030",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#inventory",
+      "status": "done",
+      "title": "提供背包与物品容器"
     },
     {
-      "id": "F031",
-      "title": "提供装备与装备槽",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#equipment",
       "acceptance_criteria": [
         "类型不符的装备无法穿戴",
         "穿戴后属性按装备加成变化，脱下后完全还原",
         "同槽位替换时旧装备被正确移除"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T14:40:18Z",
       "depends_on": [
         "F023",
         "F030"
       ],
-      "completed_at": "2026-12-03T14:40:18Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 2911,
+        "at": "2026-12-03T14:37:25Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T14:37:25Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F031",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#equipment",
+      "status": "done",
+      "title": "提供装备与装备槽"
     },
     {
-      "id": "F032",
-      "title": "提供经验等级与成长",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#progression",
       "acceptance_criteria": [
         "一次加大量经验连升多级且每级事件各一次",
         "满级后经验不再增加",
         "等级提升带来的属性变化可查"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T15:38:47Z",
       "depends_on": [
         "F023"
       ],
-      "completed_at": "2026-12-03T15:38:47Z",
+      "estimated_scope": "small",
       "gate": {
         "all": 3091,
+        "at": "2026-12-03T15:29:59Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T15:29:59Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F032",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#progression",
+      "status": "done",
+      "title": "提供经验等级与成长"
     },
     {
-      "id": "F033",
-      "title": "提供掉落与奖励",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#loot",
       "acceptance_criteria": [
         "必掉条目一定出现在结果中",
         "同种子两次抽取结果一致",
         "空掉落表返回空列表而不是报错"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T15:38:47Z",
       "depends_on": [
         "F030"
       ],
-      "completed_at": "2026-12-03T15:38:47Z",
+      "estimated_scope": "small",
       "gate": {
         "all": 3123,
+        "at": "2026-12-03T15:37:06Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T15:37:06Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F033",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#loot",
+      "status": "done",
+      "title": "提供掉落与奖励"
     },
     {
-      "id": "F034",
-      "title": "提供货币与支付",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#currency",
       "acceptance_criteria": [
         "余额不足时支付被拒绝且余额不变",
         "多币种支付任一不足则全部回滚",
         "支付成功后余额精确减少"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T19:14:41Z",
       "depends_on": [
         "F030"
       ],
-      "reopen_reason": "all 偶发 1 红：多项不足时首个失败报 beta 而非 alpha。根因 wallet.gd:50 对 Array[StringName] 调 .sort()（StringName 比较按内部驻留顺序，非字典序；探针 SORTED=[gamma,alpha,beta] vs BY_STRING=[alpha,beta,gamma]）。要求：wallet.gd + ability_set.gd:60 改 sort_custom(按 String)；加反序请求断言；加源码扫描禁 StringName 数组直接 .sort()；all 与 currency 都绿。",
+      "estimated_scope": "small",
       "gate": {
         "all": 3288,
+        "at": "2026-12-03T18:49:41Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T18:49:41Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-03T19:14:41Z"
+      "id": "F034",
+      "reopen_reason": "all 偶发 1 红：多项不足时首个失败报 beta 而非 alpha。根因 wallet.gd:50 对 Array[StringName] 调 .sort()（StringName 比较按内部驻留顺序，非字典序；探针 SORTED=[gamma,alpha,beta] vs BY_STRING=[alpha,beta,gamma]）。要求：wallet.gd + ability_set.gd:60 改 sort_custom(按 String)；加反序请求断言；加源码扫描禁 StringName 数组直接 .sort()；all 与 currency 都绿。",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#currency",
+      "status": "done",
+      "title": "提供货币与支付"
     },
     {
-      "id": "F035",
-      "title": "提供任务与条件",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#quest",
       "acceptance_criteria": [
         "目标达成后任务状态自动进入完成",
         "同一事件重复上报不会重复计数",
         "重置后进度归零且状态回到可接取"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T18:42:27Z",
       "depends_on": [
         "F030"
       ],
-      "completed_at": "2026-12-03T18:42:27Z",
+      "estimated_scope": "small",
       "gate": {
         "all": 3194,
+        "at": "2026-12-03T18:25:12Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T18:25:12Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F035",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#quest",
+      "status": "done",
+      "title": "提供任务与条件"
     },
     {
-      "id": "F036",
-      "title": "提供商店与交易",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#shop",
       "acceptance_criteria": [
         "买入后库存减少且货币减少",
         "库存不足时买入被拒绝且货币不变",
         "卖出后库存增加且货币增加"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T18:42:28Z",
       "depends_on": [
         "F034"
       ],
-      "completed_at": "2026-12-03T18:42:28Z",
+      "estimated_scope": "small",
       "gate": {
         "all": 3231,
+        "at": "2026-12-03T18:33:00Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T18:33:00Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F036",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#shop",
+      "status": "done",
+      "title": "提供商店与交易"
     },
     {
-      "id": "F037",
-      "title": "提供对话与分支",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#dialogue",
       "acceptance_criteria": [
         "按选项推进到下一节点",
         "条件不满足的选项不出现",
         "走到结束节点时对话关闭"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T18:42:28Z",
       "depends_on": [
         "F015"
       ],
-      "completed_at": "2026-12-03T18:42:28Z",
+      "estimated_scope": "small",
       "gate": {
         "all": 3264,
+        "at": "2026-12-03T18:40:11Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T18:40:11Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F037",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#dialogue",
+      "status": "done",
+      "title": "提供对话与分支"
     },
     {
-      "id": "F038",
-      "title": "提供制作与配方",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#crafting",
       "acceptance_criteria": [
         "材料充足时产出物品且材料被扣除",
         "材料不足时被拒绝并列出缺口",
         "同一配方连续制作结果一致"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T19:14:41Z",
       "depends_on": [
         "F030"
       ],
-      "completed_at": "2026-12-03T19:14:41Z",
+      "estimated_scope": "small",
       "gate": {
         "all": 3319,
+        "at": "2026-12-03T18:57:59Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T18:57:59Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F038",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#crafting",
+      "status": "done",
+      "title": "提供制作与配方"
     },
     {
-      "id": "F039",
-      "title": "提供生成与波次",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#spawn",
       "acceptance_criteria": [
         "按配置数量生成且不超过上限",
         "波次间隔未到时不再生成",
         "全部波次结束后状态为完成"
       ],
-      "estimated_scope": "small",
-      "status": "done",
-      "depends_on": [],
       "completed_at": "2026-12-03T19:14:41Z",
+      "depends_on": [],
+      "estimated_scope": "small",
       "gate": {
         "all": 3354,
+        "at": "2026-12-03T19:05:55Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T19:05:55Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F039",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#spawn",
+      "status": "done",
+      "title": "提供生成与波次"
     },
     {
-      "id": "F040",
-      "title": "提供成就与统计",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#achievement",
       "acceptance_criteria": [
         "计数累积到阈值时成就解锁且只发一次事件",
         "未达阈值不解锁",
         "统计数据可快照与恢复"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T19:39:13Z",
       "depends_on": [
         "F005"
       ],
-      "completed_at": "2026-12-03T19:39:13Z",
+      "estimated_scope": "small",
       "gate": {
         "all": 3386,
+        "at": "2026-12-03T19:23:29Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T19:23:29Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F040",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#achievement",
+      "status": "done",
+      "title": "提供成就与统计"
     },
     {
-      "id": "F041",
-      "title": "提供阵营与关系",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#faction",
       "acceptance_criteria": [
         "A 对 B 与 B 对 A 的关系值可独立设置",
         "关系值超出范围被钳制",
         "敌对判定随关系值变化"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-03T19:39:13Z",
       "depends_on": [
         "F020"
       ],
-      "completed_at": "2026-12-03T19:39:13Z",
+      "estimated_scope": "small",
       "gate": {
         "all": 3413,
+        "at": "2026-12-03T19:29:45Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T19:29:45Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F041",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#faction",
+      "status": "done",
+      "title": "提供阵营与关系"
     },
     {
-      "id": "F042",
-      "title": "提供 AI 决策基础设施",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#ai",
       "acceptance_criteria": [
         "行为树输入来自感知快照而非直接读世界",
         "节流未到期时不重新决策",
         "决策结果可记录用于回放"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
-      "depends_on": [],
       "completed_at": "2026-12-03T19:39:13Z",
+      "depends_on": [],
+      "estimated_scope": "medium",
       "gate": {
         "all": 3441,
+        "at": "2026-12-03T19:37:39Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T19:37:39Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F042",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#ai",
+      "status": "done",
+      "title": "提供 AI 决策基础设施"
     },
     {
-      "id": "F043",
-      "title": "提供卡牌玩法扩展包",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#cardkit",
       "acceptance_criteria": [
         "装载 CardKit 后能完成抽牌-出牌-结算一轮",
         "不装载 CardKit 时核心与其它模块不受影响"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T20:06:51Z",
       "depends_on": [
         "F029",
         "F028",
         "F026",
         "F027"
       ],
-      "completed_at": "2026-12-03T20:06:51Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 3475,
+        "at": "2026-12-03T19:49:34Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T19:49:34Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F043",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#cardkit",
+      "status": "done",
+      "title": "提供卡牌玩法扩展包"
     },
     {
-      "id": "F044",
-      "title": "提供 RPG 玩法扩展包",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#rpgkit",
       "acceptance_criteria": [
         "装载 RPGKit 后能完成穿戴-升级-交付任务一条链",
         "卸载后相关服务全部解析不到"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T20:06:51Z",
       "depends_on": [
         "F031",
         "F027",
         "F035",
         "F032"
       ],
-      "completed_at": "2026-12-03T20:06:51Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 3505,
+        "at": "2026-12-03T19:57:22Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T19:57:22Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F044",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#rpgkit",
+      "status": "done",
+      "title": "提供 RPG 玩法扩展包"
     },
     {
-      "id": "F045",
-      "title": "提供 Roguelike 玩法扩展包",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#roguelikekit",
       "acceptance_criteria": [
         "一局可完成：进入、若干房间奖励、结算",
         "局内成长在结算时按规则转为局外资源"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T20:35:36Z",
       "depends_on": [
         "F039",
         "F029",
         "F033",
         "F043"
       ],
-      "completed_at": "2026-12-03T20:35:36Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 3561,
+        "at": "2026-12-03T20:15:47Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T20:15:47Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F045",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#roguelikekit",
+      "status": "done",
+      "title": "提供 Roguelike 玩法扩展包"
     },
     {
-      "id": "F046",
-      "title": "提供生存玩法扩展包",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#survivalkit",
       "acceptance_criteria": [
         "饥饿值随时间下降且归零产生后果",
         "采集与制作串成一条可用链"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T20:06:51Z",
       "depends_on": [
         "F030",
         "F038",
         "F039"
       ],
-      "completed_at": "2026-12-03T20:06:51Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 3536,
+        "at": "2026-12-03T20:05:12Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T20:05:12Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F046",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#survivalkit",
+      "status": "done",
+      "title": "提供生存玩法扩展包"
     },
     {
-      "id": "F047",
-      "title": "提供修炼玩法扩展包",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#cultivationkit",
       "acceptance_criteria": [
         "修炼累积到阈值可突破，突破失败有明确后果",
         "功法与灵根对属性修正可查"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T20:35:36Z",
       "depends_on": [
         "F032",
         "F023",
         "F027"
       ],
-      "completed_at": "2026-12-03T20:35:36Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 3596,
+        "at": "2026-12-03T20:24:54Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T20:24:54Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F047",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#cultivationkit",
+      "status": "done",
+      "title": "提供修炼玩法扩展包"
     },
     {
-      "id": "F048",
-      "title": "提供策略玩法扩展包",
-      "source": "docs/GMGF-DESIGN-BASELINE.md#strategykit",
       "acceptance_criteria": [
         "单位移动受行动点约束",
         "寻路结果与阻挡一致"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-03T20:35:36Z",
       "depends_on": [
         "F028",
         "F039",
         "F042"
       ],
-      "completed_at": "2026-12-03T20:35:36Z",
+      "estimated_scope": "medium",
       "gate": {
         "all": 3633,
+        "at": "2026-12-03T20:34:01Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-03T20:34:01Z"
-      }
+        "note": "自动门禁通过，待 Hermes 独立复核"
+      },
+      "id": "F048",
+      "source": "docs/GMGF-DESIGN-BASELINE.md#strategykit",
+      "status": "done",
+      "title": "提供策略玩法扩展包"
     },
     {
-      "id": "F051",
-      "title": "CardKit 支持按参与者抽牌（draw_for）",
-      "source": "docs/features/F051.json",
       "acceptance_criteria": [
         "draw_for(玩家) 从该参与者牌库顶部取牌并入手牌，不影响另一参与者",
         "draw_for(未知参与者) 返回 null 且不改变任何人的手牌",
@@ -989,23 +974,23 @@
         "同一随机种子下，双方开局各发 5 张的结果可复现",
         "宿主可在不推进回合的情况下完成双方发牌（打印 round/current 与双方手牌数）"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-04T13:52:30Z",
       "depends_on": [
         "F043"
       ],
+      "estimated_scope": "small",
       "gate": {
         "all": 3662,
+        "at": "2026-12-04T13:50:34Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-04T13:50:34Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-04T13:52:30Z"
+      "id": "F051",
+      "source": "docs/features/F051.json",
+      "status": "done",
+      "title": "CardKit 支持按参与者抽牌（draw_for）"
     },
     {
-      "id": "F050",
-      "title": "最小可玩卡牌 demo（cardkit 装配，零美术）",
-      "source": "docs/features/F050-SPEC.md",
       "acceptance_criteria": [
         "同一种子两次运行战报逐条相同（确定性）",
         "出牌扣能量、手牌减一、卡进弃牌堆",
@@ -1020,8 +1005,7 @@
         "三张截图互异且非空白",
         "addons 零改动；all 3633 起至少 +20；compat 绿"
       ],
-      "estimated_scope": "large",
-      "status": "done",
+      "completed_at": "2026-12-04T14:14:16Z",
       "depends_on": [
         "F043",
         "F024",
@@ -1031,18 +1015,19 @@
         "F029",
         "F051"
       ],
+      "estimated_scope": "large",
       "gate": {
         "all": 3737,
+        "at": "2026-12-04T14:11:04Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-04T14:11:04Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-04T14:14:16Z"
+      "id": "F050",
+      "source": "docs/features/F050-SPEC.md",
+      "status": "done",
+      "title": "最小可玩卡牌 demo（cardkit 装配，零美术）"
     },
     {
-      "id": "F052",
-      "title": "health 支持治疗（heal）",
-      "source": "docs/features/F052.json",
       "acceptance_criteria": [
         "heal 按给定值回血并发布一次 HEALTH_CHANGED（载荷含 old/current/max 与 source_id）",
         "治疗超过上限时裁剪到上限，事件只发一次",
@@ -1057,18 +1042,18 @@
         "demo 改为调用 health.heal，删掉「销毁重建组件」的绕过路径，carddemo 套件仍全绿",
         "addons 改动仅限 gameplay/health/**；all 3737 起至少 +20；compat 绿"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-04T14:30:39Z",
       "depends_on": [
         "F024",
         "F050"
       ],
-      "completed_at": "2026-12-04T14:30:39Z"
+      "estimated_scope": "medium",
+      "id": "F052",
+      "source": "docs/features/F052.json",
+      "status": "done",
+      "title": "health 支持治疗（heal）"
     },
     {
-      "id": "F053",
-      "title": "编辑器·模块浏览（catalog 双向比对）",
-      "source": "docs/features/F053.json",
       "acceptance_criteria": [
         "scan() 解析 MODULE_INDEX.md 的表格，得到 id/阶段/路径三类信息，条数与文档表格行数一致（打印真实条数）",
         "造「只在文档里」的样本：文档列了但磁盘没有 → doc_only 报出该 id",
@@ -1085,15 +1070,15 @@
         "suite editor_catalog 全绿且断言数 ≥22（打印真实条数）",
         "all ≥ 上一个 Feature 的 baseline + 20；compat 10/0 保持绿"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-05T10:08:20Z",
       "depends_on": [],
-      "completed_at": "2026-12-05T10:08:20Z"
+      "estimated_scope": "medium",
+      "id": "F053",
+      "source": "docs/features/F053.json",
+      "status": "done",
+      "title": "编辑器·模块浏览（catalog 双向比对）"
     },
     {
-      "id": "F054",
-      "title": "编辑器·模块安装与配置编辑（Profile 读写）",
-      "source": "docs/features/F054.json",
       "acceptance_criteria": [
         "open() 读 examples/card_demo/profile.tres（只读）→ module_ids() 非空（打印真实模块数与首个 id）",
         "install_module() 后 module_ids() 含新 id；重复 install 返回 ERR_ALREADY_EXISTS 且不产生副本",
@@ -1112,23 +1097,23 @@
         "suite editor_profile 全绿且断言数 ≥24",
         "all ≥ baseline + 20；compat 绿"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-05T10:45:15Z",
       "depends_on": [
         "F053"
       ],
+      "estimated_scope": "medium",
       "gate": {
         "all": 3836,
+        "at": "2026-12-05T10:16:36Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-05T10:16:36Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-05T10:45:15Z"
+      "id": "F054",
+      "source": "docs/features/F054.json",
+      "status": "done",
+      "title": "编辑器·模块安装与配置编辑（Profile 读写）"
     },
     {
-      "id": "F055",
-      "title": "编辑器·项目装配与依赖图",
-      "source": "docs/features/F055.json",
       "acceptance_criteria": [
         "assemble() 对真实 profile 返回 ok=true，ordered 长度等于启用模块数（打印真实值）",
         "ordered 与 GmgfDependency.plan() 的 ordered 逐项相同（不许自己另算一遍顺序）",
@@ -1148,23 +1133,23 @@
         "suite editor_graph 全绿且断言数 ≥22",
         "all ≥ baseline + 20；compat 绿"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-05T10:45:16Z",
       "depends_on": [
         "F053"
       ],
+      "estimated_scope": "medium",
       "gate": {
         "all": 3879,
+        "at": "2026-12-05T10:25:09Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-05T10:25:09Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-05T10:45:16Z"
+      "id": "F055",
+      "source": "docs/features/F055.json",
+      "status": "done",
+      "title": "编辑器·项目装配与依赖图"
     },
     {
-      "id": "F056",
-      "title": "编辑器·事件监控与状态机监控",
-      "source": "docs/features/F056.json",
       "acceptance_criteria": [
         "event_feed 内部必须复用 GmgfInspectorModel（源码扫描出现该类型；不许自己再写一个环形缓冲）",
         "record() 后 entries() 增长，topic_counts() 计数正确（打印各 topic 次数）",
@@ -1185,21 +1170,21 @@
         "suite editor_feed 全绿且断言数 ≥24",
         "all ≥ baseline + 20；compat 绿"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-05T10:45:16Z",
       "depends_on": [],
+      "estimated_scope": "medium",
       "gate": {
         "all": 3931,
+        "at": "2026-12-05T10:34:46Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-05T10:34:46Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-05T10:45:16Z"
+      "id": "F056",
+      "source": "docs/features/F056.json",
+      "status": "done",
+      "title": "编辑器·事件监控与状态机监控"
     },
     {
-      "id": "F057",
-      "title": "编辑器·数据验证（schema 校验）",
-      "source": "docs/features/F057.json",
       "acceptance_criteria": [
         "坏语法 JSON → check_file 返回 ok=false 且 problems 含行号（正向对照，文件内容写进断言消息）",
         "缺必填字段 → problems 报出字段名",
@@ -1215,21 +1200,21 @@
         "suite editor_data 全绿且断言数 ≥20",
         "all ≥ baseline + 20；compat 绿"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-05T10:45:16Z",
       "depends_on": [],
+      "estimated_scope": "medium",
       "gate": {
         "all": 3973,
+        "at": "2026-12-05T10:42:52Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-05T10:42:52Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-05T10:45:16Z"
+      "id": "F057",
+      "source": "docs/features/F057.json",
+      "status": "done",
+      "title": "编辑器·数据验证（schema 校验）"
     },
     {
-      "id": "F058",
-      "title": "编辑器·8 个面板 + 插件注册 + 截图",
-      "source": "docs/features/F058.json",
       "acceptance_criteria": [
         "8 个 dock 类都能在 headless 下实例化，各自至少 3 个子节点（打印每类的子节点数）",
         "每个 dock 的 refresh(model) 后，Label 文本包含 model 的真实数字（8 个 dock 逐个断言）",
@@ -1246,8 +1231,7 @@
         "suite editor_dock 全绿且断言数 ≥24",
         "all ≥ baseline + 20；compat 绿"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-05T11:02:35Z",
       "depends_on": [
         "F053",
         "F054",
@@ -1255,18 +1239,19 @@
         "F056",
         "F057"
       ],
+      "estimated_scope": "medium",
       "gate": {
         "all": 4037,
+        "at": "2026-12-05T10:56:44Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-05T10:56:44Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-05T11:02:35Z"
+      "id": "F058",
+      "source": "docs/features/F058.json",
+      "status": "done",
+      "title": "编辑器·8 个面板 + 插件注册 + 截图"
     },
     {
-      "id": "F059",
-      "title": "编辑器·把 8 个面板接到真实工程数据",
-      "source": "docs/features/F059.json",
       "acceptance_criteria": [
         "section() 的键集合恰好是 catalog/install/assembly/config/graph/events/fsm/data（多一个少一个都红）",
         "临时 Profile 上 refresh() 跑通：装配 ordered 与 GmgfDependency.plan() 拓扑序逐项相同",
@@ -1289,23 +1274,23 @@
         "suite editor_wiring 全绿且断言数 ≥20",
         "all ≥ baseline + 20；compat 绿"
       ],
-      "estimated_scope": "medium",
-      "status": "done",
+      "completed_at": "2026-12-05T11:28:09Z",
       "depends_on": [
         "F058"
       ],
+      "estimated_scope": "medium",
       "gate": {
         "all": 4111,
+        "at": "2026-12-05T11:25:16Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-05T11:25:16Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-05T11:28:09Z"
+      "id": "F059",
+      "source": "docs/features/F059.json",
+      "status": "done",
+      "title": "编辑器·把 8 个面板接到真实工程数据"
     },
     {
-      "id": "F060",
-      "title": "编辑器·面板刷新缓存（不再每次拉起引擎进程）",
-      "source": "docs/features/F060.json",
       "acceptance_criteria": [
         "连续两次 refresh（Profile 未改）→ read_count()==1，注入的假读取器只被调用 1 次",
         "正向对照：把测试 Profile 重写成不同大小/内容后第三次 refresh → read_count()==2",
@@ -1324,27 +1309,45 @@
         "suite editor_cache 全绿且 ≥18 条",
         "all ≥ 4111 + 20；compat 绿"
       ],
-      "estimated_scope": "small",
-      "status": "done",
+      "completed_at": "2026-12-05T11:42:22Z",
       "depends_on": [
         "F059"
       ],
+      "estimated_scope": "small",
       "gate": {
         "all": 4149,
+        "at": "2026-12-05T11:38:45Z",
         "compat": 10,
-        "note": "自动门禁通过，待 Hermes 独立复核",
-        "at": "2026-12-05T11:38:45Z"
+        "note": "自动门禁通过，待 Hermes 独立复核"
       },
-      "completed_at": "2026-12-05T11:42:22Z"
+      "id": "F060",
+      "source": "docs/features/F060.json",
+      "status": "done",
+      "title": "编辑器·面板刷新缓存（不再每次拉起引擎进程）"
     },
     {
-      "id": "F061",
-      "title": "分层依赖扫描（符号级，不是字符串 grep）",
-      "status": "pending",
-      "depends_on": [],
+      "base_commit": "0c98b30f4e5c5695bf7561debcaf14af45e502d1",
+      "candidate_base_digest": "2ed070b4edfe7c29e5b766f5cf29c38134f1ad578ad3f39a48e010e1050c4877",
       "completed_at": null,
+      "depends_on": [],
+      "id": "F061",
       "spec": "docs/features/F061-SPEC.md",
-      "task": "docs/features/F061.json"
+      "started_at": "2026-12-06T10:37:50Z",
+      "status": "pending",
+      "task": "docs/features/F061.json",
+      "title": "分层依赖扫描（符号级，不是字符串 grep）"
     }
-  ]
+  ],
+  "meta": {
+    "details_dir": "docs/features/",
+    "generated_at": "2026-12-03T12:00:00Z",
+    "generated_from": [
+      "docs/GMGF-DESIGN-BASELINE.md",
+      "docs/PHASE8-CONTRACT.md",
+      "docs/05-adr/*.md"
+    ],
+    "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。",
+    "revisions_file": "docs/feature-list-revisions.json",
+    "total_features": 61
+  }
 }
