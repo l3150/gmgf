@@ -1,0 +1,23 @@
+[
+  {
+    "from": "res://addons/gmgf/core/data/loader/data_loader.gd",
+    "line": 44,
+    "kind": "dynamic_load",
+    "detail": "ResourceLoader.load(path)",
+    "reason": "The shared data loader reads the resource path supplied by its caller after checking the extension and resource existence."
+  },
+  {
+    "from": "res://addons/gmgf/editor/panel_feed.gd",
+    "line": 248,
+    "kind": "dynamic_load",
+    "detail": "ResourceLoader.load(path)",
+    "reason": "The declaration reader opens the configured profile path, which is supplied at runtime."
+  },
+  {
+    "from": "res://addons/gmgf/editor/profile_editor_model.gd",
+    "line": 12,
+    "kind": "dynamic_load",
+    "detail": "ResourceLoader.load(path)",
+    "reason": "The editor opens the profile selected by the caller and checks that it loads as GmgfProfile."
+  }
+]

@@ -31,3 +31,11 @@
 | `gameplay.card`、`gameplay.turn` | 由宿主负责卡牌与回合的调用次序 | 后续候选，分别确认领域职责 |
 
 其他候选见[能力索引](../04-modules/MODULE_INDEX.md)。候选边需要在对应模块实现前由任务包确认。
+
+## F061 源码依赖扫描
+
+分析工具的 `DependencyScanner.scan(sources)` 接受以 `res://` 路径为键、源码文本为值的字典，返回 `edges`、`unresolved` 和 `stats`。边记录起止路径、形态、起点行号、两端分层和矩阵判定。资源二跳以被引用的 `.tres` 为起点，行号指向该资源内声明外部路径的位置。[扫描器](../../tools/analysis/dependency_scanner.gd) · [F061 规格与分层矩阵](../features/F061-SPEC.md)
+
+从仓库根执行 `godot --headless --path . -s res://tools/analysis/scan_repo.gd`。入口报告 `addons/**/*.gd` 和这些脚本引用的 `.tres`，并读取样例、测试与工具的类声明以解析跨层引用。现有 `plugin.gd` 属于编辑器层，`addons/gmgf/debug/` 属于核心诊断。JSON 报告包含扫描耗时、违规诊断、读盘错误和未获白名单匹配的条目。出现任一违规、读盘错误或未获匹配的条目时退出 1。[无头入口](../../tools/analysis/scan_repo.gd)
+
+白名单按文件、行号、种类和细节匹配，每项须有理由。扫描范围限于规格定义的语法和一层外部资源声明。运行时路径与 `uid://` 引用进入 `unresolved`，原生基类识别使用扫描器内的类型白名单。[白名单](../../tools/analysis/unresolved_allowlist.json)

@@ -1326,14 +1326,14 @@
       "title": "编辑器·面板刷新缓存（不再每次拉起引擎进程）"
     },
     {
-      "base_commit": "0c98b30f4e5c5695bf7561debcaf14af45e502d1",
-      "candidate_base_digest": "2ed070b4edfe7c29e5b766f5cf29c38134f1ad578ad3f39a48e010e1050c4877",
+      "base_commit": "70378fd84d31f810edadc010270d7056b6e2bc0f",
+      "candidate_base_digest": "78713aeffe1a0cfa1edf0b187e75df4f5e025240b87348979a3c51fb2bae858a",
       "completed_at": null,
       "depends_on": [],
       "id": "F061",
       "spec": "docs/features/F061-SPEC.md",
-      "started_at": "2026-12-06T10:37:50Z",
-      "status": "pending",
+      "started_at": "2026-12-06T11:08:00Z",
+      "status": "in_progress",
       "task": "docs/features/F061.json",
       "title": "分层依赖扫描（符号级，不是字符串 grep）"
     }

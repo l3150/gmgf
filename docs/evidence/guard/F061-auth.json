@@ -1,0 +1,20 @@
+{
+  "allowed_paths": [
+    "tools/analysis/**",
+    "tests/unit/governance/**",
+    "tests/run.gd",
+    "docs/**"
+  ],
+  "base_commit": "70378fd84d31f810edadc010270d7056b6e2bc0f",
+  "feature": "F061",
+  "frozen_at": "2026-12-06T11:08:00Z",
+  "frozen_by": "scheduler",
+  "guard_manifest_sha256": "cbe6348c9283d53ecfc4930d361fba887a29e27936656b48e892a50c61d91a70",
+  "rule_version": "G-001A/2",
+  "schema": "gmgf.task-authorization/1",
+  "spec_digest": "466146691fc6a3486957362dfc7b61d3be1d50a9be768794afdf15930e695090",
+  "spec_files": [
+    "docs/features/F061.json",
+    "docs/features/F061-SPEC.md"
+  ]
+}
