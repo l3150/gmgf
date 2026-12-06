@@ -14,6 +14,8 @@
 | `refresh_maximum(source_id: StringName) -> Error` | 上限属性变化后由调用方显式同步。上限降低时裁剪当前值，上升时保留当前值。当前值随裁剪降至零时进入死亡。 |
 | `subscribe(event_name: StringName, callback: Callable) -> int`、`unsubscribe(token: int) -> bool` | 同步接收一个 `GmgfEvent`，按只读契约消费。订阅失败返回 `0`。令牌作用域为当前组件，退订返回令牌是否存在。 |
 | `dispose() -> Error` | 永久关闭并释放属性引用、总线引用与自身订阅。可重复调用。属性集的生命周期由其所有者管理。 |
+| `verify(expected: float) -> Dictionary` | 只读一致性检查：用调用方算出的期望值核对权威值，精确比较（`==`）。返回 `{"ok", "expected", "actual", "mismatch_total"}`。不改状态、不发事件。未配置或已释放时 `ok=false`、`actual=NAN`，且不计入累计次数。 [F063](../../../../docs/features/F063-SPEC.md) |
+| `mismatch_total() -> int` | 累计发现的期望值与权威值不一致次数。只读、单调增，释放后保留历史值。 |
 
 无效属性绑定、扣血量或治疗量返回 `ERR_INVALID_PARAMETER`。找不到上限属性或属性集已关闭时，配置或同步返回 `ERR_DOES_NOT_EXIST`。数值越界返回 `ERR_PARAMETER_RANGE_ERROR`，重复配置或存活时复活返回 `ERR_ALREADY_IN_USE`。未配置时写入返回 `ERR_UNCONFIGURED`，释放后配置和写入返回 `ERR_UNAVAILABLE`。通知期间重入配置、写入或释放返回 `ERR_BUSY`。拒绝的操作保留已有状态和事件计数。
 
@@ -25,8 +27,27 @@
 
 F024 新增组件级 API 和事件。既有属性、存档和宿主装配契约兼容。组件的初值和上限属性 ID 由调用方显式提供。
 
+## 只读消费者 `GmgfHealthReader`（F063）
+
+`GmgfHealthReader extends RefCounted` 是只读消费者：`bind(health, bus)` 建立一次 `HEALTH_CHANGED` 订阅，之后只用 `_last` 缓存最近一次事件携带的值，**没有任何写入权威的路径**（不出现 `_health =` / `set_health`）。
+
+| 接口 | 行为 |
+|---|---|
+| `bind(health: GmgfHealthComponent, bus: GmgfEventBus) -> Error` | 绑定权威与总线各一次。重复绑定返回 `ERR_ALREADY_IN_USE`，空参数返回 `ERR_INVALID_PARAMETER`，总线已关闭返回 `ERR_UNAVAILABLE`。绑定本身不读取权威当前值。 |
+| `read() -> float` | 最近一次 `HEALTH_CHANGED` 的 `current_health`。未收到事件、未绑定或已释放时返回 `NAN`。 |
+| `received_count() -> int` | 累计收到的事件条数。只增不减，`dispose()` 后保留历史值。 |
+| `snapshot() -> Dictionary` | 缓存副本 `{"health", "max", "received"}`。 |
+| `dispose() -> Error` | 退订并清空缓存值，保留计数。可重复调用。 |
+
+订阅按总线上的 `HEALTH_CHANGED` 主题接收（health 的发布者 ID 未对外暴露，无法按发布者过滤）。因此一个 reader 只应服务一条权威事件流：共享同一条总线的多个实体应各自持有独立总线或独立 reader。
+
+数据所有权由 `health_ownership` 套件验证：全仓静态扫描确认 `_health` 的写入点只在 `health_component.gd`；测试侧用 attribute 的公开只读接口（`get_value` / `explain`）独立重算 `clamp(health, 0, max_health)`；组合场景确认 `current_health()` / `reader.read()` / 事件载荷三者同帧一致。6 条反向对照分别证明上述断言不是恒真：夹具文本让扫描器报错、恒 `ok` 的 `verify()` 子类让篡改检测失效、读缓存的「重算」在权威释放后失效、回调里回写权威的 reader 让只读断言失效、复用同一个字典发布让载荷独立断言失效。
+
+
 ## 验收入口
 
 `health` 套件的 F024-A1 至 A3 打印归零、死后静默和精确复活的实测状态及事件。套件同时检查属性上限同步和释放前后引用。
 
 `health_heal` 套件的 F052-A1 至 A12 打印治疗值、既有事件载荷、重入结果、上限变化、扣血与治疗的交替序列，以及卡牌 Demo 原组件身份与订阅所见结果。
+
+`health_ownership` 套件的 F063-A1 至 C25 打印唯一写入者扫描、可重算、组合一致与 6 条反向对照的实测结果。

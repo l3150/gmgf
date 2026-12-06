@@ -1,0 +1,20 @@
+{
+  "allowed_paths": [
+    "addons/gmgf/gameplay/health/**",
+    "tests/unit/health/**",
+    "tests/run.gd",
+    "docs/**"
+  ],
+  "base_commit": "44f6f2f560ffc7249fc624efcb1a3ef6c566a9c8",
+  "feature": "F063",
+  "frozen_at": "2026-12-06T11:58:25Z",
+  "frozen_by": "scheduler",
+  "guard_manifest_sha256": "4d54fb9d2d16a700c4fde8a45ab1b71a0c8fe49f2c27e1aafb0681f6a321600a",
+  "rule_version": "G-001A/2",
+  "schema": "gmgf.task-authorization/1",
+  "spec_digest": "d025225c3eb729ae74bec1888ec6171f54e41652194bc9b784d0818a5ff15b2b",
+  "spec_files": [
+    "docs/features/F063.json",
+    "docs/features/F063-SPEC.md"
+  ]
+}

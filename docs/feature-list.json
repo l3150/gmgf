@@ -1364,15 +1364,18 @@
       "tx_id": "tx-F062-79788b84cf9c"
     },
     {
-      "id": "F063",
-      "title": "数据所有权（组合场景，不是通知顺序）",
-      "status": "pending",
+      "base_commit": "44f6f2f560ffc7249fc624efcb1a3ef6c566a9c8",
+      "candidate_base_digest": "4afbb14042e419b53a4b405776b5ce80aea11ec240f55c5c38f74fd59a1e8e7e",
       "depends_on": [
         "F052",
         "F062"
       ],
+      "id": "F063",
       "spec": "docs/features/F063-SPEC.md",
-      "task": "docs/features/F063.json"
+      "started_at": "2026-12-06T11:58:25Z",
+      "status": "in_progress",
+      "task": "docs/features/F063.json",
+      "title": "数据所有权（组合场景，不是通知顺序）"
     }
   ],
   "meta": {

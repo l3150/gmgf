@@ -13,6 +13,7 @@ var _health: float = NAN
 var _maximum_health: float = NAN
 var _events: ComponentEvents = ComponentEvents.new()
 var _notifying: bool = false
+var _mismatch_total: int = 0
 
 
 ## 在首次组件订阅前绑定一次外部总线。总线由调用方管理。
@@ -56,6 +57,24 @@ func maximum_health() -> float:
 
 func is_dead() -> bool:
 	return _health == 0.0
+
+
+## 用调用方算出的期望值核对权威值。只读：不改状态、不发事件。
+## 返回 {"ok": bool, "expected": float, "actual": float, "mismatch_total": int}。
+## 不一致时 mismatch_total 自增（单调），作为「影子写入」的检测证据。
+func verify(expected: float) -> Dictionary:
+	if _attributes == null or is_nan(_health):
+		return {"ok": false, "expected": expected, "actual": NAN, "mismatch_total": _mismatch_total}
+	var actual: float = _health
+	var matched: bool = expected == actual
+	if not matched:
+		_mismatch_total += 1
+	return {"ok": matched, "expected": expected, "actual": actual, "mismatch_total": _mismatch_total}
+
+
+## 累计发现的期望值与权威值不一致次数。只读、单调增，释放后保留历史值。
+func mismatch_total() -> int:
+	return _mismatch_total
 
 
 ## 应用已经确定的非负扣血量。死亡状态下合法扣血保持静默。
