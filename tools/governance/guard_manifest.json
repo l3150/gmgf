@@ -33,7 +33,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-06T09:29:49Z",
+  "generated_at": "2026-12-06T09:35:08Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -92,13 +92,13 @@
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "docs/02-standards/ENGINEERING_STANDARD.md",
-      "sha256": "498309b7f4e946b1e3f3df7d8f8856f8ec9b2d7884f0ba46479113be18d223f5"
+      "sha256": "7fd2eb779793c70e8f5679daccfd93d767adb1ded1f4c00892db07692ea82775"
     },
     {
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "docs/02-standards/TESTING_STANDARD.md",
-      "sha256": "2e2ba67b43573dd468a871ec9e83415b9c2763b0e13cae0f124bb1d995f5e937"
+      "sha256": "b7bd0b6e3f75dd8dfc1a6da85c77297c646c341112c2270552c88b2de92f223a"
     },
     {
       "class": "STATIC_PROTECTED",
@@ -332,7 +332,7 @@
   ],
   "repo": {
     "branch": "main",
-    "head": "e74252de4149898a92a843f60e2cbf5a5732f0ae",
+    "head": "182a768f9ec9ef99d6543fc9a295309ce3498d2d",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",

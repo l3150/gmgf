@@ -1,0 +1,36 @@
+{
+  "schema": "gmgf.evidence-compare/1",
+  "at": "2026-12-06T09:40:00Z",
+  "local": {
+    "run_id": "20261206e-g001c-0cd97db",
+    "path": "docs/evidence/gates/G-001C/20261206e-g001c-0cd97db/evidence.json"
+  },
+  "ci": {
+    "run_id": "20261206T093234Z-ci-182a768",
+    "workflow_run": 47633615487
+  },
+  "result": "COMPARE OK",
+  "checked": [
+    "candidate_content_digest",
+    "policy_version",
+    "checker_version",
+    "engine",
+    "commands",
+    "gate_exit",
+    "import_exit",
+    "all_exit",
+    "compat_exit",
+    "summary_lines"
+  ],
+  "candidate_content_digest": "db578a2a5ed072fe796dbb8ac99ca8a4055a4aa9951b35e4a732b3feae5eb617",
+  "policy_version": "G-001B/1",
+  "engine": "4.5.stable.official.876b29033",
+  "summary_lines": {
+    "all": [
+      "SUMMARY suite=all pass=4149 fail=0 skip=0"
+    ],
+    "compat": [
+      "SUMMARY suite=compat pass=10 fail=0 skip=0"
+    ]
+  }
+}

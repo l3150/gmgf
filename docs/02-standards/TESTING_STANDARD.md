@@ -25,6 +25,18 @@
 套件名以 `tests/run.gd` 的注册表为准；聚合套件是 `all`，兼容套件是 `compat`（**不是** `compatibility`）。
 历史文档里出现的 `probe`、`assembly`、`lifecycle`、`demo` 是早期套件名，不代表当前注册表。目录路径以仓库根解析。运行完检查 `$LASTEXITCODE`、用例数量与错误输出，失败、零用例、未知套件、初始化错误或超时均判失败。预期拒绝用例验证具体错误，故意失败探针以独立执行参数验证退出码 1，正常用例返回 0。集成 runner 为生命周期用例使用独立夹具或重置所有者，避免顺序依赖。用例日志标明套件和失败点。
 
+## 验收证据（G-001C，ACTIVE）
+
+`bash tools/gate.sh` 仍是**给人看的一键门禁**，行为不变。验收用的证据由独立方生成，不由实现者提供：
+
+```bash
+python tools/governance/gate_evidence.py produce --feature <FID> --runner-id <谁跑的>
+python tools/governance/gate_evidence.py compare --local <本地 evidence.json> --ci <CI artifact evidence.json>
+```
+
+证据落在 `docs/evidence/gates/<FID>/<run_id>/`：`evidence.json`（入 Git）+ 原始日志（不入 Git，本机归档与 CI artifact 保留）。
+实现者交付的测试报告**只作参考**：数字以证据里的 `SUMMARY` 原文为准，且必须来自独立运行。
+
 ## 兼容与性能
 
 记录引擎完整版本、系统、工件标识、命令、退出码及证据位置。P1-05 的兼容用例从隔离目录启动新 Godot 进程并捕获子进程退出码，内部设超时且由调用方保存诊断。后续对公共签名、事件、内容或存档结构变更补回归夹具。常规开发测试覆盖受影响的路径，合入后聚合运行。从旧版本迁移的测试和性能基准随真实消费者引入。

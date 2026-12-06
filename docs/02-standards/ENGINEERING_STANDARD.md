@@ -127,15 +127,15 @@
 - `gitignore` 不等于授权：被忽略的路径也必须显式列入允许清单。
 - 清单自身、封印文件、检查器都是治理对象；改动它们属治理提交，不做「顺手修一下」。
 
-### 12.2 治理机制（G-001A ACTIVE；B/C PLANNED）
+### 12.2 治理机制（G-001A/B/C，ACTIVE）
 
-G-001A 已实现并独立验收：`check_guard.py` 的 `verify / scope / status / freeze / baseline / seal / history`，清单覆盖保护文件、保护目录、`tests/run.gd` 协议段与注册完整性，以及任务路径冻结。
+实现在 `tools/governance/` 与 `tools/feature_status.py`，状态以 `docs/governance/G-001/STATUS.md` 为准：
 
-仍未实现（PLANNED，规格见 `docs/governance/G-001/`）：状态机前置校验（`accept` 需先 `await`）、证据生成与双快照模型、事务恢复。
+- **保护与范围（A）**：`check_guard.py` 的 `verify / scope / status / freeze / baseline / seal / history`；清单覆盖保护文件与目录、`tests/run.gd` 协议段与注册完整性；`start` 冻结任务授权（`base_commit` / `allowed_paths` / `spec_digest`）。
+- **状态机与事务（B）**：`accept` 必须已有 `await`、独立审查记录与本次独立运行的证据；门槛数字只从 `policy.json` 读；验收是带 `tx_id` 的事务，有未完成 intent 时整个队列暂停，`recover --resume/--rollback` 幂等。
+- **证据（C）**：`gate_evidence.py produce` 跑现有 `bash tools/gate.sh`，记录运行前后的内容指纹、三段退出码、SUMMARY 原文与 guard 结论，原始日志归档；`compare` 比对本地与 CI 的内容/策略/检查器/引擎/命令/结果。
 
-### 12.2 治理机制（PLANNED：G-001）
-
-计划引入：保护文件清单的哈希快照、任务允许路径检查、工作区/暂存区/未跟踪文件检查、状态机前置校验（`accept` 需先 `await`）、验收证据与候选代码快照绑定。
+流程不变：实现者只交付候选变更与报告，`await`、独立门禁、`accept` 与正式提交都在调度侧。
 
 限制必须如实记录：
 
