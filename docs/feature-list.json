@@ -6,7 +6,7 @@
       "docs/05-adr/*.md"
     ],
     "generated_at": "2026-12-03T12:00:00Z",
-    "total_features": 60,
+    "total_features": 61,
     "details_dir": "docs/features/",
     "revisions_file": "docs/feature-list-revisions.json",
     "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。"
@@ -1336,6 +1336,15 @@
         "at": "2026-12-05T11:38:45Z"
       },
       "completed_at": "2026-12-05T11:42:22Z"
+    },
+    {
+      "id": "F061",
+      "title": "分层依赖扫描（符号级，不是字符串 grep）",
+      "status": "pending",
+      "depends_on": [],
+      "completed_at": null,
+      "spec": "docs/features/F061-SPEC.md",
+      "task": "docs/features/F061.json"
     }
   ]
 }

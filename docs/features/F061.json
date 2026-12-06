@@ -1,0 +1,31 @@
+{
+  "id": "F061",
+  "title": "分层依赖扫描（符号级，不是字符串 grep）",
+  "description": "符号级依赖扫描器 + 分层矩阵可执行断言：解析 preload/load/extends/类型注解/as/is/泛型/tres 二跳/动态加载",
+  "acceptance_criteria": [
+    "扫描器纯函数式：输入 {路径: 源码}、不读盘、不依赖引擎状态",
+    "九种依赖形态各产生 1 条正确边并带准确 file:line",
+    "func f(a: Foo) -> Bar 产生 2 条边",
+    ".tres 的 ExtResource 解析出二跳边（form=res）",
+    "注释里的违规路径 → 0 条边（正向对照）",
+    "日志/普通字符串里的路径 → 0 条边（正向对照）",
+    "动态 load(拼接) → 进 unresolved 且不进 violations",
+    "extends 未知类名 → unresolved，不静默通过",
+    "反向对照：同义合规写法使违规数 1 → 0",
+    "矩阵 7 个合法组合放行、5 个非法组合报错，报错含来源层/目标层/file:line",
+    "内建类型（String/int/Array 等）不产生边",
+    "class_name 重复定义 → unresolved duplicate_class",
+    "全仓扫描 addons/**/*.gd 违规 0 条",
+    "扫描文件数 ≥ 磁盘实际 .gd 数（防扫描器空转）",
+    "unresolved 为空或每项都在 unresolved_allowlist.json 里带理由",
+    "两次扫描结果深相等（幂等）",
+    "打印扫描耗时但不进门槛",
+    "suite dependency 全绿且 ≥34 条",
+    "all ≥ 4169；compat 绿"
+  ],
+  "estimated_scope": "medium",
+  "status": "pending",
+  "depends_on": [],
+  "source": "docs/features/F061-SPEC.md",
+  "notes": "按 docs/features/F061-SPEC.md 执行。落点：tools/analysis/{dependency_scanner.gd,scan_repo.gd,unresolved_allowlist.json}（注意：tools/governance 是受保护目录，不许写入，设计稿里的路径作废）。扫描器输入是 {路径: 源码} 字典，测试用合成源码喂，不把违规代码放进 addons/。允许改：tools/analysis/**、tests/unit/governance/**、tests/run.gd 注册行、docs/**。禁止改 addons/**、tests/compatibility/**、tools/gate.sh、tools/feature_status.py、tools/run_features.sh、tools/governance/**、AGENTS.md 与规范文件；不联网、不加依赖、不 commit、不自行 await/accept。发现必须改保护文件才能完成时停手写 SUMMARY。"
+}
