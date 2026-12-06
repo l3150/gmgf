@@ -1362,6 +1362,17 @@
       "task": "docs/features/F062.json",
       "title": "共享事件总线的重入与丢失（跨模块）",
       "tx_id": "tx-F062-79788b84cf9c"
+    },
+    {
+      "id": "F063",
+      "title": "数据所有权（组合场景，不是通知顺序）",
+      "status": "pending",
+      "depends_on": [
+        "F052",
+        "F062"
+      ],
+      "spec": "docs/features/F063-SPEC.md",
+      "task": "docs/features/F063.json"
     }
   ],
   "meta": {
@@ -1374,6 +1385,6 @@
     ],
     "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。",
     "revisions_file": "docs/feature-list-revisions.json",
-    "total_features": 62
+    "total_features": 63
   }
 }

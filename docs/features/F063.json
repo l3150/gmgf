@@ -1,0 +1,48 @@
+{
+  "id": "F063",
+  "title": "数据所有权（组合场景，不是通知顺序）",
+  "description": "health 唯一写入者 + attribute 作为 max_health 权威 + 只读消费者，三条证明（唯一写入者/可重算/组合一致）及反向对照",
+  "acceptance_criteria": [
+    "静态扫描：对 _health 的赋值只出现在 gameplay/health/health_component.gd",
+    "静态扫描：health_reader.gd 与测试文件里对 _health 赋值 0 处",
+    "正向对照：fixture 在别的模块写 _health=1.0 → 扫描器报错",
+    "消费者不持有可写健康字段：reader 只用 _last，无 setter",
+    "maximum_health 权威在 attribute：health 不自行求和，只调 get_value",
+    "HEALTH_CHANGED payload 每次由当前状态构造（verify 前后 mismatch_total 不变）",
+    "测试侧独立重算 clamp(get_value(health),0,get_value(max_health)) == current_health()",
+    "连续 3 次 heal/apply_damage 后重算值仍相等",
+    "refresh_maximum 与事件的两种先后顺序，最终重算值都等于运行时值",
+    "死亡(0)与复活边界上重算仍等于运行时值",
+    "重算只用 attribute 公开只读接口（explain 可取 base 与 modifier），不读 health 缓存",
+    "一次 heal 后同一帧三值相等：current_health / reader.read / payload.health",
+    "reader.dispose() 之后 authority 值不变且 verify() 仍 ok",
+    "消费者与 authority 两种释放顺序都不崩且互不影响值",
+    "两个 reader 同时订阅：都收到、各计 1 次、都不改 authority",
+    "HEALTH_CHANGED 回调内再次 heal → 内层 ERR_BUSY，最终值可预测且 verify ok",
+    "测试侧篡改 reader 缓存 → verify() 报 ok=false 且 mismatch_total 自增",
+    "重建往返：dispose 后用同一 attribute 与初始值重建，重算值仍等于运行时值",
+    "反向对照：别处写 _health 的 fixture 被扫描器判为违规",
+    "反向对照：reader 出现 _health= 的 fixture 被扫描器判为违规",
+    "反向对照：verify() 恒 ok 的 fixture → 篡改检测断言必须失败",
+    "反向对照：重算改读 current_health() 的 fixture → 纯函数断言必须失败",
+    "反向对照：reader 回写 authority 的 fixture → 只读断言必须失败",
+    "反向对照：payload 引用内部字典不复制 → payload 独立断言必须失败",
+    "既有 health suite 全绿且断言数不减少",
+    "新 suite health_ownership 全绿且 pass >= 24（27 条标准，含反向对照）",
+    "all >= 4281（基线 4261 + 20），compat 保持 10/0"
+  ],
+  "estimated_scope": "medium",
+  "status": "pending",
+  "depends_on": [
+    "F052",
+    "F062"
+  ],
+  "source": "docs/features/F063-SPEC.md",
+  "notes": "按 docs/features/F063-SPEC.md 执行。允许改：addons/gmgf/gameplay/health/**（可新增 health_reader.gd）、tests/unit/health/**、tests/run.gd（仅新增 health_ownership 注册与 preload）、docs/**。禁止改 attribute/** 及其它 gameplay 模块、core/**、tools/**、tests/compatibility/**、examples/**。attribute 只允许读。verify() 必须只读、不改状态不发事件；未 configure 时返回 ok=false/actual=NaN 且不计入 mismatch_total。health_reader 无任何写入路径。",
+  "allowed_paths": [
+    "addons/gmgf/gameplay/health/**",
+    "tests/unit/health/**",
+    "tests/run.gd",
+    "docs/**"
+  ]
+}
