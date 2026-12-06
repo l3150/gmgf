@@ -1327,14 +1327,14 @@
     },
     {
       "await_at": "2026-12-06T11:08:07Z",
-      "base_commit": "70378fd84d31f810edadc010270d7056b6e2bc0f",
-      "candidate_base_digest": "78713aeffe1a0cfa1edf0b187e75df4f5e025240b87348979a3c51fb2bae858a",
+      "base_commit": "fcaf33dde13a433c0c78d112c650c249e0e68d4d",
+      "candidate_base_digest": "05892dfd4b9995509599a680ef03d7405e6eabf451c95a4a6dceb8cb11ec3546",
       "completed_at": null,
       "depends_on": [],
       "id": "F061",
       "spec": "docs/features/F061-SPEC.md",
-      "started_at": "2026-12-06T11:08:00Z",
-      "status": "pending",
+      "started_at": "2026-12-06T11:18:33Z",
+      "status": "in_progress",
       "task": "docs/features/F061.json",
       "title": "分层依赖扫描（符号级，不是字符串 grep）"
     }
