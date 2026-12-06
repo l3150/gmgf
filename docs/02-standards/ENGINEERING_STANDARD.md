@@ -13,7 +13,15 @@
 | PROPOSED | 未批准的架构提案，讨论中 | 否 |
 | HISTORICAL | 历史快照，保留原始数值 | 否 |
 
-`docs/PHASE1-CONTRACT.md`～`PHASE8-CONTRACT.md` 与各 `F0xx-SPEC.md` 均为 **HISTORICAL**：其中的条数、清单与命令是当时快照，不代表当前门槛。
+**同一节内可以按条标注**：一节整体 ACTIVE 不代表其中每条都是 ACTIVE，反之亦然。典型例子：EventBus 当前的 `ERR_BUSY` 重入契约是 ACTIVE，而「被拒绝发布的计数」还未实现，属 PLANNED（F062A）。出现同节混排时，逐条标注到句末，不留模糊。
+
+**HISTORICAL 不等于全部失效。** `docs/PHASE1-CONTRACT.md`～`PHASE8-CONTRACT.md` 与已关闭的 `F0xx-SPEC.md` 里，三类内容要分开看：
+
+| 内容 | 性质 | 处理 |
+|---|---|---|
+| 当时的条数、清单、命令、截图 | HISTORICAL 快照 | 保留原值，不作当前门槛 |
+| 当时写下的、至今未被替代的行为契约（错误码、边界条件、释放语义等） | **仍然有效** | 继续遵守；被新规格替代时才失效，并注明替代者 |
+| 当时的一次性交付条件（如「本次只许改某目录」） | HISTORICAL，范围限定 | 只对该次任务有效，不得套用到别的任务 |
 
 ## 1 实施流程（ACTIVE）
 
@@ -100,19 +108,30 @@
 
 ## 12 保护文件与治理机制
 
-### 12.1 保护文件（ACTIVE）
+### 12.1 保护范围的原则（ACTIVE）
 
-以下文件不得在普通 Feature 中修改，修改需项目负责人针对该次改动明确授权：
+三类保护方式，各有不同强度：
 
-- `tests/compatibility/**`
-- `tools/compat_host/**`
-- `tools/gate.sh`
-- `tools/run_phase1_gate.sh`
-- `tests/run.gd` 的协议段（参数解析、`SUMMARY` 输出、退出码判定）；**注册列表允许在 Feature 授权下扩展**
-- `docs/evidence/feature-baseline.json`：只能由 `tools/feature_status.py accept` 写入，不得手工编辑
-- 本节清单自身：增删条目属于治理变更
+| 类别 | 含义 | 改动方式 |
+|---|---|---|
+| `STATIC_PROTECTED` | 门禁、测试宿主、状态机、调度器、CI、章程、AGENTS、工程与测试规范、任务规格与验收记录 | 仅专项治理授权，改后重建清单并形成新的治理提交 |
+| `TASK_FROZEN` | 单条 Feature 的规格与允许路径 | 任务 `start` 时冻结（`spec_digest` + `base_commit`），执行期间不可改 |
+| `CONTROLLED_MUTABLE` | `docs/evidence/**`、`feature-list.json`、`feature-baseline.json`、`PROJECT_STATUS.md` | 只允许规定的状态转换与事务写入，不设永久静态哈希 |
 
-当前约束力来源：这一清单与「禁 commit」等红线只写在文档与本文件里，**机器层尚无校验**（见 §12.2）。
+**具体清单以机器清单为权威**：`tools/governance/guard_manifest.json`（G-001A 起）。本文件只写原则与授权规则，不再复制完整文件列表——复制会立刻产生第二份真相。
+
+原则（不随清单变动）：
+
+- 普通 Feature 不得修改保护范围内的文件；需要时停下申请专项授权。
+- 任务规格在冻结后修改，视为更换授权，须重新冻结并留痕。
+- `gitignore` 不等于授权：被忽略的路径也必须显式列入允许清单。
+- 清单自身、封印文件、检查器都是治理对象；改动它们属治理提交，不做「顺手修一下」。
+
+### 12.2 治理机制（G-001A ACTIVE；B/C PLANNED）
+
+G-001A 已实现并独立验收：`check_guard.py` 的 `verify / scope / status / freeze / baseline / seal / history`，清单覆盖保护文件、保护目录、`tests/run.gd` 协议段与注册完整性，以及任务路径冻结。
+
+仍未实现（PLANNED，规格见 `docs/governance/G-001/`）：状态机前置校验（`accept` 需先 `await`）、证据生成与双快照模型、事务恢复。
 
 ### 12.2 治理机制（PLANNED：G-001）
 
@@ -124,6 +143,8 @@
 - `implemented_by != accepted_by` 只证明记录中的角色不同，**不代表身份认证**。
 - 当前环境若无操作系统级权限隔离，**不得宣称已实现不可绕过的安全边界**。
 - 治理机制修改自身也需要授权，不得由普通 Feature 顺带完成。
+- 信任根不是 `origin/main`（那只是本地远端跟踪引用），而是**明确批准的 `trusted_governance_commit`**：清单与封印提交到该提交后，CI 与独立审查者用它比对候选代码。
+- 本机制提供流程级完整性与可追溯性，**不提供系统级隔离**；不启用沙箱、不降低 Codex / DSH 默认工具权限。
 
 ## 13 提案与未落地架构（PROPOSED）
 

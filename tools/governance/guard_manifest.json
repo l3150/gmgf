@@ -1,0 +1,349 @@
+{
+  "controlled": [
+    {
+      "path": "docs/evidence/feature-baseline.json",
+      "writer": "feature_status.accept"
+    },
+    {
+      "path": "docs/feature-list.json",
+      "writer": "feature_status"
+    },
+    {
+      "path": "docs/feature-list-revisions.json",
+      "writer": "feature_status"
+    },
+    {
+      "path": "docs/PROJECT_STATUS.md",
+      "writer": "feature_status / 手工追加"
+    },
+    {
+      "path": "docs/evidence/gates",
+      "writer": "gate_evidence"
+    },
+    {
+      "path": "docs/evidence/reviews",
+      "writer": "reviewer"
+    },
+    {
+      "path": "docs/evidence/guard",
+      "writer": "check_guard"
+    },
+    {
+      "path": "docs/evidence/audit",
+      "writer": "feature_status"
+    }
+  ],
+  "generated_at": "2026-12-06T08:56:19Z",
+  "generated_by": "check_guard.baseline",
+  "policy": {
+    "allowed_untracked": [
+      ".godot/**",
+      "docs/evidence/gates/**",
+      "docs/evidence/reviews/**",
+      "docs/evidence/guard/**",
+      "docs/evidence/audit/**",
+      "*.log"
+    ],
+    "classes": {
+      "CONTROLLED_MUTABLE": "只允许规定的状态转换与事务修改",
+      "STATIC_PROTECTED": "仅专项治理授权可改，改动需重建清单并封印",
+      "TASK_FROZEN": "单次任务执行期间冻结，以 freeze 记录为准"
+    },
+    "notes": "本清单不是信任根；信任根是带 trusted_governance_commit 的治理提交与 CI 比对。"
+  },
+  "protected": [
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "tools/gate.sh",
+      "sha256": "1ee7832aa383a212ad1f3fb85a11fa548ec51bd8dab58b5137f2885d4c061def"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "tools/run_phase1_gate.sh",
+      "sha256": "e84c32f5f9be0be55871c3a4f7955a3c29d4a73a0468f718b03b3a6cf22a351f"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "tools/feature_status.py",
+      "sha256": "ccd3cdcdb5451afc7ac1508452104359530ee7733aa5a14904799550129e9c53"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "tools/run_features.sh",
+      "sha256": "0768d5fb3f2ff0d6316686751cb6d7bc54f29310294ae0dedb2815c4ecfa17c3"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "AGENTS.md",
+      "sha256": "36a2f50e4ade39ad3ae1c829846f95a83cc54a8a9ec649188bdaa6263c8e0832"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "docs/00-project/PROJECT_CONSTITUTION.md",
+      "sha256": "cee09989a76609acc3e632e49cf26d4d9326a06eb71eec6092080dece86a90a8"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "docs/02-standards/ENGINEERING_STANDARD.md",
+      "sha256": "d1ad25858f246f0d8577ae8d95f6e2b7838a95b4c2b6f82af08199af41e13e57"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "docs/02-standards/TESTING_STANDARD.md",
+      "sha256": "531ff4244fc00e4b8fdeae64cb8935b9fa3099ffc612f6faf386e1df44bf3d73"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "docs/02-standards/AI_AGENT_PROTOCOL.md",
+      "sha256": "0810ed2031850b60fefcae4a8f2bb2d198ca41cc1e2aefb2aa3f36106de812f5"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "docs/02-standards/MODULE_STANDARD.md",
+      "sha256": "6d838a8fdb83fa8d435216bd265ed0767b82021fb76acf020036994bda266517"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "docs/02-standards/CODING_STANDARD.md",
+      "sha256": "3029a5e335e75399c0fc7f21bc411ecb3f04b673dc6011ba1df6842c74183d3e"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "docs/02-standards/VERSIONING_STANDARD.md",
+      "sha256": "7c6564a9770d20f05173cbc3d0329bc1c69a2b5b5b3e5f5390e9c7505663f13d"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": "docs/05-adr/ADR-0005-gate-integrity.md",
+      "sha256": "af90bcc490d85fe7cff3bac233ce2714f9c4450506585b4b10504d594c994fdd"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "kind": "file",
+      "path": ".github/workflows/gate.yml",
+      "sha256": "ca348ffc967960b2c2a4bb6a77744ec24fad6ae16c838bac29a8a729d1e34b38"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "exclude": [],
+      "files": 4,
+      "kind": "tree",
+      "path": "tests/compatibility",
+      "sha256": "b702856d2f4408627d8e1256570327b8de217825f8a9dd8e5cdbbbcab468e4fc"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "exclude": [],
+      "files": 5,
+      "kind": "tree",
+      "path": "tools/compat_host",
+      "sha256": "f46bf00cfec915e40a3e8aea5117f7d4b1d6237aa52ec7785d29e296f930e065"
+    },
+    {
+      "class": "STATIC_PROTECTED",
+      "exclude": [
+        "tools/governance/guard_manifest.json",
+        "tools/governance/trusted.json"
+      ],
+      "files": 3,
+      "kind": "tree",
+      "path": "tools/governance",
+      "sha256": "eb11cb2cfd1ab94c35210dfb148fbcc9516c0231c0b0403704a1c80039b82eb3"
+    },
+    {
+      "arms": {
+        "ability": "bcaa1063c26122620a248eaf606a037ff81215364fdab8fcf2c9fc9c2df13644",
+        "achievement": "ff655bc8571a09d8137798a7c938b77e07afba82c6115ca7ca6aa38592ba1ed7",
+        "ai": "0b9bcd9044908dc49293609bd98a34fa2419a33f9df09cb2c13ba117ebcfed9d",
+        "animtree": "d8bb939f0ccd2013b11fbbdd3c0e4f4a8ebf8afcaf08b623fb74e2c28adbe8b9",
+        "assembly": "7ddc10d89e03ab2f4a18761669843acd693fc36625c068b090927b9ce3ea4241",
+        "attribute": "214e92f9d392764066ed328f3f2a933293a670e8b41d4966b35fd89dac74d675",
+        "bench": "a5e4f5189a92b924a38abedf32a02d347cef24ae2d86af4ca1774172e4bae3b5",
+        "bt": "6d80ac18b3fb96ee3ae44917498c2d8982eb0881106e212cfeb51baac86b4dd5",
+        "capability": "8e25c74712afa4a3124ded100106d4c6640fe37fdb2176eb7a7328ccd4f631a7",
+        "card": "025ab305cc22fc9e4a861e9bd90b622cc6847bda481a4d851af6c9024a90c782",
+        "carddemo": "810ce7e5f568fc3a1f3447c5dda558eff43cdbda32028e7230389dcc7853d8ff",
+        "cardkit": "3d1498e80b2cd3c3712004ee41528024a9ec7f2dd31458095fcec624bb165349",
+        "cardkit_draw_for": "9010b286e963a221128ea7cdc4be379e1a8e828d9a7da3ee22c1aed4249c7ccb",
+        "combat": "ada8a97b0a98019307d3cecf7a5478762b4395903f61eacb3868207bf705992b",
+        "command": "004f6b029c80917191d857df489aca343453f4845ae5503b82263ecfc4fcf9b0",
+        "compat": "83940cd4fbd29303623b1f1c0a7b4d058d53bb16beb5634ba971b7db12598927",
+        "crafting": "5dc91c1e9e515d6751f2252add72889440def4f654b95ad9d85cf2218b4f643c",
+        "cultivationkit": "a1a92f438e22b89574e401b3880f7fa99d0d89b8fc4f41d41570982cf2fbee3f",
+        "currency": "3073fe6a8611eed50b912e88a6393bf0e67389e2a0232a54195b3339bdf03e68",
+        "currency_source": "bd5a08c25f3041059648d44dc86d63a1b92463c505d0feded777c6f299b6742d",
+        "data": "e3dc75f9799b964065868ca075e0c2820c86a6b5c32a3d399ad93592e532514d",
+        "demo": "586faa8babd70403d0a8ac363aa7d2a61338bd9c0e39b2ffcb4fbcfc591fbf2a",
+        "dialogue": "558eebc66d221a844075ad0ae3ad24e6530787e2d880e4c146592603efc065de",
+        "editor_cache": "3288f6e475817291e7b15bda359046cd9c8e0804e0d1c43b8d61936a7cd8a0d7",
+        "editor_catalog": "f541890b963b259a7b6fd3a868efbaebf4ebadc92a091b2cb9c1ce9d52e80c0b",
+        "editor_data": "2bb6a6ea5eea4d107c3c214b25ffc0531ddbb4185e206a366f8b26492c9cd24c",
+        "editor_dock": "d27ee44b3465378ffda8d321c864cee461c586c0ec8e86ded4c563450cd953ce",
+        "editor_feed": "8d913ba1ac0b730ad694ba4d4f3bcab3de0a29bc8d22f14c3d9e8474f235e73a",
+        "editor_graph": "f6dd8f319e1d8fca86206d9b5f6f32577b352d2b86123cf50d1cd08871cc5032",
+        "editor_profile": "22ae9bbd8334c0ba3432041fe7e1f253bfd2b3c91da63e754a6e2cc8c767b76b",
+        "editor_wiring": "090b0c7cec9766ef3a0e1e34b52d4511dc8adf57ea9decc48fd1f1ad8d28bbf6",
+        "effect": "3e22deeb528a1b9eaf3453d05faf6bc434944123ea964438f02eed406772a467",
+        "equipment": "2b888f56086bbba8c5a6540a971ad3f938eb4fb6e007f11bda45ad9cdcf51339",
+        "event_bus_injection": "a3aaf667e7f76023d5adffebb6b06e68fd1a3ce7333d76566f2f4805b5d91381",
+        "events": "86538f60bd25e68b074c261be60c6f13d0070e27aeacd42f6188fbbd02ff200a",
+        "faction": "2246f1c8d1853231f89b33b0e2f8ca117498b956fb4732c464cc5b940378000f",
+        "fsm": "a07721a3c1d443b69735628ee264799f0c12194c45f368af146750b5f709ad2c",
+        "fsm_async": "c6e98e00d1769ed7696ec4cfc623155e6caa85891a386076de7b7bd879de2bee",
+        "health": "44f876bbc5ab831e3a99f59aa0e7b1a41725b964ba6435c0fc1a77d66eb46e24",
+        "health_heal": "c28d290bcf807656a1df4bf393da7f92c44e2ea4b19e5a4e5f1006294aa56ba0",
+        "hfsm": "9e2e18554f23427d150e51640edc6a70d2dabd74536bc2d8b8ab8841ea17f3c7",
+        "inspector": "753c1871bc810434d4d76dc2a2bfac68a467fd3f4b54f76e21f162b61f864589",
+        "integration2": "3a0055e7941b316ab072a3ffee707a7ec80980fff71a1f4d77781cfb625ed2db",
+        "integration3": "6e0682c0e9b0c5a33f7b44c363e9e265d8e44a77032457529e1c8457e3a3631f",
+        "integration4": "651fb0c070bdf967d977508bdd8460daab2acac53d2334d63d4a35fcd66e46d3",
+        "integration5": "54e23943bd98564109b1866d63eeefa7f795bbdb9a9638ce57a629af286b7057",
+        "integration7": "9e542387f3d5929d6aaf3681a6215a99d973c0ab7d6223528e26c0d93f84fc61",
+        "integration8": "0868c10ac4ea1d151cfea26bfb0416fd888e0628aff53022db0bd530936614a8",
+        "inventory": "5653097b1e86d92fc1c3c2f62fe6e3d9a753679b8471479b084827a89b7d699f",
+        "lifecycle": "05032fc1966405527b60c108ccd49bfd27bf95b6127cc2730f614ed5f50c9248",
+        "loot": "6277c3746abf1a83f9e99b1ef6a49a3b4dbcabfcf5a8d3d03c0b6f6ce6225477",
+        "parallel": "ae7be056038330819b682b25c605d24e85d0c095c390fbd6961fd67911ad5d57",
+        "probe": "908ac1a0756931c0581cfaf7efa047143a3a8c5b7615a428d5201e0dea8f4625",
+        "progression": "f7eec8777b5ef7f20e37bcf50ab02641987d456762c01cff0bc2a05558e7bb04",
+        "quest": "0014ce299ec325c7bd0c73c56509b5574e9fb219c301edb5de49c8491a03b251",
+        "roguelikekit": "69cccf3a006fcf732712b3390949b38d6429e02526b043c1a7a62b3b057b1ac9",
+        "rpgkit": "04c21a7eb9320551e6b568d79a314e7c53c845732c769707e0756813ef5d5a20",
+        "save": "ac53d1488c1904543681a759fca24b88f8b4f69a8e1f0ce5f6fb904f25e76f0c",
+        "scheduler": "fd399c065214c11e61cb898d9d942a84281ced48beec6429070eaaf3e34f4b2a",
+        "schema": "9ba1c003916d2f4b44244e8ffade99a5c111f919fb51031eddbe37501b52c2ee",
+        "shop": "4a1173c9dfa64f80f9b3ee1a7b41cf761b840fa1183330c0b2ec6fe5d66b7389",
+        "spawn": "bd5a380abee436ad76693c0fc888f51fbb1bacae836a66d59a443c6d0255daf0",
+        "stack": "dd9ff99f5c4b3d88b326bc80b38a1067dbdc93ec891f5525754153afe91aa349",
+        "strategykit": "74f96814956fcd89c3374330d0c70d0d4b2ca1980d10a2ecd1d8f1d09b9c2510",
+        "survivalkit": "1f9a932ba423e2f1d1aa2b34e6a1a3196b3cf287fe661279c56d0be468ced928",
+        "svc_core": "2342ffe1febaf9ff85128f225055fec50a34f6613b9f24b3ca1374123ca373e8",
+        "svc_host": "c2f0ae9f0263608ed640c650b2fd3e30f0e4390d825a1f86748a9349e7a59d5e",
+        "svc_io": "1e3faecffd8f0af491cbfc10fad4c2b309b876becbf79275cb3f133cee23f1b1",
+        "svc_state": "03a6f047586f132c70e8e42239ff5066c24e4863366ec091a76219e4fc75d374",
+        "tags": "4f4d9af5c30c2c9e8e4c0fcfa48ee6aec026a916896671f8f60a59e4e1eb7043",
+        "turn": "e945c867f7a3d89c1a9851cc1d9abbdbb758b6c0954da38722cd79be89d9abdf",
+        "visual": "26dd92eab0c58210d432fdb50933a85e44c70aa6c741e654b6f861454090374d"
+      },
+      "blocks": {
+        "record": {
+          "begin": "# === PROTOCOL:record BEGIN ===",
+          "end": "# === PROTOCOL:record END ===",
+          "sha256": "1eed3cdec96ab36fa48f0056368d90e037413ab4472cbbd20690d1a86a1f737e"
+        },
+        "run": {
+          "begin": "# === PROTOCOL:run BEGIN ===",
+          "end": "# === PROTOCOL:run END ===",
+          "sha256": "57a2f6f3bd36c89ab6809043c664be4f81272525067b92bd0630465ee515276f"
+        }
+      },
+      "class": "STATIC_PROTECTED",
+      "kind": "gdscript_protocol",
+      "path": "tests/run.gd",
+      "residual_sha256": "c34e365f6972a9b9314bd099178e540c4d85df86a07efb18efb8f320b249c50d",
+      "suite_names": [
+        "probe",
+        "assembly",
+        "lifecycle",
+        "events",
+        "schema",
+        "data",
+        "demo",
+        "compat",
+        "save",
+        "integration2",
+        "fsm",
+        "fsm_async",
+        "integration3",
+        "hfsm",
+        "parallel",
+        "integration4",
+        "stack",
+        "bt",
+        "integration5",
+        "animtree",
+        "visual",
+        "bench",
+        "inspector",
+        "integration7",
+        "svc_core",
+        "svc_state",
+        "svc_io",
+        "svc_host",
+        "integration8",
+        "command",
+        "tags",
+        "scheduler",
+        "attribute",
+        "capability",
+        "health",
+        "inventory",
+        "combat",
+        "effect",
+        "equipment",
+        "event_bus_injection",
+        "ability",
+        "turn",
+        "card",
+        "progression",
+        "loot",
+        "currency",
+        "currency_source",
+        "quest",
+        "shop",
+        "dialogue",
+        "crafting",
+        "spawn",
+        "achievement",
+        "faction",
+        "ai",
+        "cardkit",
+        "rpgkit",
+        "survivalkit",
+        "roguelikekit",
+        "cultivationkit",
+        "strategykit",
+        "cardkit_draw_for",
+        "carddemo",
+        "health_heal",
+        "editor_catalog",
+        "editor_profile",
+        "editor_graph",
+        "editor_feed",
+        "editor_data",
+        "editor_dock",
+        "editor_wiring",
+        "editor_cache"
+      ]
+    }
+  ],
+  "repo": {
+    "branch": "main",
+    "head": "1833ace679be621b07c0051a6e03e1c8e7bc04e2",
+    "remote": "https://github.com/l3150/gmgf.git"
+  },
+  "rule_version": "G-001A/2",
+  "schema": "gmgf.guard-manifest/1",
+  "self": {
+    "path": "tools/governance/check_guard.py",
+    "sha256": "a7a9dba69eee7401cd5e8d3791c04c2b083a57b41400d09b389add857cb82ff5"
+  },
+  "task_specs": {
+    "class": "TASK_FROZEN",
+    "dir": "docs/features",
+    "pattern": "F*.json"
+  }
+}

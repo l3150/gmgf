@@ -49,3 +49,12 @@
 ## 验证
 
 G-001 自身验收：11 条反向测试（见 `docs/governance/G-001/*-SPEC.md` 的 A/B/C 组）+ 中断恢复演练 + 独立审查复核。未通过前不启用新机制，F061–F064 保持暂缓。
+
+## 修订 R2（2026-12-06 实施后）
+
+- **信任根具体化为 `trusted_governance_commit`**：`tools/governance/trusted.json` 记录清单哈希与该提交；`verify` 以 HEAD 中的封印为准，未提交的封印/重建不生效。`origin/main` 不作为可信依据。
+- **双快照**：`candidate_commit`（候选提交）+ `candidate_content_digest`（实际验收输入的内容指纹）。前者用于历史定位，后者用于判定内容是否变化；治理输出的正常写入不再误判失效。
+- **保护分层**：`STATIC_PROTECTED` / `TASK_FROZEN` / `CONTROLLED_MUTABLE`；baseline 不设永久静态哈希。
+- **证据**：由独立审查者实际运行产生，唯一 `run_id`，与候选内容、规则版本、授权互绑；证据写盘失败即禁止验收。
+- **实施顺序**：A（已验收）→ B → C；整体端到端验收通过前，新机制不接管普通 Feature 队列。
+- 能力限制不变：同权限环境下只提供流程级完整性与可追溯性，**不宣称不可绕过**；不启用沙箱、不降低执行权限。

@@ -111,3 +111,44 @@ todo ──start(implemented_by)──► in_progress ──await(tree)──►
 2. 正常路径：`start → await → gate_evidence → accept` 一次通过，`feature-list.json` 与 baseline 字段齐全
 3. `audit` 对 60 条历史记录仍报 OK（新字段缺省视为 legacy，不回溯造假）
 4. `all` / `compat` 门槛不降低（`4149/0`、`10/0`）
+
+## 修订 R2（2026-12-06 授权后）
+
+以下条款**覆盖**前文对应段落。
+
+### R2-1 证据必须来自独立运行
+
+最终验收消费的证据，必须是**独立审查者实际运行可信门禁**产生的那一份；实现者提交的测试报告只作参考，不作为验收依据。校验不只比 JSON schema / tree / 内部哈希，还要核对这些证据是不是本候选、本规则版本、本次运行。
+
+### R2-2 完整运行校验
+
+`accept` 前必须核：`import`/`all`/`compat` 三步退出码；`SUMMARY` **唯一**且能按正式正则解析；suite 名与请求一致；数字格式合法；日志完整（有头有尾，不是截断片段）；guard 结果绑定本次候选；存在审查记录；skip 策略符合当前约定（现状：`skip=0`）。
+
+### R2-3 策略唯一来源
+
+门禁数字只从 `tools/governance/policy.json` 读：`min_delta_all`、`require_compat_clean`、`skip_policy`。`run_features.sh` 与 `feature_status.py` 共用它，**不再 grep shell 源码、不再在脚本里写死 20/10**。改策略属治理动作。
+
+### R2-4 baseline 与历史
+
+`feature-baseline.json` 保持顶层 `all` / `compat` 兼容（现有读取方不受影响）。完整历史由 `revisions` 记录：每次验收一个唯一 `tx_id`，含前后值、Feature、证据路径、规则版本、清单版本、`implemented_by`、`accepted_by`、候选快照与内容指纹。**不得只留 `previous` 一个字段。**
+
+### R2-5 事务与恢复
+
+- 存在未完成 `intent` 时**暂停整个 Feature 队列**（`audit` 与 `run_features.sh` 都检查）。
+- `accept` 串行执行；发现并发（另一个 intent 在用）即拒绝。
+- `recover --resume`：重新验证候选内容、证据与事务状态，再继续。
+- `recover --rollback`：恢复状态、基线、以及本次事务写入的历史记录。
+- 重复 `recover` 必须幂等。
+- **正式 Git 提交失败也纳入恢复**：事务状态停在 `committed_pending`，重试只补提交，不重跑验收。
+
+### R2-6 失败语义
+
+验收失败不推进状态、基线、历史；允许写失败诊断日志（`docs/evidence/audit/<FID>-fail-<tx>.json`），便于复盘。
+
+### R2-7 身份记录
+
+记录 `implemented_by` / `reviewed_by` / `accepted_by` 并检查其关系（实现者不得同时是验收者；缺审查记录不得 accept）。**字符串不同只证明记录不同，不是身份认证**——这一点必须写在验收报告里，不得省略。
+
+### R2-8 实施状态
+
+已实现，见 `tools/feature_status.py` 与 `tests/governance/test_status_b.py`。B 阶段使用明确标注的测试 fixture 验收状态机与事务，**不宣称真实证据链已经完成**（那属 C）。

@@ -117,3 +117,49 @@
 2. 一次真实流程产出的证据包含 §3 全部字段，且 `tree` 与 `HEAD^{tree}` 一致
 3. 本地与 CI 证据 schema 相同（字段集合一致，值可不同）
 4. 历史 Feature 仍 `audit OK`（`legacy` 标注生效）
+
+## 修订 R2（2026-12-06 授权后）
+
+以下条款**覆盖**前文对应段落。核心修正：单快照模型会因治理记录的正常写入而误判失效，改为双快照。
+
+### R2-1 双快照
+
+| 名称 | 含义 | 用途 |
+|---|---|---|
+| `candidate_commit` / `candidate_tree` | 调度侧创建的候选提交与树 | 历史定位、回溯、审查记录锚点 |
+| `candidate_content_digest` | **实际验收输入**的内容指纹 | 判定「代码有没有变」 |
+
+内容指纹覆盖：`addons/**`、`tests/**`、`tools/**`、`examples/**`、`docs/features/**`、`docs/02-standards/**`、`AGENTS.md`、资源与配置文件。仅排除明确批准、不影响测试行为的治理输出：`docs/evidence/**`、`docs/feature-list.json`、`docs/feature-list-revisions.json`、`docs/evidence/feature-baseline.json`、`.godot/**`。
+
+**不得粗暴排除整个 `docs` 或 `tools` 目录**：那样等于放弃对规格与门禁工具的校验。
+
+### R2-2 四种情形的判定
+
+| 情形 | 判定 |
+|---|---|
+| `await` 之后候选内容变化 | 旧证据失效，需重新跑门禁 |
+| 正式验收前内容变化 | 阻止 `accept` |
+| 正式验收后，下一条 Feature 正常修改 | **不**使历史验收失效 |
+| 历史证据被篡改 | 报告完整性异常 |
+
+`audit` **不得**要求所有历史 Feature 的 `candidate_tree` 等于当前 HEAD tree（那会把正常演进当成篡改）。历史完整性改为：按记录的 `candidate_commit` 从 Git 对象重算指纹，与记录的 `candidate_content_digest` 比对。
+
+### R2-3 run_id 与互绑
+
+每次独立门禁运行有唯一 `run_id`。guard 结果、gate 证据、审查结论、候选内容指纹、规则版本、任务授权必须互绑；任一不符即证据无效。
+
+### R2-4 证据落盘是硬条件
+
+测试通过但证据写盘失败 → 禁止 `accept`（退出码非 0，状态不变）。保留现有 `bash tools/gate.sh` 调用方式不变。
+
+### R2-5 日志可复核
+
+原始日志归档到 `docs/evidence/gates/<FID>/<run_id>/`（可裁剪体积，但不得只留哈希后删除全部来源）。允许不入 Git 由 CI artifact 保存，但本机必须存在归档路径。
+
+### R2-6 CI 与本地比对
+
+除 schema 相同，还要核对：候选内容指纹、策略版本、检查器版本、引擎版本、执行命令、实际结果。`gate_evidence.py compare a b` 输出差异并以非零退出码结束，`accept` 要求两者一致（或显式声明只有本地一次运行，并记录理由）。
+
+### R2-7 C-R1 修正
+
+旧条款「验收后代码变化即失效」作废。改为：验收**前**变化阻断；验收**后**的正常演进不失效；篡改按 R2-2 报告。测试相应增加正向对照：下一条 Feature 修改代码后，历史验收仍完整。

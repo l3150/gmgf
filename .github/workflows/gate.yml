@@ -32,6 +32,12 @@ jobs:
           chmod +x godot
           ./godot --version
 
+      - name: 保护范围检查（G-001A）
+        run: |
+          set -euo pipefail
+          python3 tools/governance/check_guard.py verify --require-sealed
+          python3 tests/governance/test_guard_a.py
+
       - name: 导入资源
         run: ./godot --headless --path "$PWD" --import
 

@@ -35,10 +35,10 @@
 ## 三、执行红线
 
 1. **不碰 Git**：不 `commit`、不建分支、不 `push`。提交由调度侧在门禁通过后完成。
-2. **不自标完成**：做完只能置为待复核（`tools/feature_status.py await`）；`done` 必须由独立复核后 `accept` 写入。**门禁通过不等于验收完成。**
-3. **门禁数值以正式执行策略为准**：`tools/run_features.sh` 与 `docs/evidence/feature-baseline.json`。其他文档只描述行为，不独立维护数值。
+2. **不自标完成**：实现者只交候选变更与报告，**不自己 `await`**。候选冻结、`await`、独立门禁与审查、`accept`、正式提交都由调度侧完成（`tools/feature_status.py`）；`done` 只能由独立复核后的 `accept` 写入。**门禁通过不等于验收完成。**
+3. **门禁数值以正式执行策略为准**：唯一来源是 `tools/governance/policy.json`，当前基线与事务记录在 `docs/evidence/feature-baseline.json`。其他文档只描述行为，不独立维护数值。
 4. **不得靠削弱断言获得通过**：不许删除、跳过、弱化有效断言，不许改既有期望值。因正式规格变更需要修正旧断言语义时，必须给出依据（规格条款 + 差异说明）并接受独立审查。
-5. **不碰保护文件**：清单见工程规范 §12；清单以内一律申请授权，不得以「顺手修」为由修改。
+5. **不碰保护文件**：具体清单以 `tools/governance/guard_manifest.json` 为权威（原则见工程规范 §12）；清单以内一律申请专项授权，不得以「顺手修」为由修改。开工前跑 `python tools/governance/check_guard.py scope --feature <FID>` 自查范围。
 6. **规则冲突不自行放宽**：发现两份规则说法不同，停下、记录两处位置、交给项目负责人，不得自行选择更宽松的一方。
 
 ## 四、交付

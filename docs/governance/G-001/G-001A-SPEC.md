@@ -105,3 +105,58 @@
 3. 当前仓库 `verify` 退出 0（清单与实际一致）
 4. 协议段加标记后，`all` 与 `compat` 仍为 `4149/0`、`10/0`（加标记不得改变行为）
 5. ADR-0005 写明信任根与能力边界
+
+## 修订 R2（2026-12-06 授权后）
+
+以下条款**覆盖**前文对应段落，实施以此为准。
+
+### R2-1 清单不自哈希
+
+`guard_manifest.json` 不再保存自身哈希（那会自引用）。封印文件 `tools/governance/trusted.json` 保存两项：`manifest_sha256`（清单内容的规范序列化哈希）与 `trusted_governance_commit`（明确批准、含该清单的治理提交）。
+
+`verify` 以 **HEAD 里的封印**为准：工作区改过但未提交的封印/清单不生效。三层检出：
+
+| 场景 | 判定 |
+|---|---|
+| 工作区封印 ≠ HEAD 封印 | `tampered-seal`，退出 2 |
+| 清单哈希 ≠ 封印中的 `manifest_sha256` | `tampered-manifest`，退出 2 |
+| 清单 ≠ 可信提交里的清单 | `drift`，退出 2 |
+
+`origin/main` 只是本地远端跟踪引用，**不自动等于可信治理版本**；CI 与独立审查者使用 `trusted_governance_commit`。
+
+### R2-2 三类保护
+
+`STATIC_PROTECTED`（全文件/整树哈希）、`TASK_FROZEN`（任务期冻结，见 R2-4）、`CONTROLLED_MUTABLE`（只允许规定事务写入，不设静态哈希：`docs/evidence/**`、`feature-list.json`、`feature-baseline.json`、`PROJECT_STATUS.md`）。
+
+`tools/governance` 的整树哈希排除清单与封印文件本身（否则自引用），检查器单独记录在 `self` 条目。
+
+### R2-3 协议段改为命名块 + 注册逐条指纹
+
+`tests/run.gd` 用一对命名标记框住协议区：
+
+```
+# === PROTOCOL:run BEGIN ===   … `_initialize` / `_run` / `_suite_argument` …   # === PROTOCOL:run END ===
+# === PROTOCOL:record BEGIN === … `_record` …                                   # === PROTOCOL:record END ===
+```
+
+检查项（全部必需）：标记在每块中各出现**恰好一次**且顺序正确、块内哈希不变、`SUITES` 无重复项、所有既有 suite 名仍在（允许新增）、每个既有 `match` 分支实现哈希不变、`SUITES` 与分支之外的文件残差哈希不变。
+
+效果：合法新增一行注册 → 通过；删改既有注册或改协议行为 → 失败。不重构测试运行器。
+
+### R2-4 任务授权冻结
+
+`tests/run.gd` 之外，`start` 时冻结：`base_commit`、`allowed_paths`、`spec_digest`（规格 JSON + SPEC.md）、规则版本、清单版本。落在 `docs/evidence/guard/<FID>-auth.json`。
+
+`scope` 一律读冻结文件；规格在冻结后被改动 → `spec_digest` 不符，退出 8。只允许显式 `--allow-live-spec` 时用实时 JSON，且结果标注「不作为验收证据」。
+
+### R2-5 gitignore 不等于授权
+
+`scope` 同时枚举被忽略的未跟踪文件；匹配 `allowed_untracked`（清单 `policy.allowed_untracked`，默认 `.godot/**` 与 `docs/evidence/**` 等）才放行。另检查：路径规范化、重命名两侧、暂存区、仅大小写不同的路径、符号链接。
+
+### R2-6 A-R2 修正
+
+「同时改保护文件 + 本地重建清单」不再可能靠本地哈希自洽通过：重建会把封印写成 `unsealed`、清单与 HEAD 封印不一致，或与可信提交漂移——三者都退出 2。彻底改写只能在形成新治理提交后被 `history` 列出。
+
+### R2-7 实施状态
+
+已实现（`tools/governance/check_guard.py`，`python tests/governance/test_guard_a.py`）。A 组测试 26 项，新增覆盖：标记重复/移动、删除注册、替换分支、合法新增注册、残差改动、暂存区、重命名、gitignore 隐藏、仅大小写、符号链接、规格冻结后修改、未冻结降级、分支漂移、stash。

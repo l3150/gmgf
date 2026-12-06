@@ -28,6 +28,7 @@ var _pass: int = 0
 var _fail: int = 0
 
 
+# === PROTOCOL:run BEGIN ===
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -64,6 +65,9 @@ func _suite_argument() -> String:
 		if argument.begins_with("--suite="):
 			return argument.trim_prefix("--suite=")
 	return "all"
+
+
+# === PROTOCOL:run END ===
 
 
 func _run_suite(suite: String) -> void:
@@ -221,6 +225,7 @@ func _run_suite(suite: String) -> void:
 		_record(false, "suite %s 未执行任何断言" % suite)
 
 
+# === PROTOCOL:record BEGIN ===
 func _record(condition: bool, observation: String) -> void:
 	if condition:
 		_pass += 1
@@ -228,3 +233,4 @@ func _record(condition: bool, observation: String) -> void:
 	else:
 		_fail += 1
 		print("FAIL ", observation)
+# === PROTOCOL:record END ===
