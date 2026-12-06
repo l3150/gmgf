@@ -33,7 +33,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-06T09:02:18Z",
+  "generated_at": "2026-12-06T09:12:12Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -68,13 +68,13 @@
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "tools/feature_status.py",
-      "sha256": "cd3fc0c1b97f92e44d2b47b7715d4fdd348a8c3a2176e429de4fe12062c5a585"
+      "sha256": "fc08a5af5b89f2c25e9f1eed4e7160d40a1b8e03eaf114c1e8263b4a4d928bfe"
     },
     {
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "tools/run_features.sh",
-      "sha256": "a68668a7045a2e821e9d53062341f057f9ba6825fa6d6f8f5d90d55aa6d77bde"
+      "sha256": "6575599dd81ffb45b47d3e362e7a182391aa34e95bd75701fdd2c4e47c701db0"
     },
     {
       "class": "STATIC_PROTECTED",
@@ -161,7 +161,7 @@
       "files": 3,
       "kind": "tree",
       "path": "tools/governance",
-      "sha256": "3d2fc6cbbc89c0b4da2f536337392252e647f609d445bb6aa89f0ecb01eeb27b"
+      "sha256": "2c2f9e01cdcb8f7244921616545b79a3ec7a418223743f55fa2d91e9f6e3d75c"
     },
     {
       "arms": {
@@ -332,7 +332,7 @@
   ],
   "repo": {
     "branch": "main",
-    "head": "67c99396fb58c97db0d606ddbd9ef12bae559c99",
+    "head": "edb44ceeb26d66a6ef93bcbf68e24c1b7a9f6f21",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",

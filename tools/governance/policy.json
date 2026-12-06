@@ -16,6 +16,13 @@
   "evidence": {
     "schema": "gmgf.gate-evidence/1",
     "require_unique_summary": true,
+    "exclude_content_digest": [
+      "docs/evidence/**",
+      "docs/feature-list.json",
+      "docs/feature-list-revisions.json",
+      "docs/progress.md",
+      ".godot/**"
+    ],
     "summary_regex": "^SUMMARY suite=([a-z0-9_]+) pass=(\\d+) fail=(\\d+) skip=(\\d+)$"
   }
 }

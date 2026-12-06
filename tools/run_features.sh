@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# tools/run_features.sh —— 按 docs/feature-list.json 顺序自动推进 Feature。
-# 与 run_phaseN.sh 的区别：不再按"阶段/包"组织，而是每个 Feature 一次会话，
-# 由索引里的 depends_on 决定顺序；门禁只卡两件事：all 不许缩水且必须增长、compat 必须绿。
+# tools/run_features.sh —— 按 docs/feature-list.json 顺序自动推进 Feature（G-001B 调度侧）。
+#
+# 流程（对应授权书 §二）：
+#   start → 实现者交付 → 范围检查 → 候选冻结（提交）→ await → [独立门禁与审查、accept 由 Hermes 做]
+#
+# 调度侧负责 start / 范围检查 / 提交候选 / await；codex 不 commit、不 push、不 accept。
+# 门禁数字只来自 tools/governance/policy.json，不再在脚本里写死。
 #
 # 用法：bash tools/run_features.sh [--max N] [--from F0XX]
-#   --max N   本次最多推进 N 个 Feature（默认 1；无人值守可给 6）
 set -u
 ROOT=/c/dsh/gmgf
 GODOT="C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe"
@@ -24,9 +27,17 @@ done
 
 PY=python
 BASELINE_FILE="$ROOT/docs/evidence/feature-baseline.json"
+
+read_policy() {
+  $PY -c "import json,io;d=json.load(io.open('tools/governance/policy.json',encoding='utf-8'));print(d$1)" 2>/dev/null
+}
+
+MIN_DELTA=$(read_policy "['feature_gate']['min_delta_all']")
+MIN_DELTA=${MIN_DELTA:-20}
+
 baseline() {
   if [ -f "$BASELINE_FILE" ]; then
-    python -c "import json,io;print(json.load(io.open('docs/evidence/feature-baseline.json',encoding='utf-8'))['all'])" 2>/dev/null || echo 0
+    $PY -c "import json,io;print(json.load(io.open('docs/evidence/feature-baseline.json',encoding='utf-8'))['all'])" 2>/dev/null || echo 0
   else
     echo 0
   fi
@@ -37,32 +48,42 @@ echo "import exit=$?"
 
 n=0
 while [ "$n" -lt "$MAX" ]; do
-  if [ -n "$FROM" ]; then FID="$FROM"; FROM=""; else FID=$($PY tools/feature_status.py next); fi
+  if [ -n "$FROM" ]; then FID="$FROM"; FROM=""; else
+    FID=$($PY tools/feature_status.py next); rc=$?
+    if [ $rc -eq 9 ]; then
+      echo "PAUSED：存在未完成验收事务，整个队列暂停。先 recover --resume 或 --rollback"
+      exit 9
+    fi
+  fi
   if [ "$FID" = "NONE" ] || [ -z "$FID" ]; then echo "没有可执行的 Feature"; break; fi
 
   BASE=$(baseline)
-  echo "=================== $FID (baseline all=$BASE) ==================="
+  echo "=================== $FID (baseline all=$BASE, 需 +$MIN_DELTA) ==================="
   ST=$($PY -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f['status'] for f in d['features'] if f['id']=='$FID'][0])")
-  if [ "$ST" = "in_progress" ] && [ "$(python -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f.get('awaiting_review',False) for f in d['features'] if f['id']=='$FID'][0])")" = "False" ]; then
-    echo "  $FID 已在 in_progress（上次跑到一半），跳过 start，直接跑门禁"
+  AWAIT=$($PY -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f.get('awaiting_review',False) for f in d['features'] if f['id']=='$FID'][0])")
+  if [ "$ST" = "in_progress" ] && [ "$AWAIT" = "False" ]; then
+    echo "  $FID 已在 in_progress（上次跑到一半），跳过 start"
     SKIP_CODEX=1
+  elif [ "$ST" = "in_progress" ] && [ "$AWAIT" = "True" ]; then
+    echo "  $FID 已交付等待复核，交给 Hermes 独立验收"
+    break
   else
     SKIP_CODEX=0
-    $PY tools/feature_status.py start "$FID" || { echo "启动 $FID 失败"; exit 1; }
+    $PY tools/feature_status.py start "$FID" --by scheduler || { echo "启动 $FID 失败"; exit 1; }
   fi
 
   clog="$LOGDIR/codex-$FID.log"
-  prompt="你是 GMGF 的执行工程师。禁止 git commit、禁止建分支、禁止 push。本次只做 Feature $FID，做完立刻停，不要顺手做后面的 Feature。
+  prompt="你是 GMGF 的执行工程师。禁止 git commit、禁止建分支、禁止 push、禁止自己 await/accept。本次只做 Feature $FID，做完立刻停，不要顺手做后面的 Feature。
 
-第一步：读 $ROOT/docs/feature-list.json 找到 $FID，再读 $ROOT/docs/features/$FID.json（这是本 Feature 的完整定义与验收标准）。
-第二步：读 $ROOT/docs/PHASE8-CONTRACT.md（铁律：引擎耦合禁令、确定性、释放即干净、服务只是机制）与 $ROOT/docs/product.md。
-第三步：实现。允许路径按模块划分：core.* -> addons/gmgf/core/<name>/，service.* -> addons/gmgf/core/service/<name>/，gameplay.* -> addons/gmgf/gameplay/<name>/，扩展包 -> addons/gmgf/kits/<name>/；测试放 tests/unit/<name>/ 或 tests/integration/<name>/；并在 tests/run.gd 注册新 suite。
-第四步：逐条实现 acceptance_criteria，每条至少一条断言，断言文案里带上实际测到的值（打印出来）。
+第一步：读 $ROOT/docs/feature-list.json 找到 $FID，再读 $ROOT/docs/features/$FID.json（这是本 Feature 的完整定义、验收标准与允许路径）。
+第二步：读 $ROOT/AGENTS.md、$ROOT/docs/02-standards/ENGINEERING_STANDARD.md 与 $ROOT/docs/product.md。
+第三步：实现。只在 $FID.json 的 allowed_paths 内改动；测试放 tests/unit/<name>/ 或 tests/integration/<name>/；新增 suite 需在 tests/run.gd 的 SUITES 与 _run_suite 分支里登记（协议段只许新增，不许删改既有注册）。
+第四步：逐条实现 acceptance_criteria，每条至少一条断言，断言文案里带上实际测到的值。
 第五步：亲自跑
   \"$GODOT\" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=all
   \"$GODOT\" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=compat
-必须 all fail=0 且 pass 比 $BASE 至少多 20 条，compat fail=0。
-最后输出一段 SUMMARY：本 Feature 新增了哪些文件、每条验收标准对应的断言名、all/compat 的实际数字、以及你认为没做到或做了假设的地方。"
+必须 all fail=0 且 pass 比 $BASE 至少多 $MIN_DELTA 条，compat fail=0。
+最后输出一段 SUMMARY：新增了哪些文件、每条验收标准对应的断言名、all/compat 实际数字、以及没做到或做了假设的地方。"
 
   if [ "${SKIP_CODEX:-0}" -eq 1 ]; then
     crc=0
@@ -73,10 +94,18 @@ while [ "$n" -lt "$MAX" ]; do
     echo "codex exit=$crc log=$clog"
   fi
 
-  if tail -n 30 "$clog" | grep -qiE "hit your usage limit|insufficient_quota|quota exhausted"; then
+  if tail -n 30 "$clog" 2>/dev/null | grep -qiE "hit your usage limit|insufficient_quota|quota exhausted"; then
     echo "QUOTA 用尽，停止"; $PY tools/feature_status.py reject "$FID" --reason "quota"; exit 90
   fi
 
+  # 1) 范围检查：改到 allowed_paths 之外立即打回
+  if ! $PY tools/governance/check_guard.py scope --feature "$FID" --repo "$ROOT"; then
+    $PY tools/feature_status.py reject "$FID" --reason "改动超出 allowed_paths"
+    echo "$FID 越界，停止"
+    exit 1
+  fi
+
+  # 2) 冒烟门禁（只是预检，不作为验收证据）
   gate() {
     local suite="$1"
     local log="$LOGDIR/gate-$FID-${suite}.log"
@@ -86,26 +115,31 @@ while [ "$n" -lt "$MAX" ]; do
     echo "    ${s:-无 SUMMARY}"
     [ $rc -eq 0 ] && [ -n "$s" ] && ! echo "$s" | grep -q "fail=[1-9]"
   }
-
   ok=1
   gate all || { echo "  [红] all 失败，复跑一次"; gate all || ok=0; }
   AALL=$(grep -h "^SUMMARY " "$LOGDIR/gate-$FID-all.log" | tail -1 | sed -n 's/.*pass=\([0-9]*\).*/\1/p')
   AALL=${AALL:-0}
-  [ "$AALL" -ge $((BASE + 20)) ] || { echo "  [红] all 只增 $((AALL - BASE)) 条，不足 20"; ok=0; }
+  [ "$AALL" -ge $((BASE + MIN_DELTA)) ] || { echo "  [红] all 只增 $((AALL - BASE)) 条，不足 $MIN_DELTA"; ok=0; }
   gate compat || ok=0
 
   if [ $ok -ne 1 ] || [ $crc -ne 0 ]; then
-    $PY tools/feature_status.py reject "$FID" --reason "门禁未过（all=$AALL base=$BASE codex=$crc）"
+    $PY tools/feature_status.py reject "$FID" --reason "预检未过（all=$AALL base=$BASE codex=$crc）"
     echo "$FID 未通过，停止（后面的 Feature 依赖它）"; exit 1
   fi
 
-  $PY tools/feature_status.py await "$FID" --all "$AALL" --compat 10 --note "自动门禁通过，待 Hermes 独立复核"
-  # 门禁通过即由调度侧提交（codex 自己禁止 commit），日志留在 _logs/features
+  # 3) 候选冻结：调度侧提交候选（codex 自己禁止 commit）
   FTITLE=$($PY -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f['title'] for f in d['features'] if f['id']=='$FID'][0])")
   git add -A >/dev/null 2>&1
-  git -c user.name=hermes -c user.email=hermes@local commit -q -m "feat($FID): $FTITLE（all $AALL/0，compat 10/0）" 2>/dev/null
-  echo "$FID 已提交：$(git log --oneline -1)"
-  echo "$FID 待复核（不改 done，等独立复核）"
+  git -c user.name=hermes -c user.email=hermes@local commit -q -m "candidate($FID): $FTITLE（预检 all $AALL/0）" 2>/dev/null
+  CAND=$(git rev-parse --short HEAD)
+  RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$(echo "$FID" | tr '[:upper:]' '[:lower:]')-$CAND"
+
+  # 4) await（操作权在调度侧），之后由 Hermes 独立跑门禁+审查+accept
+  $PY tools/feature_status.py await "$FID" --by scheduler --run-id "$RUN_ID" || exit 1
+  git add -A >/dev/null 2>&1
+  git -c user.name=hermes -c user.email=hermes@local commit -q -m "chore($FID): 候选冻结并 await（run_id=$RUN_ID）" 2>/dev/null
+  echo "$FID 候选已冻结：$(git log --oneline -1)"
+  echo "$FID 等待独立门禁与验收（run_id=$RUN_ID）"
   n=$((n + 1))
 done
 echo "RUN FEATURES 结束：推进 $n 个，全部等待独立复核"

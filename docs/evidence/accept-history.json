@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "schema": "gmgf.accept-history/1",
+    "note": "G-001B 起的验收事务历史。F001–F060 在旧流程下验收，无 tx_id 与候选指纹，不在此补造。"
+  },
+  "revisions": []
+}
