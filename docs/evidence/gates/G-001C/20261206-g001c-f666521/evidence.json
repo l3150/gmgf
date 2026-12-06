@@ -1,0 +1,49 @@
+{
+  "all_exit": 0,
+  "at": "2026-12-06T09:16:52Z",
+  "candidate_content_digest": "d6242c9146ccc263d82ed0f620fae3137a546d2c54172601705b298b49f59c0e",
+  "checker_version": "G-001C/1",
+  "commands": [
+    "bash tools/gate.sh"
+  ],
+  "compat_exit": 0,
+  "content_changed_during_run": false,
+  "content_digest_after": "d6242c9146ccc263d82ed0f620fae3137a546d2c54172601705b298b49f59c0e",
+  "content_digest_before": "d6242c9146ccc263d82ed0f620fae3137a546d2c54172601705b298b49f59c0e",
+  "engine": "unknown",
+  "feature": "G-001C",
+  "gate_exit": 0,
+  "guard": {
+    "detail": "GUARD verify FAIL\n  仓库 C:\\dsh\\gmgf\n  可信状态 sealed\n  ! 保护目录内容变更：tools/governance（文件数 3→4）\n  ! 保护目录内容变更：tools/governance（文件数 3→4）\n  保护条目 18",
+    "exit": 2,
+    "manifest_sha256": "e98f42a68cb45ed326b129df9c79e4f0a8a7fa0287ebba4a33770d9101439a95",
+    "verdict": "fail"
+  },
+  "import_exit": 0,
+  "log_dir": "docs/evidence/gates/G-001C/20261206-g001c-f666521",
+  "log_paths": [
+    "docs/evidence/gates/G-001C/20261206-g001c-f666521/gate.log",
+    "docs/evidence/gates/G-001C/20261206-g001c-f666521/import.log",
+    "docs/evidence/gates/G-001C/20261206-g001c-f666521/all.log",
+    "docs/evidence/gates/G-001C/20261206-g001c-f666521/compat.log"
+  ],
+  "policy_version": "G-001B/1",
+  "run_id": "20261206-g001c-f666521",
+  "runner": "independent",
+  "runner_id": "hermes",
+  "schema": "gmgf.gate-evidence/1",
+  "summary_lines": {
+    "all": [
+      "SUMMARY suite=all pass=4149 fail=0 skip=0"
+    ],
+    "compat": [
+      "SUMMARY suite=compat pass=10 fail=0 skip=0"
+    ]
+  },
+  "task_auth": {
+    "base_commit": null,
+    "guard_manifest_sha256": null,
+    "path": null,
+    "spec_digest": null
+  }
+}

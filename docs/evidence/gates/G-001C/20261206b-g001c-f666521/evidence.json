@@ -1,0 +1,49 @@
+{
+  "all_exit": 0,
+  "at": "2026-12-06T09:19:07Z",
+  "candidate_content_digest": "4c38d52bdbadb2f640a69c3802211e72e28bb6f4ce8d0eab0b5b053be0155c9d",
+  "checker_version": "G-001C/1",
+  "commands": [
+    "bash tools/gate.sh"
+  ],
+  "compat_exit": 0,
+  "content_changed_during_run": false,
+  "content_digest_after": "4c38d52bdbadb2f640a69c3802211e72e28bb6f4ce8d0eab0b5b053be0155c9d",
+  "content_digest_before": "4c38d52bdbadb2f640a69c3802211e72e28bb6f4ce8d0eab0b5b053be0155c9d",
+  "engine": "unknown",
+  "feature": "G-001C",
+  "gate_exit": 0,
+  "guard": {
+    "detail": "GUARD verify FAIL\n  仓库 C:\\dsh\\gmgf\n  可信状态 tampered-seal\n  ! 封印文件与 HEAD 不一致：未提交的封印或清单重建不生效（本地改写封印可被发现）\n  ! 严格模式要求已封印且与可信提交一致\n  保护条目 18",
+    "exit": 4,
+    "manifest_sha256": "d95becefd9ab572bdd49ffe4acf0e54b5f35d72a668f3e66b2b76f9b92c2fc45",
+    "verdict": "fail"
+  },
+  "import_exit": 0,
+  "log_dir": "docs/evidence/gates/G-001C/20261206b-g001c-f666521",
+  "log_paths": [
+    "docs/evidence/gates/G-001C/20261206b-g001c-f666521/gate.log",
+    "docs/evidence/gates/G-001C/20261206b-g001c-f666521/import.log",
+    "docs/evidence/gates/G-001C/20261206b-g001c-f666521/all.log",
+    "docs/evidence/gates/G-001C/20261206b-g001c-f666521/compat.log"
+  ],
+  "policy_version": "G-001B/1",
+  "run_id": "20261206b-g001c-f666521",
+  "runner": "independent",
+  "runner_id": "hermes",
+  "schema": "gmgf.gate-evidence/1",
+  "summary_lines": {
+    "all": [
+      "SUMMARY suite=all pass=4149 fail=0 skip=0"
+    ],
+    "compat": [
+      "SUMMARY suite=compat pass=10 fail=0 skip=0"
+    ]
+  },
+  "task_auth": {
+    "base_commit": null,
+    "guard_manifest_sha256": null,
+    "path": null,
+    "spec_digest": null
+  }
+}

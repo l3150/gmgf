@@ -1,0 +1,282 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""G-001C 测试：独立门禁证据生成、run_id 绑定、内容漂移、落盘失败、CI/本地比对。
+
+运行：python tests/governance/test_evidence_c.py
+fixture 里的 tools/gate.sh 是**明确标注的假门禁**（只用于验证证据管线），
+不代表真实证据链；真实链路在仓库上用 `python tools/governance/gate_evidence.py produce` 验证。
+"""
+
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+CHECKER = REPO / "tools" / "governance" / "check_guard.py"
+EVIDENCE = REPO / "tools" / "governance" / "gate_evidence.py"
+POLICY = REPO / "tools" / "governance" / "policy.json"
+STATUS = REPO / "tools" / "feature_status.py"
+
+STUB_GATE = r"""#!/usr/bin/env bash
+set -u
+MODE=ok
+[ -f docs/gate_mode ] && MODE=$(cat docs/gate_mode)
+echo "[import] exit=0"
+if [ "$MODE" = "modify" ]; then
+  printf 'extends RefCounted\nvar mutated = 1\n' > addons/gmgf/core/thing.gd
+fi
+if [ "$MODE" = "fail" ]; then
+  echo "[all] exit=1 SUMMARY suite=all pass=39 fail=1 skip=0"
+  echo "[compat] exit=0 SUMMARY suite=compat pass=10 fail=0 skip=0"
+  echo "FAIL"
+  exit 1
+fi
+if [ "$MODE" = "dup" ]; then
+  echo "[all] exit=0 SUMMARY suite=all pass=40 fail=0 skip=0"
+  echo "[all] exit=0 SUMMARY suite=all pass=40 fail=0 skip=0"
+else
+  echo "[all] exit=0 SUMMARY suite=all pass=40 fail=0 skip=0"
+fi
+echo "[compat] exit=0 SUMMARY suite=compat pass=10 fail=0 skip=0"
+echo "GATE OK"
+exit 0
+"""
+
+RUN_GD = """extends SceneTree
+
+const SUITES: Array[String] = ["alpha"]
+
+
+# === PROTOCOL:run BEGIN ===
+func _initialize() -> void:
+	print("SUMMARY suite=all pass=40 fail=0 skip=0")
+	quit(0)
+# === PROTOCOL:run END ===
+
+
+func _run_suite(suite: String) -> void:
+	match suite:
+		"alpha": pass
+		_:
+			pass
+
+
+# === PROTOCOL:record BEGIN ===
+func _record(condition: bool, observation: String) -> void:
+	pass
+# === PROTOCOL:record END ===
+"""
+
+
+class Fixture(object):
+    def __init__(self):
+        self.root = Path(tempfile.mkdtemp(prefix="gmgf-evidence-"))
+        for rel in ("tools/governance", "docs/features", "docs/evidence", "addons/gmgf/core",
+                    "tests/compatibility"):
+            (self.root / rel).mkdir(parents=True, exist_ok=True)
+        for src, dst in ((CHECKER, "tools/governance/check_guard.py"),
+                         (EVIDENCE, "tools/governance/gate_evidence.py"),
+                         (POLICY, "tools/governance/policy.json"),
+                         (STATUS, "tools/feature_status.py")):
+            shutil.copy2(src, self.root / dst)
+
+        self.write("tools/gate.sh", STUB_GATE)
+        self.write("tests/run.gd", RUN_GD)
+        self.write("tests/compatibility/compat_suite.gd", "extends RefCounted\n")
+        self.write("addons/gmgf/core/thing.gd", "extends RefCounted\n")
+        self.write("docs/features/F001.json", json.dumps({
+            "id": "F001", "title": "fixture", "acceptance_criteria": ["A1"],
+            "allowed_paths": ["addons/gmgf/core/**", "docs/features/F001.json"],
+        }, ensure_ascii=False, indent=2))
+        self.write("docs/feature-list.json", json.dumps({
+            "meta": {"total_features": 1},
+            "features": [{"id": "F001", "title": "fixture", "status": "pending",
+                          "depends_on": [], "completed_at": None}],
+        }, ensure_ascii=False, indent=2))
+        self.write("docs/evidence/accept-history.json",
+                   json.dumps({"meta": {}, "revisions": []}, indent=2))
+        self.write("docs/evidence/feature-baseline.json",
+                   json.dumps({"all": 10, "compat": 10}, indent=2))
+        self.write("docs/progress.md", "# p\n")
+        self.write(".gitignore", ".godot/\n*.log\n")
+
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "core.autocrlf", "false")
+        self.git("config", "user.name", "fixture")
+        self.git("config", "user.email", "fixture@local")
+        self.commit("init")
+        self.checker("baseline", "--authorized-by", "fixture", "--reason", "init")
+        self.commit("manifest")
+        self.checker("seal", "--by", "fixture")
+        self.commit("seal")
+
+    def write(self, rel, text):
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8", newline="\n")
+
+    def git(self, *args):
+        p = subprocess.run(["git"] + list(args), cwd=str(self.root), capture_output=True, text=True)
+        assert p.returncode == 0, p.stderr
+        return p.stdout
+
+    def commit(self, msg):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", msg)
+
+    def checker(self, *args):
+        p = subprocess.run([sys.executable, str(self.root / "tools/governance/check_guard.py"),
+                            args[0], "--repo", str(self.root)] + list(args[1:]),
+                           cwd=str(self.root), capture_output=True, text=True)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+    def produce(self, *args):
+        p = subprocess.run([sys.executable, str(self.root / "tools/governance/gate_evidence.py"),
+                            "produce"] + list(args),
+                           cwd=str(self.root), capture_output=True, text=True)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+    def status(self, *args):
+        p = subprocess.run([sys.executable, str(self.root / "tools/feature_status.py")] + list(args),
+                           cwd=str(self.root), capture_output=True, text=True)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+    def evidence(self, feature, run_id):
+        p = self.root / "docs/evidence/gates" / feature / run_id / "evidence.json"
+        return json.loads(p.read_text(encoding="utf-8"))
+
+    def cleanup(self):
+        shutil.rmtree(str(self.root), ignore_errors=True)
+
+
+class EvidenceTest(unittest.TestCase):
+    def setUp(self):
+        self.f = Fixture()
+
+    def tearDown(self):
+        self.f.cleanup()
+
+    def test_produce_success_records_binding(self):
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r1", "--runner-id", "reviewer")
+        self.assertEqual(rc, 0, out)
+        ev = self.f.evidence("F001", "r1")
+        self.assertEqual(ev["schema"], "gmgf.gate-evidence/1")
+        self.assertEqual(ev["run_id"], "r1")
+        self.assertEqual(ev["runner"], "independent")
+        self.assertEqual(ev["runner_id"], "reviewer")
+        self.assertEqual(ev["content_digest_before"], ev["content_digest_after"])
+        self.assertFalse(ev["content_changed_during_run"])
+        self.assertEqual(ev["all_exit"], 0)
+        self.assertEqual(ev["compat_exit"], 0)
+        self.assertEqual(ev["summary_lines"]["all"],
+                         ["SUMMARY suite=all pass=40 fail=0 skip=0"])
+        self.assertEqual(ev["policy_version"], "G-001B/1")
+        self.assertEqual(ev["guard"]["verdict"], "ok")
+        self.assertTrue(ev["guard"]["manifest_sha256"])
+        self.assertIn("task_auth", ev)
+        for rel in ev["log_paths"]:
+            p = self.f.root / rel
+            self.assertTrue(p.exists() and p.stat().st_size > 0, rel)
+
+    def test_duplicate_run_id_rejected(self):
+        self.f.produce("--feature", "F001", "--run-id", "r1")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r1")
+        self.assertEqual(rc, 5, out)
+        self.assertIn("run_id 已存在", out)
+
+    def test_content_change_during_run_invalidates(self):
+        self.f.write("docs/gate_mode", "modify")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r2")
+        self.assertEqual(rc, 3, out)
+        ev = self.f.evidence("F001", "r2")
+        self.assertTrue(ev["content_changed_during_run"])
+        self.assertNotEqual(ev["content_digest_before"], ev["content_digest_after"])
+
+    def test_gate_failure_recorded_but_not_passing(self):
+        self.f.write("docs/gate_mode", "fail")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r3")
+        self.assertEqual(rc, 6, out)
+        ev = self.f.evidence("F001", "r3")
+        self.assertEqual(ev["gate_exit"], 1)
+        self.assertEqual(ev["all_exit"], 1)
+        self.assertIn("fail=1", ev["summary_lines"]["all"][0])
+
+    def test_tampered_guard_blocks_evidence(self):
+        self.f.write("tools/gate.sh", STUB_GATE + "\n# tampered\n")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r4")
+        self.assertEqual(rc, 7, out)
+        self.assertIn("guard 未通过", out)
+
+    def test_evidence_write_failure_exits_nonzero(self):
+        d = self.f.root / "docs/evidence/gates/F001/r5"
+        d.parent.mkdir(parents=True, exist_ok=True)
+        d.write_text("not a directory", encoding="utf-8")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r5")
+        self.assertEqual(rc, 4, out)
+        self.assertIn("无法保存", out)
+
+    def test_duplicate_summary_is_kept_raw_for_consumer(self):
+        self.f.write("docs/gate_mode", "dup")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r6")
+        self.assertEqual(rc, 0, out)  # 生成器不判门禁语义，交给验收方
+        ev = self.f.evidence("F001", "r6")
+        self.assertEqual(len(ev["summary_lines"]["all"]), 2)
+
+    def test_compare_identical_and_different(self):
+        self.f.produce("--feature", "F001", "--run-id", "a")
+        self.f.produce("--feature", "F001", "--run-id", "b")
+        a = str(self.f.root / "docs/evidence/gates/F001/a/evidence.json")
+        b = str(self.f.root / "docs/evidence/gates/F001/b/evidence.json")
+        p = subprocess.run([sys.executable, str(self.f.root / "tools/governance/gate_evidence.py"),
+                            "compare", "--local", a, "--ci", b], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("COMPARE OK", p.stdout)
+
+        eb = self.f.evidence("F001", "b")
+        eb["policy_version"] = "OLD/0"
+        eb["summary_lines"]["all"] = ["SUMMARY suite=all pass=41 fail=0 skip=0"]
+        (self.f.root / "docs/evidence/gates/F001/b/evidence.json").write_text(
+            json.dumps(eb), encoding="utf-8")
+        p = subprocess.run([sys.executable, str(self.f.root / "tools/governance/gate_evidence.py"),
+                            "compare", "--local", a, "--ci", b], capture_output=True, text=True)
+        self.assertEqual(p.returncode, 1, p.stdout)
+        self.assertIn("COMPARE DIFF", p.stdout)
+        self.assertIn("policy_version", p.stdout)
+
+    def test_end_to_end_evidence_then_accept(self):
+        rc, out = self.f.status("start", "F001", "--by", "scheduler")
+        self.assertEqual(rc, 0, out)
+        self.f.commit("start")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "e2e", "--runner-id", "reviewer")
+        self.assertEqual(rc, 0, out)
+        self.f.commit("evidence")
+        rc, out = self.f.status("await", "F001", "--by", "scheduler", "--run-id", "e2e")
+        self.assertEqual(rc, 0, out)
+        self.f.commit("await")
+        digest = self.f.evidence("F001", "e2e")["candidate_content_digest"]
+        self.f.write("docs/evidence/reviews/F001-e2e.json", json.dumps({
+            "schema": "gmgf.review/1", "feature": "F001", "run_id": "e2e",
+            "verdict": "pass", "reviewed_by": "reviewer",
+            "candidate_content_digest": digest, "at": "2026-12-06T00:00:00Z",
+        }, indent=2))
+        rc, out = self.f.status("accept", "F001", "--by", "reviewer",
+                                "--implemented-by", "codex", "--run-id", "e2e")
+        self.assertEqual(rc, 0, out)
+        rev = json.loads((self.f.root / "docs/evidence/accept-history.json").read_text("utf-8"))
+        self.assertEqual(len(rev["revisions"]), 1)
+        self.assertEqual(rev["revisions"][0]["evidence"],
+                         "docs/evidence/gates/F001/e2e/evidence.json")
+        # C-R1 正向：后续正常修改不使历史验收失效
+        self.f.write("addons/gmgf/core/thing.gd", "extends RefCounted\nvar later = 1\n")
+        self.f.commit("later feature")
+        rc, out = self.f.status("audit")
+        self.assertEqual(rc, 0, out)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

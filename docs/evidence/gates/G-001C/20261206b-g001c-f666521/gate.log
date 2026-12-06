@@ -1,0 +1,8 @@
+root   = C:/dsh/gmgf
+engine = C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe
+4.5.stable.official.876b29033
+[import] ...
+[import] exit=0
+[all] exit=0 SUMMARY suite=all pass=4149 fail=0 skip=0
+[compat] exit=0 SUMMARY suite=compat pass=10 fail=0 skip=0
+GATE OK
