@@ -1364,18 +1364,26 @@
       "tx_id": "tx-F062-79788b84cf9c"
     },
     {
+      "accepted_by": "hermes",
+      "await_at": "2026-12-06T12:12:24Z",
       "base_commit": "44f6f2f560ffc7249fc624efcb1a3ef6c566a9c8",
       "candidate_base_digest": "4afbb14042e419b53a4b405776b5ce80aea11ec240f55c5c38f74fd59a1e8e7e",
+      "candidate_commit": "04486d65c9d409a3167abb29a0f540178efe1d8f",
+      "candidate_content_digest": "186e4787455c932e5af3ad079187b35a8d749ff0e6f73561956064378ab13fbf",
+      "completed_at": "2026-12-06T12:15:56Z",
       "depends_on": [
         "F052",
         "F062"
       ],
       "id": "F063",
+      "implemented_by": "dsh",
+      "run_id": "20261206T121221Z-f063-04486d6",
       "spec": "docs/features/F063-SPEC.md",
       "started_at": "2026-12-06T11:58:25Z",
-      "status": "in_progress",
+      "status": "done",
       "task": "docs/features/F063.json",
-      "title": "数据所有权（组合场景，不是通知顺序）"
+      "title": "数据所有权（组合场景，不是通知顺序）",
+      "tx_id": "tx-F063-6c1d2707763e"
     }
   ],
   "meta": {

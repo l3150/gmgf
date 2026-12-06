@@ -1,6 +1,6 @@
 {
   "meta": {
-    "last_tx_id": "tx-F062-79788b84cf9c",
+    "last_tx_id": "tx-F063-6c1d2707763e",
     "note": "G-001B 起的验收事务历史。F001–F060 在旧流程下验收，无 tx_id 与候选指纹，不在此补造。",
     "schema": "gmgf.accept-history/1"
   },
@@ -50,6 +50,29 @@
       "review": "docs/evidence/reviews/F062-20261206T115408Z-f062-bc78004.json",
       "reviewed_by": "hermes",
       "tx_id": "tx-F062-79788b84cf9c"
+    },
+    {
+      "accepted_by": "hermes",
+      "after": {
+        "all": 4301,
+        "compat": 10
+      },
+      "at": "2026-12-06T12:15:56Z",
+      "before": {
+        "all": 4261,
+        "compat": 10
+      },
+      "candidate_commit": "04486d65c9d409a3167abb29a0f540178efe1d8f",
+      "candidate_content_digest": "186e4787455c932e5af3ad079187b35a8d749ff0e6f73561956064378ab13fbf",
+      "checker_version": "G-001A/2",
+      "evidence": "docs/evidence/gates/F063/20261206T121221Z-f063-04486d6/evidence.json",
+      "feature": "F063",
+      "identity_note": "记录不同不等于身份认证；同权限环境下只提供流程级可追溯性",
+      "implemented_by": "dsh",
+      "policy_version": "G-001B/1",
+      "review": "docs/evidence/reviews/F063-20261206T121221Z-f063-04486d6.json",
+      "reviewed_by": "hermes",
+      "tx_id": "tx-F063-6c1d2707763e"
     }
   ]
 }

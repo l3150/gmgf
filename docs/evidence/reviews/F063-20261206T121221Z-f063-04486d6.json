@@ -1,0 +1,21 @@
+{
+  "schema": "gmgf.review/1",
+  "feature": "F063",
+  "run_id": "20261206T121221Z-f063-04486d6",
+  "candidate_commit": "04486d6",
+  "candidate_content_digest": "186e4787455c932e5af3ad079187b35a8d749ff0e6f73561956064378ab13fbf",
+  "verdict": "pass",
+  "reviewed_by": "hermes",
+  "reviewed_at": "2026-12-06T12:15:52Z",
+  "implemented_by": [
+    "dsh"
+  ],
+  "independence": "审查者未参与实现；门禁由审查侧独立跑（runner=independent）；另写独立探针（8 组）复验 data-ownership 语义",
+  "checks": {
+    "gate_rerun_by_reviewer": "all 4301/0, compat 10/0, import exit=0（基线 4261 → +40）",
+    "own_probe": "自写 8 组探针：未配置 verify 返回 ok=false/NaN 且不计数；配置后 verify 只读（不改值、不发事件）；mismatch_total 不一致 +1 且单调、不污染权威；重算==运行时（heal 前后）；reader 未绑 NaN、重复 bind 拒、收事件后与权威一致；两 reader 同时订阅都收到且都不写权威；reader 先释放权威不受影响、dispose 后保留计数；静态确认 reader 源码无 _health 赋值 → PROBE OK",
+    "assertions_only_added": "health_component.gd 仅 +19 行（新增字段与两个方法），既有方法未改；health suite 45/0 不减",
+    "reverse_controls": "suite 内 6 组反向对照均为内联 fixture 文本或故意写坏的子类（影子写字段、reader 回写、verify 恒真、重算读缓存、payload 共享字典），不是重复正向断言"
+  },
+  "notes": "实现侧 dsh 一次交付合格，自报数字与审查侧实跑一致。审查侧独立探针未发现缺陷。已知边界：静态扫描是文本级（能抓 _health 赋值与 reader 写入，抓不到运行期通过反射/属性名动态写值），已在规格与 STATUS 中标注为流程级完整性而非系统级隔离。"
+}
