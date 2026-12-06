@@ -1,0 +1,43 @@
+{
+  "id": "F062",
+  "title": "共享事件总线的重入与丢失（跨模块）",
+  "description": "EventBus 只读拒绝计数与最近一次拒绝诊断 + 跨模块真实装配下的重入/投递/顺序/错误隔离断言（26 条）",
+  "acceptance_criteria": [
+    "新总线 rejected_publishes()==0 且 last_rejected() 为空字典",
+    "单层重入：内层 publish 返回 ERR_BUSY，rejected_publishes() 0→1",
+    "一次重入只 +1（内层被拒后不再计第二次）",
+    "两层嵌套只丢最内层，中间层完成，计数==1",
+    "dispose 后 publish 返回 ERR_UNAVAILABLE，计数不变",
+    "dispose 后 rejected_publishes()/last_rejected() 仍可读且值不变",
+    "last_rejected() 返回副本：外部修改事件名/总数后再读仍是原值",
+    "真实 GmgfModuleInstance 装配 A、B 共用总线：B 发布、A 回调内再发布 → 内层 ERR_BUSY，计数 0→1",
+    "上条中外层事件的所有订阅者各收到且只收到一次",
+    "两个不同模块先后各自重入 → 计数 2，last_rejected() 指向第二次",
+    "负向对照：普通跨模块发布（B 发布、A 只订阅）→ 计数保持 0",
+    "模块 dispose 后再发布 → ERR_UNAVAILABLE 且计数不增",
+    "派发中 unsubscribe 自己 → 其余订阅者仍全部收到，不跳号不漏",
+    "派发中 subscribe 新订阅者 → 本次事件不投递给它，下次发布才收到",
+    "5 个订阅者 × 1000 次发布 → 每个恰好收到 1000，不丢不重",
+    "同一发布者连续发布 3 条 → 接收顺序与发布顺序一致",
+    "单个 handler 脚本出错 → 其余订阅者仍收到，总线不断链，且不计入拒绝",
+    "断开后重连 → 计数不串，重连不清零",
+    "反向对照：把 rejected_publishes() 改成恒 0/可写 → 计数类断言必须失败",
+    "反向对照：把重入改成静默投递 → 单层与跨模块断言必须失败",
+    "反向对照：把 ERR_UNAVAILABLE 计入拒绝 → dispose 断言必须失败",
+    "反向对照：last_rejected() 直接返回内部字典 → 副本断言必须失败",
+    "既有 events suite 全绿且断言数不减少",
+    "新 suite events_cross 全绿且 pass >= 26",
+    "all >= 4222（基线 4202 + 20），compat 保持 10/0"
+  ],
+  "estimated_scope": "medium",
+  "status": "pending",
+  "depends_on": [],
+  "source": "docs/features/F062-SPEC.md",
+  "notes": "按 docs/features/F062-SPEC.md 执行。允许改：addons/gmgf/core/events/**、tests/unit/events/**、tests/run.gd（仅新增 events_cross 注册）、docs/**。禁止改其它 addon 目录、tools/**、tests/compatibility/**、examples/**、AGENTS 与规范文件。计数器为实例级只读：仅 ERR_BUSY 计数，ERR_UNAVAILABLE 不计；dispose 后仍可读；last_rejected 返回副本。不改变任何既有投递/顺序/作用域/错误隔离行为。",
+  "allowed_paths": [
+    "addons/gmgf/core/events/**",
+    "tests/unit/events/**",
+    "tests/run.gd",
+    "docs/**"
+  ]
+}

@@ -1343,6 +1343,14 @@
       "task": "docs/features/F061.json",
       "title": "分层依赖扫描（符号级，不是字符串 grep）",
       "tx_id": "tx-F061-7fd90580c625"
+    },
+    {
+      "id": "F062",
+      "title": "共享事件总线的重入与丢失（跨模块）",
+      "status": "pending",
+      "depends_on": [],
+      "spec": "docs/features/F062-SPEC.md",
+      "task": "docs/features/F062.json"
     }
   ],
   "meta": {
