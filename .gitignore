@@ -11,3 +11,6 @@
 examples/video/
 demo.avi
 *.avi
+
+# G-001C：门禁原始日志体积大，本机归档 + CI artifact 保存，不入 Git（证据 JSON 入库）
+docs/evidence/gates/**/*.log

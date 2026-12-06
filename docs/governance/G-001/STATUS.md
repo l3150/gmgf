@@ -7,8 +7,8 @@
 | 阶段 | 状态 | 已实现 | 未实现（明确不谈） |
 |---|---|---|---|
 | G-001A 保护与范围检查 | **ACTIVE** | 清单/封印/漂移检出、`tests/run.gd` 协议段与注册完整性、任务授权冻结、路径范围检查、CI 步骤 | — |
-| G-001B 状态机与事务 | **ACTIVE**（fixture 级证据链） | `await` 前置、独立审查记录、证据格式校验、baseline+delta 由策略驱动、验收事务与 `recover`、队列暂停 | 真实门禁运行的证据产出（属 C） |
-| G-001C 证据与 CI 对齐 | **PLANNED** | — | `run_id` 绑定、双快照落地到真实门禁、CI/本地结果比对、日志归档 |
+| G-001B 状态机与事务 | **ACTIVE** | `await` 前置、独立审查记录、证据格式校验、baseline+delta 由策略驱动、验收事务与 `recover`、队列暂停 | — |
+| G-001C 证据与 CI 对齐 | **ACTIVE** | `gate_evidence.py` 生成证据、双快照落地、`run_id` 唯一、原始日志归档、`compare` 比对本地与 CI | — |
 
 ## 已实现的判定
 
@@ -18,6 +18,13 @@
 - `tests/run.gd` 按「命名协议块 + 注册逐条指纹 + 残差」检查：允许新增注册，禁止删改既有注册与协议行为。
 - `start` 冻结 `base_commit / allowed_paths / spec_digest` 到 `docs/evidence/guard/<FID>-auth.json`。
 - 保护哈希按行尾归一化：Windows 检出 CRLF、CI 检出 LF 视为同一内容。
+
+**C**
+
+- `docs/evidence/gates/<FID>/<run_id>/evidence.json`：内容指纹（运行前/后）、三段退出码、SUMMARY 原文、策略/检查器/引擎版本、guard 结论、任务授权绑定。
+- 唯一 `run_id`；同一 id 不覆盖；测试期间内容变化 → 证据作废；证据落盘失败 → 禁止验收。
+- 原始日志同时保留 `gate.log` 与分套件摘录；日志不入 Git（本机归档 + CI artifact），证据 JSON 入库。
+- `compare --local --ci` 比对内容/策略/检查器/引擎/命令/结果。
 
 **B**
 

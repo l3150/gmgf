@@ -38,8 +38,26 @@ jobs:
           python3 tools/governance/check_guard.py verify --require-sealed
           python3 tests/governance/test_guard_a.py
 
+      - name: 状态机与事务接口（G-001B）
+        run: python3 tests/governance/test_status_b.py
+
+      - name: 证据管线（G-001C）
+        run: python3 tests/governance/test_evidence_c.py
+
       - name: 导入资源
         run: ./godot --headless --path "$PWD" --import
 
-      - name: 全量 + 兼容
-        run: GODOT_BIN="$PWD/godot" bash tools/gate.sh all compat
+      # 门禁与证据由同一个生成器产出：CI 的结果不是「另一次手工跑」，而是可被 compare 的证据。
+      - name: 全量 + 兼容 + 证据生成
+        run: |
+          set -euo pipefail
+          GODOT_BIN="$PWD/godot" python3 tools/governance/gate_evidence.py produce \
+            --feature CI --runner-id github-actions
+
+      - name: 归档证据与原始日志
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gate-evidence
+          path: docs/evidence/gates/**
+          if-no-files-found: warn
