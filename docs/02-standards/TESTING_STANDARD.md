@@ -2,7 +2,7 @@
 
 ## 测试层次
 
-| 层次 | Phase 1 目标 |
+| 层次 | 现行目标 |
 |---|---|
 | 单元 | ID 和配置验证、图排序和循环、合法与非法状态转换、共享定义实例隔离 |
 | 集成 | 注入和启动顺序、无法启动时的零构造或逆序回滚、关停和再启动、订阅释放及重入 |
@@ -12,15 +12,18 @@
 
 ## 执行和证据
 
-计划以 P1-01 创建的 SceneTree runner 为入口。以下命令为后续验收契约，Phase 0 只检查文档，具体参数在锁定版本验证。PowerShell 的 `$gmgfGodot` 指向已锁定的可执行文件。
+以下命令为**现行契约**，已在 `4.5.stable.official.876b29033` 实测。`$gmgfGodot` 指向锁定版本的可执行文件；
+本地一键门禁用 `bash tools/gate.sh`（依次执行 import、`all`、`compat`，末尾打印 `GATE OK` 或退出码非零）。
 
 ```powershell
 & $gmgfGodot --version
-& $gmgfGodot --headless --path . --editor --import
-& $gmgfGodot --headless --path . --script res://tests/run.gd -- --suite=all
+& $gmgfGodot --headless --path . --import
+& $gmgfGodot --headless --path . -s res://tests/run.gd -- --suite=all
+& $gmgfGodot --headless --path . -s res://tests/run.gd -- --suite=compat
 ```
 
-后续验收使用 `probe`、`assembly`、`lifecycle`、`demo`、`compatibility` 以及聚合 `all` 套件。目录路径以仓库根解析。运行完检查 `$LASTEXITCODE`、用例数量与错误输出，失败、零用例、未知套件、初始化错误或超时均判失败。预期拒绝用例验证具体错误，故意失败探针以独立执行参数验证退出码 1，正常用例返回 0。集成 runner 为生命周期用例使用独立夹具或重置所有者，避免顺序依赖。用例日志标明套件和失败点。
+套件名以 `tests/run.gd` 的注册表为准；聚合套件是 `all`，兼容套件是 `compat`（**不是** `compatibility`）。
+历史文档里出现的 `probe`、`assembly`、`lifecycle`、`demo` 是早期套件名，不代表当前注册表。目录路径以仓库根解析。运行完检查 `$LASTEXITCODE`、用例数量与错误输出，失败、零用例、未知套件、初始化错误或超时均判失败。预期拒绝用例验证具体错误，故意失败探针以独立执行参数验证退出码 1，正常用例返回 0。集成 runner 为生命周期用例使用独立夹具或重置所有者，避免顺序依赖。用例日志标明套件和失败点。
 
 ## 兼容与性能
 

@@ -1,5 +1,11 @@
 # Phase 8 契约（在 Phase 1–7 之上追加）
 
+> **状态：HISTORICAL。** 本文件是当时阶段的契约快照；其中的条数（如「1901 条」）、文件清单、
+> 套件名与命令均为历史值，**不代表当前门槛或当前状态**。现行规则见
+> `docs/02-standards/ENGINEERING_STANDARD.md`；门槛看 `tools/run_features.sh` 与
+> `docs/evidence/feature-baseline.json`；保护文件清单见工程规范 §12。
+
+
 前七个契约继续有效。本文件追加 `service.*` 八个服务的约束。
 
 ## 不能破的

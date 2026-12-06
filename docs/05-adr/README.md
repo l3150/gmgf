@@ -12,6 +12,7 @@
 | [ADR-0002](ADR-0002-lifecycle-and-notifications.md) | 提议 | 启动与回收、信号和状态转换 |
 | [ADR-0003](ADR-0003-engine-and-delivery.md) | 提议 | 引擎锁定、离线测试和单包交付 |
 | [ADR-0004](ADR-0004-mvp-and-data-ownership.md) | 提议 | MVP 边界、配置与状态所有权 |
+| [ADR-0005](ADR-0005-gate-integrity.md) | 提议 | 门禁完整性：可发现而非不可绕过 |
 
 ## 待用户确认
 

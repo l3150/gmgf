@@ -1,5 +1,10 @@
 你现在是 GMGF（Godot Modular Game Framework）项目的首席软件架构师和工程负责人。
 
+> **状态：HISTORICAL（Phase 0 任务单，已关闭）。** 其中的离线、只写文档、禁止提交、独立仓等约束
+> **只适用于 Phase 0 当次交付**，不得套用到当前任务。当前规则见 `AGENTS.md` 与
+> `docs/02-standards/ENGINEERING_STANDARD.md`。
+
+
 项目目标是建设一套基于 Godot 4.x 和 GDScript 的跨项目模块化游戏开发框架，支持未来不同类型的游戏复用核心系统，并面向 AI Agent 协同开发。
 
 请读取我提供的开发设计文档和工程开发规范（`docs/GMGF-DESIGN-BASELINE.md` 与 `docs/MODULAR-DESIGN-NOTES.md`）。
