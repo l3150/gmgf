@@ -179,9 +179,19 @@ def tree_digest(root, rel_dir, exclude=None):
 
 
 # ---------------------------------------------------------------- run.gd 协议段
+CONST_PRELOAD_RE = re.compile(r'^const ([A-Za-z0-9_]+) = preload\("(res://tests/[^"]+)"\)$')
+
+
 def parse_run_gd(text):
     lines = text.split("\n")
-    info = {"blocks": {}, "suites": [], "suite_line": None, "arms": {}, "errors": []}
+    info = {"blocks": {}, "suites": [], "suite_line": None, "arms": {}, "errors": [],
+            "const_preloads": {}}
+    # 注册管线：`const XxxSuite = preload("res://tests/...")` 只是把 suite 文件接进运行器，
+    # 允许新增，但不允许删除或把已有名字换成别的文件（那等于悄悄换掉测试内容）。
+    for line in lines:
+        m = CONST_PRELOAD_RE.match(line)
+        if m:
+            info["const_preloads"][m.group(1)] = m.group(2)
 
     # 1) 协议块（命名）
     markers = {}
@@ -269,6 +279,9 @@ def run_gd_residual(text, info):
     if info["suite_line"]:
         for i in range(info["suite_line"][0], info["suite_line"][1] + 1):
             drop.add(i)
+    for idx, line in enumerate(lines):
+        if CONST_PRELOAD_RE.match(line):
+            drop.add(idx)          # 纯注册管线行，新增不改变行为，单列校验
     lo, hi = info.get("arm_range", (0, len(lines)))
     cur = None
     for idx, line in enumerate(lines):
@@ -284,7 +297,9 @@ def run_gd_residual(text, info):
                 drop.add(idx)
                 continue
             cur = None
-    kept = [l for i, l in enumerate(lines) if i not in drop]
+    # 空行不参与残差：注册管线的排版（多一个换行）不该被当成行为修改，
+    # 但真实的空行篡改在 GDScript 里也不可能有行为差异。
+    kept = [l for i, l in enumerate(lines) if i not in drop and l.strip() != ""]
     return sha256_bytes("\n".join(kept).encode("utf-8"))
 
 
@@ -304,6 +319,12 @@ def check_run_gd(root, entry):
         elif got["sha256"] != want["sha256"]:
             problems.append("协议区 %s 内容被修改" % name)
 
+    for name, target in (entry.get("const_preloads") or {}).items():
+        got = info["const_preloads"].get(name)
+        if got is None:
+            problems.append("测试套件 preload 被删除：const %s" % name)
+        elif got != target:
+            problems.append("测试套件 preload 被替换：const %s → %s（原 %s）" % (name, got, target))
     recorded = entry.get("suite_names") or []
     current = info["suites"]
     missing = [s for s in recorded if s not in current]
@@ -421,6 +442,7 @@ def build_manifest(repo, old=None):
             "suite_names": info["suites"],
             "arms": info["arms"],
             "residual_sha256": run_gd_residual(text, info) if info["blocks"] and info["suite_line"] else "",
+            "const_preloads": info["const_preloads"],
         })
     return man
 

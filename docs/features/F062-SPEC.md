@@ -44,7 +44,7 @@ func last_rejected() -> Dictionary
 1. 新总线 `rejected_publishes() == 0`、`last_rejected()` 为空字典。
 2. 单层重入：内层 `publish` 返回 `ERR_BUSY`，`rejected_publishes()` 由 0 变 1。
 3. 一次重入只 +1（内层被拒绝后不再触发第二次计数）。
-4. 两层嵌套：只丢最内层，中间层完成，最终计数 == 1。
+4. 两层嵌套：外层广播完成，其回调里的再次发布被拒（`ERR_BUSY`），被拒事件及其后续回调都不投递，最终计数 == 1。**注意：广播期间任何再次发布都会被拒，不只是「最内层」**。
 5. `dispose()` 后的 `publish` 返回 `ERR_UNAVAILABLE`，计数**不变**。
 6. `dispose()` 之后 `rejected_publishes()` / `last_rejected()` 仍可读，值不变。
 7. `last_rejected()` 返回副本：外部改 `["event"]`/`["rejected_total"]` 后再读，仍是原值。

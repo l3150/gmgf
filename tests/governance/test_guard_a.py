@@ -225,6 +225,56 @@ class GuardBaselineTest(unittest.TestCase):
         rc, out = self.verify()
         self.assertEqual(rc, 0, out)
 
+    def rebaseline(self):
+        self.f.git("add", "-A")
+        self.f.git("commit", "-q", "-m", "wip")
+        rc, out = self.f.guard("baseline", "--authorized-by", "fixture", "--reason", "test")
+        self.assertEqual(rc, 0, out)
+        self.f.git("add", "-A")
+        self.f.git("commit", "-q", "-m", "manifest")
+        rc, out = self.f.guard("seal", "--by", "fixture")
+        self.assertEqual(rc, 0, out)
+        self.f.git("add", "-A")
+        self.f.git("commit", "-q", "-m", "seal")
+
+    # A6c 新增 suite 的 preload 管线行必须放行（不改变行为，只接线）
+    def test_const_preload_added_allowed(self):
+        text = self.f.read("tests/run.gd")
+        text = text.replace('const SUITES',
+                            'const GammaSuite = preload("res://tests/unit/gamma.gd")\n\nconst SUITES')
+        self.f.write("tests/run.gd", text)
+        rc, out = self.verify()
+        self.assertEqual(rc, 0, out)
+
+    # A6d 替换既有 preload 目标（等于悄悄换掉测试内容）必须拒绝
+    def test_const_preload_replaced_rejected(self):
+        text = self.f.read("tests/run.gd")
+        text = text.replace('const SUITES',
+                            'const GammaSuite = preload("res://tests/unit/gamma.gd")\n\nconst SUITES')
+        self.f.write("tests/run.gd", text)
+        self.rebaseline()
+        text = self.f.read("tests/run.gd")
+        self.f.write("tests/run.gd",
+                     text.replace('preload("res://tests/unit/gamma.gd")',
+                                  'preload("res://tests/unit/delta.gd")'))
+        rc, out = self.verify()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("测试套件 preload 被替换：const GammaSuite", out)
+
+    # A6e 删除既有 preload 管线行必须拒绝
+    def test_const_preload_removed_rejected(self):
+        text = self.f.read("tests/run.gd")
+        text = text.replace('const SUITES',
+                            'const GammaSuite = preload("res://tests/unit/gamma.gd")\n\nconst SUITES')
+        self.f.write("tests/run.gd", text)
+        self.rebaseline()
+        text = self.f.read("tests/run.gd")
+        self.f.write("tests/run.gd",
+                     text.replace('const GammaSuite = preload("res://tests/unit/gamma.gd")\n\n', ''))
+        rc, out = self.verify()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("测试套件 preload 被删除：const GammaSuite", out)
+
     # A6b 注册与协议之外的行为修改
     def test_residual_change_rejected(self):
         text = self.f.read("tests/run.gd")
