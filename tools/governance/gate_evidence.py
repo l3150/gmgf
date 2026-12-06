@@ -120,11 +120,20 @@ def content_digest():
 
 
 def engine_version():
-    # gate.sh 探测到的引擎；这里记录它实际用的二进制与版本行（拿不到就写 unknown，不编造）
-    for env in ("GODOT_BIN",):
-        v = os.environ.get(env)
-        if v:
-            return "%s (%s)" % (os.path.basename(v), "env:" + env)
+    """记录引擎**版本号**（不是二进制文件名）：本地 Windows 与 CI Linux 才能比对。"""
+    candidates = [os.environ.get("GODOT_BIN"),
+                  "C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe",
+                  os.path.join(ROOT, "godot")]
+    for cand in candidates:
+        if not cand or not os.path.exists(cand):
+            continue
+        try:
+            p = subprocess.run([cand, "--version"], capture_output=True, text=True, timeout=30)
+            line = (p.stdout or p.stderr).strip().splitlines()
+            if line:
+                return line[0].strip()
+        except (OSError, subprocess.SubprocessError):
+            continue
     return "unknown"
 
 
