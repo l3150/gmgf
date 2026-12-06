@@ -38,6 +38,8 @@ var _publishing: bool = false
 var _disposed: bool = false
 var _trace: Array[String] = []
 var _trace_next: int = 0
+var _rejected_total: int = 0
+var _last_rejected: Dictionary = {}
 
 
 ## 订阅指定事件。回调同步接收一个 GmgfEvent，可无返回值或返回整数错误码。
@@ -84,6 +86,8 @@ func publish_from(publisher_id: int, name: StringName, payload: Dictionary = {})
 	if _disposed:
 		return ERR_UNAVAILABLE
 	if _publishing:
+		_rejected_total += 1
+		_last_rejected = {"event": name, "sequence": _sequence, "rejected_total": _rejected_total}
 		_append_trace("reentrant_publish sequence=%d event=%s" % [_sequence, name])
 		return ERR_BUSY
 
@@ -138,6 +142,19 @@ func trace_lines(limit: int = 32) -> Array[String]:
 	for offset: int in range(count):
 		lines.append(_trace[posmod(_trace_next - count + offset, size)])
 	return lines
+
+
+## 被拒绝的发布次数：仅统计「广播期间重入导致的 ERR_BUSY」，不统计 ERR_UNAVAILABLE。
+## 实例级只增不减，dispose 后仍可读取历史值。
+func rejected_publishes() -> int:
+	return _rejected_total
+
+
+## 最近一次被拒绝的发布。无拒绝时返回 {}；有则返回
+## {"event": StringName, "sequence": int, "rejected_total": int} 的副本。
+## sequence 是被拒绝时总线已完成的发布序号，被拒绝的事件从未成为事件。
+func last_rejected() -> Dictionary:
+	return _last_rejected.duplicate(true)
 
 
 func _notify(handler: Callable, event: GmgfEvent) -> String:

@@ -1345,12 +1345,17 @@
       "tx_id": "tx-F061-7fd90580c625"
     },
     {
-      "base_commit": "ac29c137f2e116b80204f07630ecc4823da0c9ca",
-      "candidate_base_digest": "d1f12ae79baf81206db6bbd9354adcd2f424045a58b4d8810ccb9be93681523c",
+      "await_at": "2026-12-06T11:45:47Z",
+      "awaiting_review": true,
+      "base_commit": "208f0f88c66241fcda460bcb0ed09957a3ace88e",
+      "candidate_base_digest": "dc8c9da84e10e0f8a2d4bfbd962ef87cd6452f246cba3434f3979bfbab5f6a29",
+      "candidate_commit": "2f4413d3f2f40e03d9cb6487cd1a089c73352b0f",
+      "candidate_content_digest": "dc8c9da84e10e0f8a2d4bfbd962ef87cd6452f246cba3434f3979bfbab5f6a29",
       "depends_on": [],
       "id": "F062",
+      "run_id": "20261206T114546Z-f062-2f4413d",
       "spec": "docs/features/F062-SPEC.md",
-      "started_at": "2026-12-06T11:36:20Z",
+      "started_at": "2026-12-06T11:45:42Z",
       "status": "in_progress",
       "task": "docs/features/F062.json",
       "title": "共享事件总线的重入与丢失（跨模块）"

@@ -37,7 +37,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-06T11:11:02Z",
+  "generated_at": "2026-12-06T11:53:57Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -170,7 +170,7 @@
       "files": 5,
       "kind": "tree",
       "path": "tools/governance",
-      "sha256": "bf5ce9262ea346112ea6eabd24fdba54f611be4174061de38594f08038508309"
+      "sha256": "1eb8f10a04c335591afd1d08c3e3f51d7bbe5d42cf7e489f5440775379c936ef"
     },
     {
       "arms": {
@@ -210,6 +210,7 @@
         "equipment": "2b888f56086bbba8c5a6540a971ad3f938eb4fb6e007f11bda45ad9cdcf51339",
         "event_bus_injection": "a3aaf667e7f76023d5adffebb6b06e68fd1a3ce7333d76566f2f4805b5d91381",
         "events": "86538f60bd25e68b074c261be60c6f13d0070e27aeacd42f6188fbbd02ff200a",
+        "events_cross": "55e4c6f734a1c6c3aa71d59e9d9dfe867aa212ef71b80bc75b8275c27a4ea818",
         "faction": "2246f1c8d1853231f89b33b0e2f8ca117498b956fb4732c464cc5b940378000f",
         "fsm": "a07721a3c1d443b69735628ee264799f0c12194c45f368af146750b5f709ad2c",
         "fsm_async": "c6e98e00d1769ed7696ec4cfc623155e6caa85891a386076de7b7bd879de2bee",
@@ -261,14 +262,24 @@
         }
       },
       "class": "STATIC_PROTECTED",
+      "const_preloads": {
+        "AssemblySuite": "res://tests/unit/assembly/assembly_suite.gd",
+        "CompatSuite": "res://tests/compatibility/compat_suite.gd",
+        "DemoSuite": "res://tests/integration/demo/demo_suite.gd",
+        "EventsCrossSuite": "res://tests/unit/events/events_cross_suite.gd",
+        "EventsSuite": "res://tests/unit/events/events_suite.gd",
+        "LifecycleSuite": "res://tests/unit/lifecycle/lifecycle_suite.gd",
+        "ProbeSuite": "res://tests/unit/probe_suite.gd"
+      },
       "kind": "gdscript_protocol",
       "path": "tests/run.gd",
-      "residual_sha256": "c34e365f6972a9b9314bd099178e540c4d85df86a07efb18efb8f320b249c50d",
+      "residual_sha256": "80c603193ad6d7cba16e89cafdc340d8d9afa2ebcc89b621fff04f3e121053cc",
       "suite_names": [
         "probe",
         "assembly",
         "lifecycle",
         "events",
+        "events_cross",
         "schema",
         "data",
         "demo",
@@ -343,14 +354,14 @@
   ],
   "repo": {
     "branch": "main",
-    "head": "d0998c76292a38da38314481a448909db4c7089c",
+    "head": "6ea46038e9b423b65ec5c0fc68920e19a7f1931d",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",
   "schema": "gmgf.guard-manifest/1",
   "self": {
     "path": "tools/governance/check_guard.py",
-    "sha256": "639ee5bec32503895e077c81c0259026f75af91ba5a6a1393a053e83c9502dcd"
+    "sha256": "5af5b8979e8b0c9d8f807b7712941c1d6dc65e060671cba310c52842dc27307c"
   },
   "task_specs": {
     "class": "TASK_FROZEN",
