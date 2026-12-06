@@ -37,7 +37,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-06T10:55:14Z",
+  "generated_at": "2026-12-06T11:11:02Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -83,7 +83,7 @@
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "tools/run_features.sh",
-      "sha256": "6575599dd81ffb45b47d3e362e7a182391aa34e95bd75701fdd2c4e47c701db0"
+      "sha256": "31f87b07d8d3801cc5d4b632b99c0dd5f879a6852ee79bc6da95206e40ef71a7"
     },
     {
       "class": "STATIC_PROTECTED",
@@ -196,6 +196,7 @@
         "currency_source": "bd5a08c25f3041059648d44dc86d63a1b92463c505d0feded777c6f299b6742d",
         "data": "e3dc75f9799b964065868ca075e0c2820c86a6b5c32a3d399ad93592e532514d",
         "demo": "586faa8babd70403d0a8ac363aa7d2a61338bd9c0e39b2ffcb4fbcfc591fbf2a",
+        "dependency": "3581455d248ead5ef40824de4e9f69cb25b4104108e302ebed330d518ff4efc1",
         "dialogue": "558eebc66d221a844075ad0ae3ad24e6530787e2d880e4c146592603efc065de",
         "editor_cache": "3288f6e475817291e7b15bda359046cd9c8e0804e0d1c43b8d61936a7cd8a0d7",
         "editor_catalog": "f541890b963b259a7b6fd3a868efbaebf4ebadc92a091b2cb9c1ce9d52e80c0b",
@@ -335,13 +336,14 @@
         "editor_data",
         "editor_dock",
         "editor_wiring",
-        "editor_cache"
+        "editor_cache",
+        "dependency"
       ]
     }
   ],
   "repo": {
     "branch": "main",
-    "head": "0c98b30f4e5c5695bf7561debcaf14af45e502d1",
+    "head": "d0998c76292a38da38314481a448909db4c7089c",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",

@@ -9,7 +9,10 @@
 #
 # 用法：bash tools/run_features.sh [--max N] [--from F0XX]
 set -u
+# bash 用 MSYS 路径，但 python/git 是原生程序：--repo 必须给原生盘符路径，
+# 否则 os.path.abspath("/c/dsh/gmgf") 会变成 C:\c\dsh\gmgf，授权文件永远找不到。
 ROOT=/c/dsh/gmgf
+ROOT_NATIVE="C:/dsh/gmgf"
 GODOT="C:/Godot_v4.5-stable_win64.exe/Godot_v4.5-stable_win64_console.exe"
 LOGDIR=/c/dsh/_logs/features
 mkdir -p "$LOGDIR"
@@ -99,7 +102,7 @@ while [ "$n" -lt "$MAX" ]; do
   fi
 
   # 1) 范围检查：改到 allowed_paths 之外立即打回
-  if ! $PY tools/governance/check_guard.py scope --feature "$FID" --repo "$ROOT"; then
+  if ! $PY tools/governance/check_guard.py scope --feature "$FID" --repo "$ROOT_NATIVE"; then
     $PY tools/feature_status.py reject "$FID" --reason "改动超出 allowed_paths"
     echo "$FID 越界，停止"
     exit 1
