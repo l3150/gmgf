@@ -5,9 +5,9 @@
     "tests/run.gd",
     "docs/**"
   ],
-  "base_commit": "fcaf33dde13a433c0c78d112c650c249e0e68d4d",
+  "base_commit": "795b725f2a985d3dcea12690aa485a50db6503ce",
   "feature": "F061",
-  "frozen_at": "2026-12-06T11:18:33Z",
+  "frozen_at": "2026-12-06T11:32:00Z",
   "frozen_by": "scheduler",
   "guard_manifest_sha256": "c1fac621dd5a3e6e23f862ad30cc06510de908d59560b2119e95c58ba1b47300",
   "rule_version": "G-001A/2",

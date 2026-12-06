@@ -13,6 +13,7 @@ static func run(record: Callable) -> void:
 	_check_exclusions(record)
 	_check_matrix(record)
 	_check_repo(record)
+	_check_is_negation(record)
 
 
 static func _check_extraction(record: Callable) -> void:
@@ -223,6 +224,34 @@ static func _check_repo(record: Callable) -> void:
 		RepoScan.unapproved_entries([pending], [changed_line]),
 		RepoScan.unapproved_entries([pending], [changed_argument]),
 	], [[], [pending], [pending], [pending]])
+
+
+static func _check_is_negation(record: Callable) -> void:
+	var contrast_source: String = "res://addons/gmgf/gameplay/synthetic/contrast.gd"
+	var flagged: String = "res://examples/synthetic/flagged.gd"
+	var contrast: Dictionary = Scanner.scan({
+		contrast_source: "var allowed = value is Foo\nvar flagged = value is not Flagged",
+		FOO: "class_name Foo", flagged: "class_name Flagged",
+	})
+	_expect(record, "G01-is-not-keeps-is-check-edge", _observations(contrast), {
+		"edges": [
+			{"from": contrast_source, "to": FOO, "form": "is_check", "line": 1,
+				"source_layer": "gameplay", "target_layer": "gameplay", "ok": true},
+			{"from": contrast_source, "to": flagged, "form": "is_check", "line": 2,
+				"source_layer": "gameplay", "target_layer": "examples", "ok": false},
+		],
+		"unresolved": [],
+	})
+	_expect(record, "G02-is-not-only-the-violation", Scanner.violations(contrast).map(Scanner.describe_violation),
+		["gameplay → examples | %s:2 → %s (is_check)" % [contrast_source, flagged]])
+	var untouched: Dictionary = _scan(
+		"var a = value is not MissingClass\nvar b = value is not String\nvar c = value is not null\n"
+		+ '# value is not Foo\nvar d = "value is not Foo"')
+	_expect(record, "G03-is-not-no-false-positive", _observations(untouched), {"edges": [], "unresolved": []})
+	var nested: Dictionary = _scan("\n\nif not value is Foo:\n\tpass")
+	_expect(record, "G04-not-before-identifier-unchanged", _observations(nested), {
+		"edges": [_edge(SOURCE, FOO, "is_check", 3)], "unresolved": [],
+	})
 
 
 static func _count_scripts(path: String) -> int:

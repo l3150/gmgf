@@ -171,7 +171,10 @@ static func _scan_script(path: String, tokens: Array[Token], state: Scan) -> voi
 			"as":
 				_scan_named_type(path, tokens, index + 1, "cast", state)
 			"is":
-				_scan_named_type(path, tokens, index + 1, "is_check", state)
+				var type_index: int = index + 1
+				if _text_at(tokens, type_index) == "not":
+					type_index += 1
+				_scan_named_type(path, tokens, type_index, "is_check", state)
 			"Array", "Dictionary":
 				if _text_at(tokens, index + 1) == "[" and _text_at(tokens, index - 1) != ".":
 					_scan_generic(path, tokens, index + 2, state)
