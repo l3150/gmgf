@@ -1,0 +1,26 @@
+{
+  "schema": "gmgf.review/1",
+  "feature": "F061",
+  "run_id": "20261206T113201Z-f061-511b8b8",
+  "candidate_commit": "511b8b8",
+  "candidate_content_digest": "e4817ec67a317f54005042999eb0dab7cb2813cce771a58c833b5cb2f12363c1",
+  "verdict": "pass",
+  "reviewed_by": "hermes",
+  "reviewed_at": "2026-12-06T11:35:08Z",
+  "implemented_by": [
+    "codex",
+    "dsh"
+  ],
+  "independence": "审查者未参与实现；门禁由审查侧独立运行（gate_evidence produce --runner-id independent），实现者自跑结果仅作参考",
+  "checks": {
+    "gate_rerun_by_reviewer": "all 4202/0, compat 10/0, import exit=0",
+    "adversarial_probe": "自写 10 个源码 fixture 验证 is not / not is / as / 类型注解 / 泛型 / preload(tscn,gd) / 静态 load / 动态 load→unresolved / 未知基类→unresolved / 注释与字符串→0 边",
+    "assertions_only_added": "dependency_suite.gd 仅新增 29 行，无删除",
+    "rejected_rounds": [
+      "codex#1: is not 漏检（0 边）",
+      "codex#2: 未改任何文件，重复报告完成",
+      "dsh#3: 已修复，审查侧独立复现"
+    ]
+  },
+  "notes": "第一版漏检 if x is not Foo，由审查侧对抗探针发现；codex 第二次修复未改动任何文件，按铁律停止并改派 dsh；dsh 修复后审查侧重新独立跑门禁与探针，两轮全过。scanner 保持纯函数、不读盘、动态加载只归 unresolved。"
+}
