@@ -250,14 +250,30 @@ def candidate_problems(cand):
     return problems
 
 
+REQUIRED_EVIDENCE_KEYS = (
+    "schema", "feature", "run_id", "candidate", "guard", "task_auth",
+    "import_exit", "all_exit", "compat_exit", "content_changed_during_run",
+    "content_digest_before", "content_digest_after", "summary_lines",
+    "at", "engine", "policy_version", "checker_version",
+)
+EXPECTED_SCHEMA = "gmgf.gate-evidence/1"
+
+
 def cmd_check(args):
-    """校验证据与候选绑定：空容器不是旧格式，旧格式只认「没有 candidate 键」。"""
+    """校验证据与候选绑定。
+
+    旧格式只认「完全没有 candidate 键」；其余一律按「必须自证」处理：
+    必填键缺失 = 无效（不许缺键即跳过校验的 fail-open），字段类型/取值也要对。
+    """
     if not os.path.exists(args.evidence):
         print("FAIL 证据文件不存在：%s" % args.evidence)
         return E_USAGE
     try:
         ev = load(args.evidence)
-    except Exception as exc:                      # noqa: BLE001 - 证据坏了就是坏证据
+    except OSError as exc:
+        print("FAIL 证据读取失败（I/O）：%s" % exc)
+        return E_USAGE
+    except Exception as exc:                      # noqa: BLE001 - 内容坏了就是坏证据
         print("FAIL 证据不是合法 JSON：%s" % exc)
         return E_USAGE
     if not isinstance(ev, dict):
@@ -267,12 +283,20 @@ def cmd_check(args):
         print("LEGACY %s：无 candidate 字段（历史证据，按 historical_legacy 处理，不回填）"
               % args.evidence)
         return E_OK
+
     cand = ev.get("candidate")
     if not isinstance(cand, dict) or not cand:
         print("FAIL candidate 键存在但为空或不是对象（不是旧格式，禁止回落豁免）")
         return E_USAGE
 
-    problems = candidate_problems(cand)
+    problems = []
+    missing = [k for k in REQUIRED_EVIDENCE_KEYS if k not in ev]
+    if missing:
+        problems.append("证据缺少必填字段（缺键不等于免检）：%s" % ", ".join(missing))
+    if "schema" in ev and ev["schema"] != EXPECTED_SCHEMA:
+        problems.append("schema=%r 不是 %s" % (ev["schema"], EXPECTED_SCHEMA))
+
+    problems.extend(candidate_problems(cand))
     if git("cat-file", "-e", str(cand.get("commit")) + "^{commit}", check=False)[0] != 0:
         problems.append("candidate.commit 不在本仓库历史里：%s" % cand.get("commit"))
     else:
@@ -290,12 +314,37 @@ def cmd_check(args):
             problems.append("candidate.contract_version=%s 与合同 %s 不一致"
                             % (cand.get("contract_version"), want))
 
-    if ev.get("content_changed_during_run") is True:
-        problems.append("运行期间内容指纹发生变化（content_changed_during_run=true）")
-    bad_exits = sorted(k for k, v in ev.items()
-                       if k.endswith("_exit") and isinstance(v, int) and v != 0)
-    if bad_exits:
-        problems.append("套件退出码非零：%s" % ", ".join("%s=%s" % (k, ev[k]) for k in bad_exits))
+    if "content_changed_during_run" in ev and ev["content_changed_during_run"] is not False:
+        problems.append("运行期间内容指纹发生变化（content_changed_during_run=%r）"
+                        % (ev["content_changed_during_run"],))
+    for key in ("import_exit", "all_exit", "compat_exit"):
+        if key in ev:
+            val = ev[key]
+            if isinstance(val, bool) or not isinstance(val, int) or val != 0:
+                problems.append("%s=%r 非零或非整数" % (key, val))
+    for key in ("content_digest_before", "content_digest_after"):
+        if key in ev and not (isinstance(ev[key], str) and len(ev[key]) == 64):
+            problems.append("%s 不是 64 位十六进制串：%r" % (key, ev[key]))
+    if ("content_digest_before" in ev and "content_digest_after" in ev
+            and ev["content_digest_before"] != ev["content_digest_after"]):
+        problems.append("content_digest_before ≠ content_digest_after")
+    if "guard" in ev:
+        guard = ev["guard"]
+        if not isinstance(guard, dict):
+            problems.append("guard 不是对象")
+        else:
+            if guard.get("exit") != 0:
+                problems.append("guard.exit=%r 非零" % (guard.get("exit"),))
+            if guard.get("verdict") != "ok":
+                problems.append("guard.verdict=%r 不是 ok" % (guard.get("verdict"),))
+    if "summary_lines" in ev:
+        sl = ev["summary_lines"]
+        ok = isinstance(sl, dict) and all(
+            isinstance(sl.get(suite), list) and sl.get(suite)
+            and all(isinstance(x, str) for x in sl.get(suite))
+            for suite in ("all", "compat"))
+        if not ok:
+            problems.append("summary_lines 必须是 {all:[…], compat:[…]} 且两套均非空")
     if cand.get("dirty"):
         problems.append("候选有未提交改动 %d 项，证据所绑提交不等于被测内容：%s"
                         % (len(cand["dirty"]), ", ".join(cand["dirty"][:5])))

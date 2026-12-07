@@ -284,6 +284,34 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         self.assertIn("不是当前 HEAD 的祖先", out)
 
+    def test_missing_required_keys_are_not_exempt(self):
+        for i, key in enumerate(("feature", "all_exit", "content_changed_during_run",
+                                 "content_digest_before", "guard", "schema")):
+            run_id = "m%d" % i
+            self.f.produce("--feature", "F001", "--run-id", run_id)
+            path = self._rewrite(run_id, lambda ev, k=key: ev.pop(k, None))
+            rc, out = self.f.check(path)
+            self.assertEqual(rc, 2, "%s 缺键被放行：%s" % (key, out))
+            self.assertIn("缺少必填字段", out)
+
+    def test_type_confusion_is_rejected(self):
+        cases = [("all_exit", "1"), ("all_exit", True), ("content_changed_during_run", "false"),
+                 ("schema", "gmgf.gate-evidence/0"), ("guard", {"exit": 1, "verdict": "ok"}),
+                 ("guard", {"exit": 0, "verdict": "fail"}), ("summary_lines", [])]
+        for i, (key, value) in enumerate(cases):
+            run_id = "t%d" % i
+            self.f.produce("--feature", "F001", "--run-id", run_id)
+            path = self._rewrite(run_id, lambda ev, k=key, v=value: ev.__setitem__(k, v))
+            rc, out = self.f.check(path)
+            self.assertEqual(rc, 2, "%s=%r 被放行：%s" % (key, value, out))
+
+    def test_digest_mismatch_is_rejected(self):
+        self.f.produce("--feature", "F001", "--run-id", "d1")
+        path = self._rewrite("d1", lambda ev: ev.__setitem__("content_digest_after", "0" * 64))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("≠", out)
+
     def test_legacy_evidence_without_candidate_is_marked_not_backfilled(self):
         legacy = self.f.root / "docs/evidence/gates/F001/old/evidence.json"
         legacy.parent.mkdir(parents=True, exist_ok=True)
