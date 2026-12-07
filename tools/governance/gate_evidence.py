@@ -25,6 +25,11 @@
   * suites[] 记录每个套件的名/版本/结果/断言数与测试标识集合（B-L02）。标识来自门禁
     输出里的 `TESTID <id>` 行；当前 runner 不产出标识，故 ids_sha256 诚实地写 null 并标
     ids_unavailable=true（合同 §9），不伪造哈希。断言数与标识数分列，不得混算。
+  * test_ids_delta 只回答「相对基线的标识增删」，**不是门禁输入**（PF-01：父级 +20 仍是
+    通过断言数）。基线没有 test_ids 集合时 status=baseline_unknown；本次没产标识时
+    status=ids_unavailable；两种情况 added/removed 一律 null、drift_reconcile=paused，
+    因为「无法归属」不等于「无漂移」（NT-09）。多父归属延期，未归属标识只计数并标
+    attribution=unattributable。
   * task_auth 为空对象表示该 Feature 未登记授权记录（fixture 场景）。「未授权不得产证据」
     属 B-L05/L06 的白名单与交付证据判据，本叶不据此判无效。
 
@@ -450,6 +455,180 @@ def gates_problems(gates, suites):
     return problems
 
 
+BASELINE = os.path.join(ROOT, "docs", "evidence", "feature-baseline.json")
+DELTA_KEYS = ("status", "baseline", "current", "added", "removed",
+              "added_count", "removed_count", "attribution",
+              "unattributable_ids", "drift_reconcile")
+DELTA_STATUS = ("available", "baseline_unknown", "ids_unavailable")
+
+
+def _id_set(ids):
+    """标识集合归一：去空白、去空串、去重、字典序（delta 必须可逐位复算）。"""
+    if not isinstance(ids, list):
+        return []
+    return sorted({str(i).strip() for i in ids if str(i).strip()})
+
+
+def baseline_record():
+    """基线标识来源：feature-baseline.json 的 test_ids（可枚举，能算增删）。
+
+    只有 ids_sha256、没有 test_ids 时无法枚举增删项，按「基线标识不可知」处理，
+    不拿指纹相等去冒充「无漂移」。
+    """
+    rel = os.path.relpath(BASELINE, ROOT).replace("\\", "/")
+    d = load(BASELINE, {}) or {}
+    ids = _id_set(d.get("test_ids"))
+    if ids:
+        return {"path": rel, "test_ids": ids, "ids_sha256": ids_sha256(ids), "ids_count": len(ids)}
+    fp = d.get("ids_sha256")
+    return {"path": rel if os.path.exists(BASELINE) else None,
+            "test_ids": None,
+            "ids_sha256": fp if isinstance(fp, str) and _HEX64.match(fp) else None,
+            "ids_count": None}
+
+
+def delta_record(suites, gates, base):
+    """test_ids_delta：当前标识集合相对基线的增删（合同 §1/§5/§9）。
+
+    只用于外部漂移归属，**不是门禁输入**（PF-01：父级 +20 仍是「通过断言数」）。
+    status=available 才给 added/removed；其余一律 null + drift_reconcile=paused，
+    因为「无法归属」不等于「无漂移」（NT-09）。
+    """
+    flat = _id_set([i for r in suites if isinstance(r, dict) for i in (r.get("test_ids") or [])])
+    ua = gates.get("unattributed_ids")
+    ua = ua if isinstance(ua, int) and not isinstance(ua, bool) and ua > 0 else 0
+    rec = {
+        "status": "baseline_unknown",
+        "baseline": base,
+        "current": {"ids_sha256": gates.get("ids_sha256"), "ids_count": len(flat) or None},
+        "added": None,
+        "removed": None,
+        "added_count": None,
+        "removed_count": None,
+        "attribution": "unattributable" if ua else "suite_tagged",
+        "unattributable_ids": ua,
+        "drift_reconcile": "paused",
+    }
+    if not base.get("test_ids"):
+        return rec
+    if not flat:
+        rec["status"] = "ids_unavailable"
+        return rec
+    base_ids = base["test_ids"]
+    added = sorted(set(flat) - set(base_ids))
+    removed = sorted(set(base_ids) - set(flat))
+    rec.update(status="available", added=added, removed=removed,
+               added_count=len(added), removed_count=len(removed))
+    if rec["attribution"] == "suite_tagged":
+        rec["drift_reconcile"] = "ready"
+    return rec
+
+
+def delta_problems(delta, suites, gates):
+    """test_ids_delta 的形状 + 与 suites/gates 的交叉复算。"""
+    problems = []
+    if not isinstance(delta, dict):
+        return ["test_ids_delta 不是对象"]
+    for key in DELTA_KEYS:
+        if key not in delta:
+            problems.append("test_ids_delta 缺键 %s（缺值必须显式写 null）" % key)
+
+    flat = _id_set([i for r in suites if isinstance(r, dict) for i in (r.get("test_ids") or [])])
+
+    status = delta.get("status")
+    if status not in DELTA_STATUS:
+        problems.append("test_ids_delta.status=%r 不在 %s 内" % (status, "/".join(DELTA_STATUS)))
+
+    cur = delta.get("current")
+    if not isinstance(cur, dict):
+        problems.append("test_ids_delta.current 不是对象")
+    else:
+        for key in ("ids_sha256", "ids_count"):
+            if key not in cur:
+                problems.append("test_ids_delta.current 缺键 %s" % key)
+        if cur.get("ids_sha256") != gates.get("ids_sha256"):
+            problems.append("test_ids_delta.current.ids_sha256=%r 与 gates.ids_sha256=%r 不一致"
+                            % (cur.get("ids_sha256"), gates.get("ids_sha256")))
+        if cur.get("ids_sha256") == EMPTY_SHA256:
+            problems.append("test_ids_delta.current.ids_sha256 是空集指纹（空集必须写 null）")
+        if cur.get("ids_count") != (len(flat) or None):
+            problems.append("test_ids_delta.current.ids_count=%r 与当前套件标识数 %r 不一致"
+                            % (cur.get("ids_count"), len(flat) or None))
+
+    base = delta.get("baseline")
+    bids = None
+    if not isinstance(base, dict):
+        problems.append("test_ids_delta.baseline 不是对象")
+    else:
+        for key in ("path", "test_ids", "ids_sha256", "ids_count"):
+            if key not in base:
+                problems.append("test_ids_delta.baseline 缺键 %s" % key)
+        bids = base.get("test_ids")
+        if bids is not None:
+            if not (isinstance(bids, list) and bids and all(isinstance(x, str) and x for x in bids)):
+                problems.append("test_ids_delta.baseline.test_ids 必须是非空字符串数组或 null")
+                bids = None
+            else:
+                if sorted(set(bids)) != bids:
+                    problems.append("baseline.test_ids 未按字典序去重（增删必须可复算）")
+                if base.get("ids_sha256") != ids_sha256(bids):
+                    problems.append("baseline.ids_sha256 与 baseline.test_ids 复算不一致")
+                if base.get("ids_count") != len(set(bids)):
+                    problems.append("baseline.ids_count 与 baseline.test_ids 个数不一致")
+        if base.get("ids_sha256") == EMPTY_SHA256:
+            problems.append("baseline.ids_sha256 是空集指纹（不许用稳定空集冒充「无基线」）")
+
+    added, removed = delta.get("added"), delta.get("removed")
+    if status == "available":
+        if not bids:
+            problems.append("status=available 但 baseline.test_ids 为空：没有基线集合就算不出增删")
+        for name, val, other in (("added", added, removed), ("removed", removed, added)):
+            if not isinstance(val, list) or not all(isinstance(x, str) and x for x in val):
+                problems.append("status=available 时 %s 必须是字符串数组（无变化写 []，不是 null）" % name)
+                continue
+            if sorted(set(val)) != val:
+                problems.append("%s 未按字典序去重（delta 必须可复算）" % name)
+            if isinstance(other, list) and set(val) & set(other):
+                problems.append("added 与 removed 有交集：同一标识不能既新增又删除")
+        for name, val in (("added", added), ("removed", removed)):
+            if isinstance(val, list) and delta.get(name + "_count") != len(set(val)):
+                problems.append("%s_count=%r 与 %s 个数不一致"
+                                % (name, delta.get(name + "_count"), name))
+        if bids and flat and isinstance(added, list) and isinstance(removed, list):
+            if added != sorted(set(flat) - set(bids)):
+                problems.append("added=%r 与「当前标识 − 基线标识」复算不一致" % (added,))
+            if removed != sorted(set(bids) - set(flat)):
+                problems.append("removed=%r 与「基线标识 − 当前标识」复算不一致" % (removed,))
+    else:
+        for name in ("added", "removed", "added_count", "removed_count"):
+            if delta.get(name) is not None:
+                problems.append("status=%r 时 %s 必须显式 null（不许用空数组冒充「无漂移」）"
+                                % (status, name))
+
+    attr = delta.get("attribution")
+    if attr not in ("suite_tagged", "unattributable"):
+        problems.append("test_ids_delta.attribution=%r 不是 suite_tagged/unattributable" % (attr,))
+    ua = gates.get("unattributed_ids")
+    if isinstance(ua, int) and not isinstance(ua, bool):
+        if ua > 0 and attr != "unattributable":
+            problems.append("gates.unattributed_ids=%d > 0 时 attribution 必须是 unattributable"
+                            "（多父归属延期，不许猜）" % ua)
+        if delta.get("unattributable_ids") != ua:
+            problems.append("test_ids_delta.unattributable_ids=%r 与 gates.unattributed_ids=%r 不一致"
+                            % (delta.get("unattributable_ids"), ua))
+
+    dr = delta.get("drift_reconcile")
+    if dr not in ("ready", "paused"):
+        problems.append("test_ids_delta.drift_reconcile=%r 不是 ready/paused" % (dr,))
+    elif status == "available" and attr == "suite_tagged":
+        if dr != "ready":
+            problems.append("可算且归属完整时 drift_reconcile 必须是 ready")
+    elif dr != "paused":
+        problems.append("status=%r / attribution=%r 时 drift_reconcile 必须是 paused"
+                        "（无法归属 ≠ 无漂移，NT-09）" % (status, attr))
+    return problems
+
+
 def guard_state():
     p = subprocess.run([sys.executable, CHECKER, "verify", "--require-sealed", "--repo", ROOT],
                        cwd=ROOT, capture_output=True, text=True)
@@ -513,7 +692,7 @@ def candidate_problems(cand):
     return problems
 
 
-CHECKER_VERSION = "G-001C/2"
+CHECKER_VERSION = "G-001C/3"
 _HEX40 = re.compile(r"^[0-9a-f]{40}$")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _FEATURE_ID = re.compile(r"^F[0-9]{3}$")
@@ -596,8 +775,12 @@ def evidence_shape_problems(ev, evidence_path):
     gates = ev.get("gates")
     if not isinstance(gates, dict):
         problems.append("gates 必须是对象")
+        gates = {}
     else:
         problems.extend(gates_problems(gates, suites))
+
+    if "test_ids_delta" in ev:
+        problems.extend(delta_problems(ev["test_ids_delta"], suites, gates))
 
     cand = ev.get("candidate") or {}
     for key in ("commit", "tree"):
@@ -611,7 +794,8 @@ REQUIRED_EVIDENCE_KEYS = (
     "import_exit", "all_exit", "compat_exit", "gate_exit", "content_changed_during_run",
     "content_digest_before", "content_digest_after", "summary_lines",
     "at", "engine", "policy_version", "checker_version", "suites", "gates",
-)
+        "test_ids_delta",
+    )
 EXPECTED_SCHEMA = "gmgf.gate-evidence/1"
 
 
@@ -754,6 +938,7 @@ def cmd_produce(args):
         rc, text, combined = run_gate(out_dir)
         suites = suite_records(text)
         gates = gates_record(suites, unattributed_count(text))
+        delta = delta_record(suites, gates, baseline_record())
         after = content_digest()
         split_logs(text, out_dir)
     except OSError as exc:
@@ -779,6 +964,7 @@ def cmd_produce(args):
         "summary_lines": {"all": summaries(text, "all"), "compat": summaries(text, "compat")},
         "suites": suites,
         "gates": gates,
+        "test_ids_delta": delta,
         "policy_version": pol.get("rule_version"),
         "checker_version": CHECKER_VERSION,
         "engine": engine_version(),

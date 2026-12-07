@@ -30,6 +30,17 @@ echo "[import] exit=0"
 if [ "$MODE" = "modify" ]; then
   printf 'extends RefCounted\nvar mutated = 1\n' > addons/gmgf/core/thing.gd
 fi
+if [ "$MODE" = "ids" ] || [ "$MODE" = "ids_unattributed" ]; then
+  echo "[all] exit=0 SUMMARY suite=all pass=42 fail=0 skip=0"
+  echo "[all] TESTID NT-01"
+  echo "[all] TESTID NT-02"
+  echo "[all] TESTID NT-03"
+  if [ "$MODE" = "ids_unattributed" ]; then echo "TESTID NT-99"; fi
+  echo "[compat] exit=0 SUMMARY suite=compat pass=10 fail=0 skip=0"
+  echo "[compat] TESTID CT-01"
+  echo "GATE OK"
+  exit 0
+fi
 if [ "$MODE" = "fail" ]; then
   echo "[all] exit=1 SUMMARY suite=all pass=39 fail=1 skip=0"
   echo "[compat] exit=0 SUMMARY suite=compat pass=10 fail=0 skip=0"
@@ -644,6 +655,114 @@ class EvidenceTest(unittest.TestCase):
         rc, out = self.f.status("audit")
         self.assertEqual(rc, 0, out)
 
+
+    def _delta_setup(self, baseline, mode="ids"):
+        self.f.write("docs/evidence/feature-baseline.json", json.dumps(baseline, indent=2))
+        self.f.write("docs/gate_mode", mode)
+        self.f.commit("delta fixture")
+
+    def test_delta_baseline_unknown_when_baseline_has_no_ids(self):
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "d0")
+        self.assertEqual(rc, 0, out)
+        d = self.f.evidence("F001", "d0")["test_ids_delta"]
+        self.assertEqual(d["status"], "baseline_unknown")
+        self.assertIsNone(d["added"])
+        self.assertIsNone(d["removed"])
+        self.assertIsNone(d["added_count"])
+        self.assertIsNone(d["removed_count"])
+        self.assertEqual(d["drift_reconcile"], "paused")
+        self.assertIsNone(d["current"]["ids_sha256"])
+
+    def test_delta_fingerprint_only_baseline_is_not_no_drift(self):
+        """基线只有 ids_sha256、没有集合：指纹相同也不得声称「无漂移」（NT-09）。"""
+        ids = ["CT-01", "NT-01", "NT-02", "NT-03"]
+        fp = __import__("hashlib").sha256("\n".join(sorted(ids)).encode("utf-8")).hexdigest()
+        self._delta_setup({"all": 10, "compat": 10, "ids_sha256": fp})
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "d1")
+        self.assertEqual(rc, 0, out)
+        d = self.f.evidence("F001", "d1")["test_ids_delta"]
+        self.assertEqual(d["status"], "baseline_unknown")
+        self.assertIsNone(d["added"])
+        self.assertIsNone(d["removed"])
+        self.assertEqual(d["drift_reconcile"], "paused")
+
+    def test_delta_added_and_removed_are_recomputable(self):
+        self._delta_setup({"all": 10, "compat": 10,
+                           "test_ids": ["CT-01", "NT-01", "NT-02", "NT-09"]})
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "d2")
+        self.assertEqual(rc, 0, out)
+        d = self.f.evidence("F001", "d2")["test_ids_delta"]
+        self.assertEqual(d["status"], "available")
+        self.assertEqual(d["added"], ["NT-03"])
+        self.assertEqual(d["removed"], ["NT-09"])
+        self.assertEqual(d["added_count"], 1)
+        self.assertEqual(d["removed_count"], 1)
+        self.assertEqual(d["attribution"], "suite_tagged")
+        self.assertEqual(d["drift_reconcile"], "ready")
+        self.assertEqual(d["current"]["ids_count"], 4)
+        self.assertEqual(d["baseline"]["ids_count"], 4)
+        rc, out = self.f.check(self.f.root / "docs/evidence/gates/F001/d2/evidence.json")
+        self.assertEqual(rc, 0, out)
+
+    def test_delta_unattributable_pauses_reconcile(self):
+        """多父归属延期（R-1）：出现未归属标识就标 unattributable 并 paused，不猜归属。"""
+        self._delta_setup({"all": 10, "compat": 10,
+                           "test_ids": ["CT-01", "NT-01", "NT-02"]}, mode="ids_unattributed")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "d3")
+        self.assertEqual(rc, 0, out)
+        d = self.f.evidence("F001", "d3")["test_ids_delta"]
+        self.assertEqual(d["status"], "available")
+        self.assertEqual(d["added"], ["NT-03"])
+        self.assertEqual(d["unattributable_ids"], 1)
+        self.assertEqual(d["attribution"], "unattributable")
+        self.assertEqual(d["drift_reconcile"], "paused")
+
+    def test_delta_ids_unavailable_when_suite_emits_none(self):
+        self._delta_setup({"all": 10, "compat": 10, "test_ids": ["CT-01", "NT-01"]}, mode="ok")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "d4")
+        self.assertEqual(rc, 0, out)
+        d = self.f.evidence("F001", "d4")["test_ids_delta"]
+        self.assertEqual(d["status"], "ids_unavailable")
+        self.assertIsNone(d["added"])
+        self.assertIsNone(d["current"]["ids_count"])
+        self.assertEqual(d["drift_reconcile"], "paused")
+
+    def test_delta_missing_baseline_file_marks_baseline_unknown(self):
+        (self.f.root / "docs/evidence/feature-baseline.json").unlink()
+        self.f.commit("drop baseline")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "d5")
+        self.assertEqual(rc, 0, out)
+        d = self.f.evidence("F001", "d5")["test_ids_delta"]
+        self.assertEqual(d["status"], "baseline_unknown")
+        self.assertIsNone(d["baseline"]["path"])
+        self.assertIsNone(d["added"])
+
+    def test_check_rejects_delta_that_fakes_no_drift(self):
+        cases = [
+            lambda ev: ev["test_ids_delta"].__setitem__("status", "baseline_unknown"),
+            lambda ev: ev["test_ids_delta"].update({"status": "baseline_unknown", "added": [],
+                                                    "removed": [], "added_count": 0,
+                                                    "removed_count": 0, "drift_reconcile": "ready"}),
+            lambda ev: ev["test_ids_delta"].__setitem__("drift_reconcile", "paused"),
+            lambda ev: ev["test_ids_delta"]["current"].__setitem__("ids_sha256", "d" * 64),
+            lambda ev: ev["test_ids_delta"].__setitem__("added", ["NT-03", "NT-02"]),
+            lambda ev: ev["test_ids_delta"].__setitem__("added_count", 5),
+            lambda ev: ev["test_ids_delta"].pop("baseline"),
+            lambda ev: ev.pop("test_ids_delta"),
+            lambda ev: ev["test_ids_delta"]["baseline"].__setitem__("ids_sha256", "e" * 64),
+            lambda ev: ev["test_ids_delta"].update({"attribution": "unattributable"}),
+            lambda ev: ev["test_ids_delta"].__setitem__("added", [1]),
+            lambda ev: ev["test_ids_delta"]["current"].__setitem__("ids_count", 99),
+        ]
+        self._delta_setup({"all": 10, "compat": 10,
+                           "test_ids": ["CT-01", "NT-01", "NT-02", "NT-09"]})
+        for i, mut in enumerate(cases):
+            run_id = "dm%d" % i
+            rc, out = self.f.produce("--feature", "F001", "--run-id", run_id)
+            self.assertEqual(rc, 0, out)
+            path = self._rewrite(run_id, mut)
+            rc, out = self.f.check(path)
+            self.assertEqual(rc, 2, "%d 号 delta 变形被放行：%s" % (i, out))
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
