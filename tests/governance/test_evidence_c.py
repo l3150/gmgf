@@ -7,6 +7,7 @@ fixture 里的 tools/gate.sh 是**明确标注的假门禁**（只用于验证�
 不代表真实证据链；真实链路在仓库上用 `python tools/governance/gate_evidence.py produce` 验证。
 """
 
+import hashlib
 import json
 import os
 import shutil
@@ -158,6 +159,22 @@ class Fixture(object):
                             "check", "--evidence", str(evidence_path)],
                            cwd=str(self.root), capture_output=True, text=True)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+    def query(self, *args):
+        p = subprocess.run([sys.executable, str(self.root / "tools/governance/gate_evidence.py"),
+                            "query"] + list(args),
+                           cwd=str(self.root), capture_output=True, text=True)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+    def tree_snapshot(self):
+        """docs/evidence 下每个文件的 (sha256, mtime_ns)：证明只读接口一个字节都没写。"""
+        base = self.root / "docs/evidence"
+        out = {}
+        for p in sorted(base.rglob("*")):
+            if p.is_file():
+                out[str(p.relative_to(self.root)).replace("\\", "/")] = (
+                    hashlib.sha256(p.read_bytes()).hexdigest(), p.stat().st_mtime_ns)
+        return out
 
     def status(self, *args):
         p = subprocess.run([sys.executable, str(self.root / "tools/feature_status.py")] + list(args),
@@ -561,11 +578,17 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         self.assertIn("actual tree", out.replace("实际树", "actual tree"))
 
-    def test_duplicate_run_id_rejected(self):
-        self.f.produce("--feature", "F001", "--run-id", "r1")
+    def test_duplicate_run_id_is_idempotent_not_rejected(self):
+        """B-L04 改判：同 run_id 重放是幂等返回，不是拒绝（拒绝留给 --force）。"""
         rc, out = self.f.produce("--feature", "F001", "--run-id", "r1")
-        self.assertEqual(rc, 5, out)
-        self.assertIn("run_id 已存在", out)
+        self.assertEqual(rc, 0, out)
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r1")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("IDEMPOTENT", out)
+        # 不同 run_id 仍是正常新记录
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r1b")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("EVIDENCE", out)
 
     def test_content_change_during_run_invalidates(self):
         self.f.write("docs/gate_mode", "modify")
@@ -793,6 +816,103 @@ class EvidenceTest(unittest.TestCase):
             path = self._rewrite(run_id, mut)
             rc, out = self.f.check(path)
             self.assertEqual(rc, 2, "%d 号 delta 变形被放行：%s" % (i, out))
+
+    def test_produce_same_run_id_is_idempotent(self):
+        """同一 run_id 重放：返回既有记录，不重跑门禁、不改证据字节（合同 §1/§9）。"""
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "idem")
+        self.assertEqual(rc, 0, out)
+        p = self.f.root / "docs/evidence/gates/F001/idem/evidence.json"
+        before, before_mtime = p.read_bytes(), p.stat().st_mtime_ns
+
+        # 把门禁改成必失败并提交：若重放真的重跑门禁，就会以 E_GATE 结束
+        self.f.write("docs/gate_mode", "fail")
+        self.f.commit("gate fails now")
+
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "idem")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("IDEMPOTENT", out)
+        self.assertIn("SUMMARY suite=all", out)
+        self.assertEqual(p.read_bytes(), before, "重放改写了既有证据")
+        self.assertEqual(p.stat().st_mtime_ns, before_mtime, "重放重写了既有证据")
+        runs = sorted(x.name for x in (self.f.root / "docs/evidence/gates/F001").iterdir())
+        self.assertEqual(runs, ["idem"], "重放产生了第二份证据")
+
+    def test_produce_force_is_denied(self):
+        """--force 一律 DENIED(FORCE_DENIED)，且不写任何文件（OI-31 未裁决）。"""
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "f1")
+        self.assertEqual(rc, 0, out)
+        p = self.f.root / "docs/evidence/gates/F001/f1/evidence.json"
+        before = p.read_bytes()
+
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "f1", "--force")
+        self.assertEqual(rc, 5, out)
+        self.assertIn("DENIED(FORCE_DENIED)", out)
+        self.assertEqual(p.read_bytes(), before, "--force 不该改动既有证据")
+
+        # 新 run_id 带 --force 也不得绕门禁
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "f2", "--force")
+        self.assertEqual(rc, 5, out)
+        self.assertIn("DENIED(FORCE_DENIED)", out)
+        self.assertFalse((self.f.root / "docs/evidence/gates/F001/f2").exists())
+
+    def test_replay_does_not_bless_broken_evidence(self):
+        """既有证据坏了：既不覆盖也不放行（不许静默重写冒充成功）。"""
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "br")
+        self.assertEqual(rc, 0, out)
+        p = self.f.root / "docs/evidence/gates/F001/br/evidence.json"
+
+        p.write_text("{", encoding="utf-8")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "br")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("不得静默覆盖", out)
+        self.assertEqual(p.read_text(encoding="utf-8"), "{", "坏证据被静默重写")
+
+        # 合法 JSON 但不自证通过：同样不覆盖
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "br2")
+        self.assertEqual(rc, 0, out)
+        p2 = self.f.root / "docs/evidence/gates/F001/br2/evidence.json"
+        ev = json.loads(p2.read_text(encoding="utf-8"))
+        ev["gate_exit"] = 1
+        p2.write_text(json.dumps(ev, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
+        broken = p2.read_bytes()
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "br2")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("未通过校验", out)
+        self.assertEqual(p2.read_bytes(), broken)
+
+    def test_query_is_read_only(self):
+        """query 只读：打印已有事实，不建目录、不写文件、不跑门禁。"""
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "q1")
+        self.assertEqual(rc, 0, out)
+        before = self.f.tree_snapshot()
+
+        rc, out = self.f.query("--feature", "F001", "--run-id", "q1")
+        self.assertEqual(rc, 0, out)
+        data = json.loads(out)
+        self.assertEqual(data["run_id"], "q1")
+        self.assertEqual(data["feature"], "F001")
+        self.assertEqual(data["candidate"]["commit"], self.f.git("rev-parse", "HEAD").strip())
+        self.assertEqual(data["gate_exit"], 0)
+        self.assertEqual(data["test_ids_delta"]["status"], "baseline_unknown")
+        self.assertEqual(self.f.tree_snapshot(), before, "query 写了文件")
+
+    def test_query_lists_runs_and_rejects_unknown(self):
+        for rid in ("q2", "q3"):
+            rc, out = self.f.produce("--feature", "F001", "--run-id", rid)
+            self.assertEqual(rc, 0, out)
+        rc, out = self.f.query("--feature", "F001")
+        self.assertEqual(rc, 0, out)
+        rows = json.loads(out)
+        self.assertEqual([r["run_id"] for r in rows], ["q2", "q3"])
+
+        rc, out = self.f.query("--feature", "F001", "--run-id", "nope")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("没有可查的 run", out)
+        rc, out = self.f.query("--feature", "F064", "--run-id", "x")
+        self.assertEqual(rc, 2, out)
+        self.assertFalse((self.f.root / "docs/evidence/gates/F064").exists(), "query 建了目录")
+        rc, out = self.f.query("--feature", "../x")
+        self.assertEqual(rc, 2, out)
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

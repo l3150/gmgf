@@ -25,6 +25,11 @@
   * suites[] 记录每个套件的名/版本/结果/断言数与测试标识集合（B-L02）。标识来自门禁
     输出里的 `TESTID <id>` 行；当前 runner 不产出标识，故 ids_sha256 诚实地写 null 并标
     ids_unavailable=true（合同 §9），不伪造哈希。断言数与标识数分列，不得混算。
+  * 同一 `run_id` 重放是幂等的：既有证据先自证通过，再原样返回既有记录（IDEMPOTENT），
+    不重跑门禁、不重写证据；既有证据坏掉或 run_id/feature 不符时既不覆盖也不放行。
+  * `--force` 一律 `DENIED(FORCE_DENIED)`（子码，不新增逻辑码）：运维通道待 OI-31 裁决，
+    未获独立授权前不得覆盖既有证据。
+  * `query` 是只读面：只打印证据里已记录的事实，不建目录、不写文件、不跑门禁；判定仍归 `check`。
   * test_ids_delta 只回答「相对基线的标识增删」，**不是门禁输入**（PF-01：父级 +20 仍是
     通过断言数）。基线没有 test_ids 集合时 status=baseline_unknown；本次没产标识时
     status=ids_unavailable；两种情况 added/removed 一律 null、drift_reconcile=paused，
@@ -696,7 +701,7 @@ def candidate_problems(cand):
     return problems
 
 
-CHECKER_VERSION = "G-001C/3"
+CHECKER_VERSION = "G-001C/4"
 _HEX40 = re.compile(r"^[0-9a-f]{40}$")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _FEATURE_ID = re.compile(r"^F[0-9]{3}$")
@@ -927,9 +932,35 @@ def cmd_produce(args):
     run_id = args.run_id
     out_dir = os.path.join(GATES, feature, run_id)
     ev_path = os.path.join(out_dir, "evidence.json")
-    if os.path.exists(ev_path) and not args.force:
-        sys.stderr.write("FAIL run_id 已存在证据：%s（不同运行必须用不同 run_id）\n" % ev_path)
-        sys.exit(E_DUP)
+    rel_ev = os.path.relpath(ev_path, ROOT).replace("\\", "/")
+
+    # 合同 §5/§10：无授权的 --force 一律拒绝（DENIED(FORCE_DENIED) 是子码，不加第 20 个逻辑码）。
+    # 运维通道是否开放由 OI-31 裁决；未裁决前不得用 --force 覆盖既有证据。
+    if args.force:
+        sys.stderr.write("DENIED(FORCE_DENIED) 禁止用 --force 覆盖既有证据：%s"
+                         "（运维通道 OI-31 未裁决，未获独立授权前不得启用）\n" % rel_ev)
+        return E_DUP
+
+    # 合同 §1/§9：同一 run_id 重放幂等——返回既有记录，不重跑门禁、不重写证据。
+    # 既有证据必须先自证通过（复用 check 的同一套判据），否则既不覆盖也不放行。
+    if os.path.exists(ev_path):
+        try:
+            old = load(ev_path)
+        except Exception as exc:                  # noqa: BLE001 - 读不动就是坏证据
+            sys.stderr.write("FAIL 既有证据不可读，不得静默覆盖：%s（%s）\n" % (rel_ev, exc))
+            return E_USAGE
+        if not isinstance(old, dict) or old.get("run_id") != run_id or old.get("feature") != feature:
+            sys.stderr.write("FAIL 既有证据的 run_id/feature 与请求不符，不得静默覆盖：%s\n" % rel_ev)
+            return E_USAGE
+        gate_rc = cmd_check(argparse.Namespace(evidence=ev_path))
+        if gate_rc != E_OK:
+            sys.stderr.write("FAIL 既有证据未通过校验，重放不覆盖也不放行：%s\n" % rel_ev)
+            return E_USAGE
+        print("IDEMPOTENT %s" % rel_ev)
+        for suite in ("all", "compat"):
+            for line in (old.get("summary_lines") or {}).get(suite) or []:
+                print(line)
+        return E_OK
 
     cand = candidate_state(feature)
     bad = candidate_problems(cand)
@@ -1018,6 +1049,75 @@ def _task_auth(feature):
             "guard_manifest_sha256": d.get("guard_manifest_sha256")}
 
 
+def _query_summary(ev, rel_path):
+    """只读摘要：只取证据里已记录的事实，不做判定、不写文件。"""
+    delta = ev.get("test_ids_delta") or {}
+    return {
+        "feature": ev.get("feature"),
+        "run_id": ev.get("run_id"),
+        "evidence": rel_path,
+        "candidate": ev.get("candidate"),
+        "gate_exit": ev.get("gate_exit"),
+        "all_exit": ev.get("all_exit"),
+        "compat_exit": ev.get("compat_exit"),
+        "summary_lines": ev.get("summary_lines"),
+        "suites": [{"name": s.get("name"), "result": s.get("result"),
+                    "assertions": s.get("assertions"), "ids_count": s.get("ids_count")}
+                   for s in (ev.get("suites") or []) if isinstance(s, dict)],
+        "test_ids_delta": {"status": delta.get("status"),
+                           "drift_reconcile": delta.get("drift_reconcile")},
+    }
+
+
+def cmd_query(args):
+    """只读查询（合同 §1/§6/§7）：只读 evidence.json 并打印摘要，绝不建目录、不写文件、不跑门禁。
+
+    校验不是本接口的职责（那是 `check`）。查询只说「记录里写了什么」。
+    """
+    feature = args.feature
+    if not isinstance(feature, str) or not _FEATURE_ID.match(feature):
+        sys.stderr.write("FAIL feature 必须是 F### 形态的编号：%r\n" % (feature,))
+        return E_USAGE
+    if args.run_id is not None:
+        if (not isinstance(args.run_id, str) or not _RUN_ID.match(args.run_id)
+                or args.run_id in (".", "..")):
+            sys.stderr.write("FAIL run_id 只允许字母数字与 ._- ：%r\n" % (args.run_id,))
+            return E_USAGE
+
+    base = os.path.join(GATES, feature)
+    if args.run_id:
+        paths = [os.path.join(base, args.run_id, "evidence.json")]
+    else:
+        paths = []
+        if os.path.isdir(base):
+            for name in sorted(os.listdir(base)):
+                p = os.path.join(base, name, "evidence.json")
+                if os.path.exists(p):
+                    paths.append(p)
+    paths = [p for p in paths if os.path.exists(p)]
+    if not paths:
+        sys.stderr.write("FAIL 没有可查的 run：feature=%s run_id=%r\n"
+                         % (feature, args.run_id))
+        return E_USAGE
+
+    out = []
+    for p in paths:
+        try:
+            ev = load(p)
+        except Exception as exc:                  # noqa: BLE001 - 坏证据照实报
+            sys.stderr.write("FAIL 证据不可读：%s（%s）\n"
+                             % (os.path.relpath(p, ROOT).replace("\\", "/"), exc))
+            return E_USAGE
+        if not isinstance(ev, dict):
+            sys.stderr.write("FAIL 证据不是 JSON 对象：%s\n"
+                             % os.path.relpath(p, ROOT).replace("\\", "/"))
+            return E_USAGE
+        out.append(_query_summary(ev, os.path.relpath(p, ROOT).replace("\\", "/")))
+
+    print(json.dumps(out[0] if args.run_id else out, ensure_ascii=False, indent=2, sort_keys=True))
+    return E_OK
+
+
 def cmd_compare(args):
     a = load(args.local)
     b = load(args.ci)
@@ -1056,6 +1156,10 @@ def main():
     p.add_argument("--run-id")
     p.add_argument("--force", action="store_true")
 
+    q = sub.add_parser("query")
+    q.add_argument("--feature", required=True)
+    q.add_argument("--run-id")
+
     c = sub.add_parser("compare")
     c.add_argument("--local", required=True)
     c.add_argument("--ci", required=True)
@@ -1072,6 +1176,8 @@ def main():
         sys.exit(cmd_produce(a))
     if a.cmd == "check":
         sys.exit(cmd_check(a))
+    if a.cmd == "query":
+        sys.exit(cmd_query(a))
     sys.exit(cmd_compare(a))
 
 
