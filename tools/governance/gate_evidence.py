@@ -6,12 +6,17 @@
   produce  跑一次可信门禁（调用现有 tools/gate.sh），把三段原始日志归档，记录运行前后的
            实际验收输入指纹（双快照的 content 部分），产出 evidence.json。
   compare  比较两份证据（本地 vs CI）：内容指纹、策略版本、检查器版本、引擎、命令、结果。
+  check    校验证据的候选绑定字段（candidate.commit / candidate.tree /
+           candidate.contract_version）。缺任一即证据无效；F001–F063 的历史证据没有这些
+           字段，按 historical_legacy 标记，禁止回填伪造。
 
 硬规则
   * 每次运行唯一 run_id；同一 run_id 不允许覆盖（除非显式 --force）。
   * 测试期间候选内容变化 → 证据标记 content_changed，退出 3，禁止验收。
   * 证据落盘失败 → 退出 4（「测试通过但没证据」不算通过）。
   * 证据里不写结论性数字，pass/fail/skip 由消费方从 SUMMARY 原文解析。
+  * 证据必须绑定已提交候选：HEAD 与 tree 写入 candidate；未提交改动如实登记在
+    candidate.dirty 里（不隐藏、不阻断——内容指纹本就只覆盖已跟踪文件）。
 
 用法
   python tools/governance/gate_evidence.py produce --feature F061 --runner-id reviewer
@@ -193,6 +198,78 @@ def guard_state():
             "detail": (p.stdout or p.stderr).strip()[:400]}
 
 
+def head_state():
+    return {"commit": git("rev-parse", "HEAD")[1],
+            "tree": git("rev-parse", "HEAD^{tree}")[1]}
+
+
+def _task_path(feature):
+    idx = load(os.path.join(ROOT, "docs", "feature-list.json")) or {}
+    for f in idx.get("features") or []:
+        if f.get("id") == feature and f.get("task"):
+            rel = f["task"]
+            return rel if os.path.isabs(rel) else os.path.join(ROOT, rel)
+    return os.path.join(ROOT, "docs", "features", "%s.json" % feature)
+
+
+def _allowed_untracked():
+    man = load(os.path.join(ROOT, "tools", "governance", "guard_manifest.json")) or {}
+    return (man.get("policy") or {}).get("allowed_untracked") or []
+
+
+def candidate_state(feature):
+    """候选绑定：commit + tree + 合同版本；顺带记录未提交改动（允许未跟踪项除外）。"""
+    st = head_state()
+    task = load(_task_path(feature)) or {}
+    allow = _allowed_untracked()
+    dirty = []
+    rc, out = git("status", "--porcelain", "-uall", check=False)
+    for line in out.splitlines():
+        if len(line) < 4:
+            continue
+        path = line[2:].strip().strip('"')
+        if " -> " in path:
+            path = path.split(" -> ", 1)[1].strip().strip('"')
+        if any(_glob(path, pat) for pat in allow):
+            continue
+        dirty.append(path)
+    return {"commit": st["commit"], "tree": st["tree"],
+            "contract_version": task.get("contract_version"),
+            "contract_source": os.path.relpath(_task_path(feature), ROOT).replace("\\", "/"),
+            "dirty": dirty}
+
+
+def candidate_problems(cand):
+    problems = []
+    for key in ("commit", "tree", "contract_version"):
+        if not (cand or {}).get(key):
+            problems.append("candidate.%s 缺失" % key)
+    return problems
+
+
+def cmd_check(args):
+    ev = load(args.evidence) or {}
+    cand = ev.get("candidate") or {}
+    if not cand:
+        print("LEGACY %s：无 candidate 字段（历史证据，按 historical_legacy 处理，不回填）"
+              % args.evidence)
+        return E_OK
+    problems = candidate_problems(cand)
+    if problems:
+        print("FAIL %s" % "；".join(problems))
+        return E_USAGE
+    if git("cat-file", "-e", cand["commit"] + "^{commit}", check=False)[0] != 0:
+        print("FAIL candidate.commit 不在本仓库历史里：%s" % cand["commit"])
+        return E_USAGE
+    real_tree = git("rev-parse", cand["commit"] + "^{tree}")[1]
+    if real_tree != cand["tree"]:
+        print("FAIL candidate.tree 与该提交的实际树不一致：%s ≠ %s" % (cand["tree"], real_tree))
+        return E_USAGE
+    print("OK candidate=%s tree=%s contract=%s"
+          % (cand["commit"][:12], cand["tree"][:12], cand["contract_version"]))
+    return E_OK
+
+
 def cmd_produce(args):
     pol = policy()
     run_id = args.run_id
@@ -202,6 +279,11 @@ def cmd_produce(args):
         sys.stderr.write("FAIL run_id 已存在证据：%s（不同运行必须用不同 run_id）\n" % ev_path)
         sys.exit(E_DUP)
 
+    cand = candidate_state(args.feature)
+    bad = candidate_problems(cand)
+    if bad:
+        sys.stderr.write("FAIL 候选字段不可用，证据无法为候选作证：%s\n" % "；".join(bad))
+        return E_USAGE
     before = content_digest()
     g = guard_state()
     try:
@@ -219,6 +301,7 @@ def cmd_produce(args):
         "runner": "independent",
         "runner_id": args.runner_id,
         "at": now(),
+        "candidate": cand,
         "content_digest_before": before,
         "content_digest_after": after,
         "candidate_content_digest": before,
@@ -248,6 +331,9 @@ def cmd_produce(args):
         sys.stderr.write("FAIL 证据落盘失败：%s\n" % exc)
         sys.exit(E_WRITE)
 
+    if head_state()["commit"] != cand["commit"] or head_state()["tree"] != cand["tree"]:
+        sys.stderr.write("FAIL 运行期间 HEAD 发生变化，证据绑定的候选已不是当前候选\n")
+        sys.exit(E_DRIFT)
     if ev["content_changed_during_run"]:
         sys.stderr.write("FAIL 测试期间候选内容发生变化，证据无效（%s → %s）\n" % (before[:12], after[:12]))
         sys.exit(E_DRIFT)
@@ -316,6 +402,9 @@ def main():
     c.add_argument("--local", required=True)
     c.add_argument("--ci", required=True)
 
+    k = sub.add_parser("check")
+    k.add_argument("--evidence", required=True)
+
     a = ap.parse_args()
     if a.cmd == "produce":
         if not a.run_id:
@@ -323,6 +412,8 @@ def main():
             a.run_id = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ") \
                 + "-" + a.feature.lower() + "-" + short
         sys.exit(cmd_produce(a))
+    if a.cmd == "check":
+        sys.exit(cmd_check(a))
     sys.exit(cmd_compare(a))
 
 

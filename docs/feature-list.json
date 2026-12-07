@@ -1386,38 +1386,41 @@
       "tx_id": "tx-F063-6c1d2707763e"
     },
     {
-      "id": "F064",
-      "title": "证据候选绑定与合同版本（FTR-B1，G-002B 叶 B-L01～B-L04）",
-      "status": "pending",
-      "depends_on": [],
-      "spec": null,
-      "task": "docs/features/F064.json",
+      "base_commit": "f3df2f644d50d9694bfb6e29aab970b44e57d59a",
+      "blocked_by": "负责人书面实施授权（G-002B）",
+      "candidate_base_digest": "915f7bce2840f178e7d75eade63b18b8e03ca93aaa73707c26278adb668a3fcb",
       "contract_version": "PLAN-1.1",
+      "depends_on": [],
+      "id": "F064",
       "leaves": [
         "B-L01",
         "B-L02",
         "B-L03",
         "B-L04"
       ],
-      "blocked_by": "负责人书面实施授权（G-002B）"
+      "spec": null,
+      "started_at": "2026-12-07T14:15:11Z",
+      "status": "in_progress",
+      "task": "docs/features/F064.json",
+      "title": "证据候选绑定与合同版本（FTR-B1，G-002B 叶 B-L01～B-L04）"
     },
     {
-      "id": "F065",
-      "title": "护栏白名单与交付状态证据（FTR-B2，G-002B 叶 B-L05～B-L08）",
-      "status": "pending",
+      "blocked_by": "F064 交付",
+      "contract_version": "PLAN-1.1",
       "depends_on": [
         "F064"
       ],
-      "spec": null,
-      "task": "docs/features/F065.json",
-      "contract_version": "PLAN-1.1",
+      "id": "F065",
       "leaves": [
         "B-L05",
         "B-L06",
         "B-L07",
         "B-L08"
       ],
-      "blocked_by": "F064 交付"
+      "spec": null,
+      "status": "pending",
+      "task": "docs/features/F065.json",
+      "title": "护栏白名单与交付状态证据（FTR-B2，G-002B 叶 B-L05～B-L08）"
     }
   ],
   "meta": {

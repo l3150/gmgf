@@ -91,6 +91,7 @@ class Fixture(object):
         self.write("addons/gmgf/core/thing.gd", "extends RefCounted\n")
         self.write("docs/features/F001.json", json.dumps({
             "id": "F001", "title": "fixture", "acceptance_criteria": ["A1"],
+            "contract_version": "PLAN-1.1",
             "allowed_paths": ["addons/gmgf/core/**", "docs/features/F001.json"],
         }, ensure_ascii=False, indent=2))
         self.write("docs/feature-list.json", json.dumps({
@@ -141,6 +142,12 @@ class Fixture(object):
                            cwd=str(self.root), capture_output=True, text=True)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
+    def check(self, evidence_path):
+        p = subprocess.run([sys.executable, str(self.root / "tools/governance/gate_evidence.py"),
+                            "check", "--evidence", str(evidence_path)],
+                           cwd=str(self.root), capture_output=True, text=True)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+
     def status(self, *args):
         p = subprocess.run([sys.executable, str(self.root / "tools/feature_status.py")] + list(args),
                            cwd=str(self.root), capture_output=True, text=True)
@@ -182,6 +189,59 @@ class EvidenceTest(unittest.TestCase):
         for rel in ev["log_paths"]:
             p = self.f.root / rel
             self.assertTrue(p.exists() and p.stat().st_size > 0, rel)
+
+    def test_candidate_binding_recorded(self):
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "c1")
+        self.assertEqual(rc, 0, out)
+        ev = self.f.evidence("F001", "c1")
+        cand = ev["candidate"]
+        head = self.f.git("rev-parse", "HEAD").strip()
+        tree = self.f.git("rev-parse", "HEAD^{tree}").strip()
+        self.assertEqual(cand["commit"], head)
+        self.assertEqual(cand["tree"], tree)
+        self.assertEqual(cand["contract_version"], "PLAN-1.1")
+        self.assertEqual(cand["dirty"], [])
+        rc, out = self.f.check(self.f.root / "docs/evidence/gates/F001/c1/evidence.json")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("OK candidate=", out)
+
+    def test_missing_contract_version_rejected(self):
+        self.f.write("docs/features/F001.json", json.dumps({
+            "id": "F001", "title": "fixture", "acceptance_criteria": ["A1"],
+            "allowed_paths": ["addons/gmgf/core/**"],
+        }, ensure_ascii=False, indent=2))
+        self.f.commit("drop contract_version")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "c2")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("candidate.contract_version 缺失", out)
+        self.assertFalse((self.f.root / "docs/evidence/gates/F001/c2/evidence.json").exists())
+
+    def test_dirty_candidate_recorded_not_hidden(self):
+        self.f.write("addons/gmgf/core/thing.gd", "extends RefCounted\nvar uncommitted = 1\n")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "c3")
+        self.assertEqual(rc, 0, out)
+        ev = self.f.evidence("F001", "c3")
+        self.assertIn("addons/gmgf/core/thing.gd", ev["candidate"]["dirty"])
+
+    def test_legacy_evidence_without_candidate_is_marked_not_backfilled(self):
+        legacy = self.f.root / "docs/evidence/gates/F001/old/evidence.json"
+        legacy.parent.mkdir(parents=True, exist_ok=True)
+        legacy.write_text(json.dumps({"schema": "gmgf.gate-evidence/1", "feature": "F001",
+                                      "run_id": "old"}), encoding="utf-8")
+        rc, out = self.f.check(legacy)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("LEGACY", out)
+        self.assertIn("historical_legacy", out)
+
+    def test_check_detects_tampered_tree(self):
+        self.f.produce("--feature", "F001", "--run-id", "c4")
+        path = self.f.root / "docs/evidence/gates/F001/c4/evidence.json"
+        ev = json.loads(path.read_text(encoding="utf-8"))
+        ev["candidate"]["tree"] = "0" * 40
+        path.write_text(json.dumps(ev, ensure_ascii=False, indent=2), encoding="utf-8")
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("actual tree", out.replace("实际树", "actual tree"))
 
     def test_duplicate_run_id_rejected(self):
         self.f.produce("--feature", "F001", "--run-id", "r1")
