@@ -223,8 +223,7 @@ def suite_records(text):
     runner = os.path.join(ROOT, "tests", "run.gd")
     definition = None
     if os.path.exists(runner):
-        with open(runner, "rb") as fh:
-            definition = hashlib.sha256(fh.read()).hexdigest()
+        definition = sha256_normalized(runner)
 
     # 标识归属：只认 `[suite] TESTID <id>`；没有套件前缀的标识不猜归属，单独计数。
     attributed = {}
@@ -232,7 +231,10 @@ def suite_records(text):
     for line in text.splitlines():
         m = re.match(r"^\s*\[([A-Za-z0-9_]+)\]\s*TESTID\s+(\S+)", line)
         if m:
-            attributed.setdefault(m.group(1), []).append(m.group(2))
+            if m.group(1) in SUITE_NAMES:
+                attributed.setdefault(m.group(1), []).append(m.group(2))
+            else:
+                unattributed += 1          # 未登记套件名不猜归属
             continue
         if re.match(r"^\s*TESTID\s+(\S+)", line):
             unattributed += 1
@@ -262,18 +264,31 @@ def suite_records(text):
             "ids_count": len(set(ids)) if ids else None,
             "ids_sha256": ids_sha256(ids) if ids else None,
             "ids_unavailable": not ids,
-            "unattributed_ids": unattributed,
         }
         records.append(rec)
     return records
 
 
-def gates_record(records):
+def unattributed_count(text):
+    """没有套件前缀、或前缀是未登记套件名的标识数：只计数，不猜归属。"""
+    n = 0
+    for line in text.splitlines():
+        m = re.match(r"^\s*\[([A-Za-z0-9_]+)\]\s*TESTID\s+(\S+)", line)
+        if m:
+            if m.group(1) not in SUITE_NAMES:
+                n += 1
+            continue
+        if re.match(r"^\s*TESTID\s+(\S+)", line):
+            n += 1
+    return n
+
+
+def gates_record(records, unattributed=0):
     """门禁摘要：整套标识指纹 + 最小 compat 通过数；缺标识时显式 null。"""
     all_ids = []
     for rec in records:
         all_ids.extend(rec.get("test_ids") or [])
-    unattributed = records[0].get("unattributed_ids") or 0 if records else 0
+
     compat = [r for r in records if str(r.get("name", "")).startswith("compat")]
     min_compat = None
     if compat and all(isinstance(r.get("pass"), int) for r in compat):
@@ -285,6 +300,154 @@ def gates_record(records):
         "unattributed_ids": unattributed,
         "suites": [r.get("name") for r in records],
     }
+
+
+SUITE_KEYS = ("name", "version", "definition_sha256", "result", "assertions",
+              "pass", "fail", "skip", "test_ids", "ids_count", "ids_sha256", "ids_unavailable")
+GATES_KEYS = ("ids_sha256", "ids_unavailable", "min_compat", "unattributed_ids", "suites")
+EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
+SUITE_NAMES = ("all", "compat")
+
+
+def sha256_normalized(path):
+    """按行归一（CRLF→LF）后哈希：与 content_digest 同一口径，跨检出稳定。"""
+    with open(path, "rb") as fh:
+        raw = fh.read()
+    return hashlib.sha256(raw.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def suite_problems(suites):
+    problems = []
+    runner = os.path.join(ROOT, "tests", "run.gd")
+    if not os.path.exists(runner):
+        problems.append("套件定义文件 tests/run.gd 不存在，无法核验 version/definition_sha256")
+        want_def = None
+    else:
+        want_def = sha256_normalized(runner)
+
+    for i, rec in enumerate(suites):
+        tag = "suites[%d]" % i
+        if not isinstance(rec, dict):
+            problems.append("%s 不是对象" % tag)
+            continue
+        for key in SUITE_KEYS:
+            if key not in rec:
+                problems.append("%s 缺键 %s（缺值必须显式写 null，不许省略）" % (tag, key))
+
+        name = rec.get("name")
+        if not isinstance(name, str) or not name:
+            problems.append("%s.name 缺失" % tag)
+        elif name not in SUITE_NAMES:
+            problems.append("%s.name=%r 不是已登记套件名" % (tag, name))
+
+        if rec.get("result") not in ("pass", "fail"):
+            problems.append("%s.result=%r 不是 pass/fail" % (tag, rec.get("result")))
+
+        for key in ("assertions", "pass", "fail", "skip"):
+            val = rec.get(key)
+            if not isinstance(val, int) or isinstance(val, bool) or val < 0:
+                problems.append("%s.%s 必须是非负整数：%r" % (tag, key, val))
+        p_, f_, a_ = rec.get("pass"), rec.get("fail"), rec.get("assertions")
+        if all(isinstance(v, int) and not isinstance(v, bool) for v in (p_, f_, a_)) and a_ != p_ + f_:
+            problems.append("%s.assertions=%r 不等于 pass+fail=%r（断言数必须来自 SUMMARY，"
+                            "不是别的口径）" % (tag, a_, p_ + f_))
+
+        definition = rec.get("definition_sha256")
+        if not (isinstance(definition, str) and _HEX64.match(definition)):
+            problems.append("%s.definition_sha256 不是 64 位十六进制串：%r" % (tag, definition))
+        elif want_def and definition != want_def:
+            problems.append("%s.definition_sha256 与按归一化复算的 tests/run.gd 不一致" % tag)
+
+        version = rec.get("version")
+        if not isinstance(version, str) or not version:
+            problems.append("%s.version 缺失" % tag)
+        elif isinstance(definition, str) and definition and version != "run.gd@" + definition[:12]:
+            problems.append("%s.version=%r 与 definition_sha256 不自洽（应为 run.gd@前12位）"
+                            % (tag, version))
+
+        got = rec.get("ids_sha256")
+        ids = rec.get("test_ids")
+        if got is None:
+            if rec.get("ids_unavailable") is not True:
+                problems.append("%s 无 ids_sha256 时必须标 ids_unavailable=true" % tag)
+            if ids is not None:
+                problems.append("%s 无 ids_sha256 时 test_ids 必须显式 null" % tag)
+            if rec.get("ids_count") is not None:
+                problems.append("%s 无 ids_sha256 时 ids_count 必须显式 null" % tag)
+            continue
+        if not (isinstance(got, str) and _HEX64.match(got)):
+            problems.append("%s.ids_sha256 不是 64 位十六进制串：%r" % (tag, got))
+            continue
+        if got == EMPTY_SHA256:
+            problems.append("%s.ids_sha256 是空集指纹 %s：空集必须写 null + ids_unavailable"
+                            "（合同 §9 不许伪造哈希）" % (tag, got[:12]))
+        if rec.get("ids_unavailable") is not False:
+            problems.append("%s 有 ids_sha256 却标 ids_unavailable" % tag)
+        if not isinstance(ids, list) or not ids or not all(isinstance(x, str) and x for x in ids):
+            problems.append("%s 有 ids_sha256 但 test_ids 不是非空字符串数组" % tag)
+            continue
+        if len(set(ids)) != len(ids):
+            problems.append("%s.test_ids 有重复项（指纹按集合算，记录也必须去重）" % tag)
+        if ids_sha256(ids) != got:
+            problems.append("%s.ids_sha256 与 test_ids 复算不一致" % tag)
+        if rec.get("ids_count") != len(set(ids)):
+            problems.append("%s.ids_count 与 test_ids 个数不一致" % tag)
+    return problems
+
+
+def gates_problems(gates, suites):
+    problems = []
+    for key in GATES_KEYS:
+        if key not in gates:
+            problems.append("gates 缺键 %s（缺值必须显式写 null）" % key)
+
+    flat = []
+    has_ids = False
+    for rec in suites:
+        if isinstance(rec, dict) and rec.get("ids_sha256") is not None:
+            has_ids = True
+            flat.extend(rec.get("test_ids") or [])
+
+    gid = gates.get("ids_sha256")
+    if gid is None:
+        if gates.get("ids_unavailable") is not True:
+            problems.append("gates 无 ids_sha256 时必须标 ids_unavailable=true")
+        if has_ids:
+            problems.append("套件已产标识但 gates.ids_sha256 为 null（下游漂移对账会静默失效）")
+    elif not (isinstance(gid, str) and _HEX64.match(gid)):
+        problems.append("gates.ids_sha256 不是 64 位十六进制串：%r" % (gid,))
+    else:
+        if gid == EMPTY_SHA256:
+            problems.append("gates.ids_sha256 是空集指纹：空集必须写 null + ids_unavailable")
+        if gates.get("ids_unavailable") is not False:
+            problems.append("gates 有 ids_sha256 却标 ids_unavailable")
+        if not has_ids:
+            problems.append("gates.ids_sha256 非空但没有任何套件产出标识")
+        elif ids_sha256(flat) != gid:
+            problems.append("gates.ids_sha256 与各套件标识复算不一致")
+
+    mc = gates.get("min_compat")
+    if not (mc is None or (isinstance(mc, int) and not isinstance(mc, bool) and mc >= 0)):
+        problems.append("gates.min_compat 必须是整数或 null：%r" % (mc,))
+    else:
+        compat = [r for r in suites if isinstance(r, dict)
+                  and str(r.get("name", "")).startswith("compat")
+                  and isinstance(r.get("pass"), int)]
+        if compat and mc != min(r["pass"] for r in compat):
+            problems.append("gates.min_compat=%r 与 compat 套件 pass 最小值不一致" % (mc,))
+
+    ua = gates.get("unattributed_ids")
+    if not isinstance(ua, int) or isinstance(ua, bool) or ua < 0:
+        problems.append("gates.unattributed_ids 必须是非负整数（未归属标识要明写，不许静默丢弃）")
+
+    names = gates.get("suites")
+    if not isinstance(names, list) or not names:
+        problems.append("gates.suites 必须是非空套件名数组")
+    else:
+        want = [r.get("name") for r in suites if isinstance(r, dict)]
+        if sorted(map(str, names)) != sorted(map(str, want)):
+            problems.append("gates.suites=%r 与 suites[].name=%r 不一致" % (names, want))
+    return problems
 
 
 def guard_state():
@@ -426,66 +589,15 @@ def evidence_shape_problems(ev, evidence_path):
     suites = ev.get("suites")
     if not isinstance(suites, list) or not suites:
         problems.append("suites 必须是非空数组（跑了哪些套件必须自证）")
+        suites = []
     else:
-        for i, rec in enumerate(suites):
-            tag = "suites[%d]" % i
-            if not isinstance(rec, dict):
-                problems.append("%s 不是对象" % tag)
-                continue
-            if not isinstance(rec.get("name"), str) or not rec.get("name"):
-                problems.append("%s.name 缺失" % tag)
-            if rec.get("result") not in ("pass", "fail"):
-                problems.append("%s.result=%r 不是 pass/fail" % (tag, rec.get("result")))
-            if not isinstance(rec.get("assertions"), int) or isinstance(rec.get("assertions"), bool):
-                problems.append("%s.assertions 必须是整数（断言数，不得用标识数代替）" % tag)
-            if not isinstance(rec.get("version"), str) or not rec.get("version"):
-                problems.append("%s.version 缺失" % tag)
-            if not (isinstance(rec.get("definition_sha256"), str)
-                    and _HEX64.match(rec["definition_sha256"])):
-                problems.append("%s.definition_sha256 不是 64 位十六进制串" % tag)
-            got = rec.get("ids_sha256")
-            if got is None:
-                if rec.get("ids_unavailable") is not True:
-                    problems.append("%s 无 ids_sha256 时必须标 ids_unavailable=true" % tag)
-                if rec.get("test_ids") not in (None, []):
-                    problems.append("%s 无 ids_sha256 却带 test_ids" % tag)
-            elif not (isinstance(got, str) and _HEX64.match(got)):
-                problems.append("%s.ids_sha256 不是 64 位十六进制串：%r" % (tag, got))
-            elif rec.get("ids_unavailable") is not False:
-                problems.append("%s 有 ids_sha256 却标 ids_unavailable" % tag)
-            if got is not None:
-                want = ids_sha256(rec.get("test_ids") or [])
-                if want != got:
-                    problems.append("%s.ids_sha256 与 test_ids 复算不一致" % tag)
-                if rec.get("ids_count") != len(set(rec.get("test_ids") or [])):
-                    problems.append("%s.ids_count 与 test_ids 个数不一致" % tag)
-                if rec.get("assertions") is not None and rec.get("ids_count") is not None \
-                        and rec.get("assertions") == rec.get("ids_count") and rec.get("assertions") != 0:
-                    problems.append("%s 断言数等于标识数，疑似混算（合同 §8 负例）" % tag)
+        problems.extend(suite_problems(suites))
 
     gates = ev.get("gates")
     if not isinstance(gates, dict):
         problems.append("gates 必须是对象")
     else:
-        gid = gates.get("ids_sha256")
-        if gid is None:
-            if gates.get("ids_unavailable") is not True:
-                problems.append("gates 无 ids_sha256 时必须标 ids_unavailable=true")
-        elif not (isinstance(gid, str) and _HEX64.match(gid)):
-            problems.append("gates.ids_sha256 不是 64 位十六进制串：%r" % (gid,))
-        else:
-            flat = []
-            for rec in suites or []:
-                if isinstance(rec, dict):
-                    flat.extend(rec.get("test_ids") or [])
-            if ids_sha256(flat) != gid:
-                problems.append("gates.ids_sha256 与各套件标识复算不一致")
-        if not (gates.get("min_compat") is None or isinstance(gates.get("min_compat"), int)):
-            problems.append("gates.min_compat 必须是整数或 null")
-        if not isinstance(gates.get("unattributed_ids"), int):
-            problems.append("gates.unattributed_ids 必须是整数（未归属标识要明写，不许静默丢弃）")
-        if not isinstance(gates.get("suites"), list) or not gates.get("suites"):
-            problems.append("gates.suites 必须是非空套件名数组")
+        problems.extend(gates_problems(gates, suites))
 
     cand = ev.get("candidate") or {}
     for key in ("commit", "tree"):
@@ -641,7 +753,7 @@ def cmd_produce(args):
     try:
         rc, text, combined = run_gate(out_dir)
         suites = suite_records(text)
-        gates = gates_record(suites)
+        gates = gates_record(suites, unattributed_count(text))
         after = content_digest()
         split_logs(text, out_dir)
     except OSError as exc:
