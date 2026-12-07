@@ -112,6 +112,17 @@
       ],
       "removed": [],
       "renumbered": []
+    },
+    {
+      "revision": 7,
+      "at": "2026-12-07T14:14:42Z",
+      "reason": "G-002B 由现行 GMGF 治理承载：负责人指定 F064（FTR-B1，B-L01～B-L04）与 F065（FTR-B2，B-L05～B-L08），先登记 pending，实施另需授权",
+      "added": [
+        "F064",
+        "F065"
+      ],
+      "removed": [],
+      "renumbered": []
     }
   ]
 }

@@ -1,0 +1,29 @@
+{
+  "id": "F064",
+  "title": "证据候选绑定与合同版本（FTR-B1，G-002B 叶 B-L01～B-L04）",
+  "status": "pending",
+  "depends_on": [],
+  "contract_version": "PLAN-1.1",
+  "source": "GI-06 V1.1 冻结包 G-002-B-TASK-PACK/B-L01.md～B-L04.md（PLAN-1.1）",
+  "leaves": [
+    "B-L01",
+    "B-L02",
+    "B-L03",
+    "B-L04"
+  ],
+  "scenarios": [
+    "NT-35"
+  ],
+  "allowed_paths": [
+    "tools/governance/gate_evidence.py",
+    "tests/governance/test_evidence_c.py"
+  ],
+  "acceptance_criteria": [
+    "B-L01: evidence.json 含 candidate.commit / candidate.tree / candidate.contract_version，缺任一即无效；旧证据标 historical_legacy 不回填",
+    "B-L02: 测试标识稳定化，suite 名称与 ids 映射可复现（不靠 run.gd 行数）",
+    "B-L03: 证据 schema 缺值语义明确：缺值 = 未通过，不得解释为通过",
+    "B-L04: 移除 --force 覆盖语义，历史 run_id 复用需迁移说明"
+  ],
+  "notes": "按 G-002-GATE-POLICY §2b 门禁 ③：合同冻结以 PLAN-1.1 与 GI-06 冻结包哈希为准；本 Feature 只承载 B-L01～B-L04，B-L05～B-L08 见 F065。",
+  "priority": "high"
+}

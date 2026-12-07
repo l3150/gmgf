@@ -1,0 +1,31 @@
+{
+  "id": "F065",
+  "title": "护栏白名单与交付状态证据（FTR-B2，G-002B 叶 B-L05～B-L08）",
+  "status": "pending",
+  "depends_on": [
+    "F064"
+  ],
+  "contract_version": "PLAN-1.1",
+  "source": "GI-06 V1.1 冻结包 G-002-B-TASK-PACK/B-L05.md～B-L08.md（PLAN-1.1）",
+  "leaves": [
+    "B-L05",
+    "B-L06",
+    "B-L07",
+    "B-L08"
+  ],
+  "scenarios": [],
+  "allowed_paths": [
+    "tools/governance/check_guard.py",
+    "tools/governance/gate_evidence.py",
+    "tests/governance/test_guard_a.py",
+    "tests/governance/test_path_guard.py"
+  ],
+  "acceptance_criteria": [
+    "B-L05: 路径检查四项（暂存区/候选树/已跟踪/待推送）+ 字段级/内容级白名单，误拒/漏放均有测试",
+    "B-L06: 证据字段补齐 suites[] / test_ids_delta / delivery_commit",
+    "B-L07: delivery_status 以交付提交为准，不依赖 accept-history 的历史条数",
+    "B-L08: 包级独立验收记录（仓库外文档），明写 fixture ≠ C 真实集成"
+  ],
+  "notes": "B-L08 的允许写入在仓库外（验收记录）；仓库内允许写入以上四条。",
+  "priority": "high"
+}

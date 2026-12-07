@@ -1384,6 +1384,40 @@
       "task": "docs/features/F063.json",
       "title": "数据所有权（组合场景，不是通知顺序）",
       "tx_id": "tx-F063-6c1d2707763e"
+    },
+    {
+      "id": "F064",
+      "title": "证据候选绑定与合同版本（FTR-B1，G-002B 叶 B-L01～B-L04）",
+      "status": "pending",
+      "depends_on": [],
+      "spec": null,
+      "task": "docs/features/F064.json",
+      "contract_version": "PLAN-1.1",
+      "leaves": [
+        "B-L01",
+        "B-L02",
+        "B-L03",
+        "B-L04"
+      ],
+      "blocked_by": "负责人书面实施授权（G-002B）"
+    },
+    {
+      "id": "F065",
+      "title": "护栏白名单与交付状态证据（FTR-B2，G-002B 叶 B-L05～B-L08）",
+      "status": "pending",
+      "depends_on": [
+        "F064"
+      ],
+      "spec": null,
+      "task": "docs/features/F065.json",
+      "contract_version": "PLAN-1.1",
+      "leaves": [
+        "B-L05",
+        "B-L06",
+        "B-L07",
+        "B-L08"
+      ],
+      "blocked_by": "F064 交付"
     }
   ],
   "meta": {
@@ -1394,8 +1428,8 @@
       "docs/PHASE8-CONTRACT.md",
       "docs/05-adr/*.md"
     ],
-    "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。",
+    "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。 F064/F065 为 G-002B 承载 Feature（2026-12-07 负责人指定，登记为 pending，未实施）。",
     "revisions_file": "docs/feature-list-revisions.json",
-    "total_features": 63
+    "total_features": 65
   }
 }
