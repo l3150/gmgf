@@ -37,7 +37,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-07T14:46:12Z",
+  "generated_at": "2026-12-07T15:01:09Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -170,7 +170,7 @@
       "files": 5,
       "kind": "tree",
       "path": "tools/governance",
-      "sha256": "771184bee0dcfe3f5c03c9d9f54cf7e28267f5a52f40e0961fce22cea37cca0a"
+      "sha256": "066203ceedd1718b08ff415f2d5e9ccd58eed1e2e346ca1a050d23e7cd380210"
     },
     {
       "arms": {
@@ -357,7 +357,7 @@
   ],
   "repo": {
     "branch": "main",
-    "head": "8ac076c2a7b1a707e96406af526a2067a2f4949d",
+    "head": "4892c2d297ccb81ebdec449e65a937a9f7d8a770",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",
