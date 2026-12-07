@@ -737,6 +737,36 @@ class EvidenceTest(unittest.TestCase):
         self.assertIsNone(d["baseline"]["path"])
         self.assertIsNone(d["added"])
 
+    def test_check_rejects_available_when_no_id_was_emitted(self):
+        """零标识却声称「可算且无漂移」必须被拒（§10 可复算 / §8 NT-09）。"""
+        self._delta_setup({"all": 10, "compat": 10, "test_ids": ["CT-01", "NT-01"]}, mode="ok")
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "dz")
+        self.assertEqual(rc, 0, out)
+        self.assertEqual(self.f.evidence("F001", "dz")["test_ids_delta"]["status"], "ids_unavailable")
+
+        def mut(ev):
+            ev["test_ids_delta"].update({"status": "available", "added": [], "removed": [],
+                                         "added_count": 0, "removed_count": 0,
+                                         "drift_reconcile": "ready"})
+        path = self._rewrite("dz", mut)
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("没有任何套件标识", out)
+
+    def test_delta_no_change_is_valid_empty_delta(self):
+        """真正的无变化：added/removed 都是 []，且必须 ready、check rc=0（不许误杀）。"""
+        ids = ["CT-01", "NT-01", "NT-02", "NT-03"]
+        self._delta_setup({"all": 10, "compat": 10, "test_ids": ids})
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "dn")
+        self.assertEqual(rc, 0, out)
+        d = self.f.evidence("F001", "dn")["test_ids_delta"]
+        self.assertEqual(d["status"], "available")
+        self.assertEqual(d["added"], [])
+        self.assertEqual(d["removed"], [])
+        self.assertEqual(d["drift_reconcile"], "ready")
+        rc, out = self.f.check(self.f.root / "docs/evidence/gates/F001/dn/evidence.json")
+        self.assertEqual(rc, 0, out)
+
     def test_check_rejects_delta_that_fakes_no_drift(self):
         cases = [
             lambda ev: ev["test_ids_delta"].__setitem__("status", "baseline_unknown"),

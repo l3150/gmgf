@@ -582,6 +582,10 @@ def delta_problems(delta, suites, gates):
     if status == "available":
         if not bids:
             problems.append("status=available 但 baseline.test_ids 为空：没有基线集合就算不出增删")
+        if not flat:
+            problems.append("status=available 但本次没有任何套件标识：零标识必须 "
+                            "status=ids_unavailable + drift_reconcile=paused，"
+                            "不得声称「可算且无漂移」（合同 §10 可复算 / §8 NT-09）")
         for name, val, other in (("added", added, removed), ("removed", removed, added)):
             if not isinstance(val, list) or not all(isinstance(x, str) and x for x in val):
                 problems.append("status=available 时 %s 必须是字符串数组（无变化写 []，不是 null）" % name)
@@ -594,7 +598,7 @@ def delta_problems(delta, suites, gates):
             if isinstance(val, list) and delta.get(name + "_count") != len(set(val)):
                 problems.append("%s_count=%r 与 %s 个数不一致"
                                 % (name, delta.get(name + "_count"), name))
-        if bids and flat and isinstance(added, list) and isinstance(removed, list):
+        if bids and isinstance(added, list) and isinstance(removed, list):
             if added != sorted(set(flat) - set(bids)):
                 problems.append("added=%r 与「当前标识 − 基线标识」复算不一致" % (added,))
             if removed != sorted(set(bids) - set(flat)):
