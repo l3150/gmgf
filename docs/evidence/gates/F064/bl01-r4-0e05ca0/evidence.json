@@ -1,0 +1,56 @@
+{
+  "all_exit": 0,
+  "at": "2026-12-07T15:04:31Z",
+  "candidate": {
+    "commit": "0e05ca0ea1aa0786cd6e391fbfb272f7739a27ee",
+    "contract_source": "docs/features/F064.json",
+    "contract_version": "PLAN-1.1",
+    "dirty": [],
+    "tree": "ee29734904a00e700b3cf9d15f6eeb691f113c55"
+  },
+  "candidate_content_digest": "6742f43923315b1cef08883e95873df2a4009bd466c2a05dd8c3897de2af11c3",
+  "checker_version": "G-001C/1",
+  "commands": [
+    "bash tools/gate.sh"
+  ],
+  "compat_exit": 0,
+  "content_changed_during_run": false,
+  "content_digest_after": "6742f43923315b1cef08883e95873df2a4009bd466c2a05dd8c3897de2af11c3",
+  "content_digest_before": "6742f43923315b1cef08883e95873df2a4009bd466c2a05dd8c3897de2af11c3",
+  "engine": "4.5.stable.official.876b29033",
+  "feature": "F064",
+  "gate_exit": 0,
+  "guard": {
+    "detail": "GUARD verify OK\n  仓库 C:\\dsh\\gmgf\n  可信状态 sealed\n  保护条目 18",
+    "exit": 0,
+    "manifest_sha256": "1e63927dedbe42ff2ed42a5929172dcc597483021bbe6bf37ed05b0d5e041336",
+    "verdict": "ok"
+  },
+  "import_exit": 0,
+  "log_dir": "docs/evidence/gates/F064/bl01-r4-0e05ca0",
+  "log_paths": [
+    "docs/evidence/gates/F064/bl01-r4-0e05ca0/gate.log",
+    "docs/evidence/gates/F064/bl01-r4-0e05ca0/import.log",
+    "docs/evidence/gates/F064/bl01-r4-0e05ca0/all.log",
+    "docs/evidence/gates/F064/bl01-r4-0e05ca0/compat.log"
+  ],
+  "policy_version": "G-001B/1",
+  "run_id": "bl01-r4-0e05ca0",
+  "runner": "independent",
+  "runner_id": "hermes",
+  "schema": "gmgf.gate-evidence/1",
+  "summary_lines": {
+    "all": [
+      "SUMMARY suite=all pass=4301 fail=0 skip=0"
+    ],
+    "compat": [
+      "SUMMARY suite=compat pass=10 fail=0 skip=0"
+    ]
+  },
+  "task_auth": {
+    "base_commit": "f3df2f644d50d9694bfb6e29aab970b44e57d59a",
+    "guard_manifest_sha256": "4d54fb9d2d16a700c4fde8a45ab1b71a0c8fe49f2c27e1aafb0681f6a321600a",
+    "path": "docs/evidence/guard/F064-auth.json",
+    "spec_digest": "01f6b57a400a5460bcbc1a70d4083f281faa958297f1eba4d652dd1ebd6e2c9b"
+  }
+}
