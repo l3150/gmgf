@@ -1,0 +1,56 @@
+{
+  "all_exit": 0,
+  "at": "2026-12-07T14:18:56Z",
+  "candidate": {
+    "commit": "6fc05833dbf457228c640f375a860c611ab7fcb3",
+    "contract_source": "docs/features/F064.json",
+    "contract_version": "PLAN-1.1",
+    "dirty": [],
+    "tree": "f880e9f9600408c4500bfb46061d5456f3e9a63a"
+  },
+  "candidate_content_digest": "e4f014c4e4287035dcae486a498e87718c27ff33c6283dc4fbde188073c83d63",
+  "checker_version": "G-001C/1",
+  "commands": [
+    "bash tools/gate.sh"
+  ],
+  "compat_exit": 0,
+  "content_changed_during_run": false,
+  "content_digest_after": "e4f014c4e4287035dcae486a498e87718c27ff33c6283dc4fbde188073c83d63",
+  "content_digest_before": "e4f014c4e4287035dcae486a498e87718c27ff33c6283dc4fbde188073c83d63",
+  "engine": "4.5.stable.official.876b29033",
+  "feature": "F064",
+  "gate_exit": 0,
+  "guard": {
+    "detail": "GUARD verify OK\n  仓库 C:\\dsh\\gmgf\n  可信状态 sealed\n  保护条目 18",
+    "exit": 0,
+    "manifest_sha256": "a254d03fdd59869060b23908f767e948e24eff4a1444a34591b5a2d2f56a2d28",
+    "verdict": "ok"
+  },
+  "import_exit": 0,
+  "log_dir": "docs/evidence/gates/F064/bl01-6fc0583",
+  "log_paths": [
+    "docs/evidence/gates/F064/bl01-6fc0583/gate.log",
+    "docs/evidence/gates/F064/bl01-6fc0583/import.log",
+    "docs/evidence/gates/F064/bl01-6fc0583/all.log",
+    "docs/evidence/gates/F064/bl01-6fc0583/compat.log"
+  ],
+  "policy_version": "G-001B/1",
+  "run_id": "bl01-6fc0583",
+  "runner": "independent",
+  "runner_id": "hermes",
+  "schema": "gmgf.gate-evidence/1",
+  "summary_lines": {
+    "all": [
+      "SUMMARY suite=all pass=4301 fail=0 skip=0"
+    ],
+    "compat": [
+      "SUMMARY suite=compat pass=10 fail=0 skip=0"
+    ]
+  },
+  "task_auth": {
+    "base_commit": "f3df2f644d50d9694bfb6e29aab970b44e57d59a",
+    "guard_manifest_sha256": "4d54fb9d2d16a700c4fde8a45ab1b71a0c8fe49f2c27e1aafb0681f6a321600a",
+    "path": "docs/evidence/guard/F064-auth.json",
+    "spec_digest": "01f6b57a400a5460bcbc1a70d4083f281faa958297f1eba4d652dd1ebd6e2c9b"
+  }
+}
