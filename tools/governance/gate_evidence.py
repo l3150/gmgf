@@ -22,6 +22,9 @@
     正确做法是给该 Feature 的 task JSON 补 contract_version，不是放宽本条。
   * guard.manifest_sha256 要与当前封印一致：每次重封印都会让旧证据判无效，
     这是「受保护树一动证据即失效」排期约束的直接后果，不是回归缺陷。
+  * suites[] 记录每个套件的名/版本/结果/断言数与测试标识集合（B-L02）。标识来自门禁
+    输出里的 `TESTID <id>` 行；当前 runner 不产出标识，故 ids_sha256 诚实地写 null 并标
+    ids_unavailable=true（合同 §9），不伪造哈希。断言数与标识数分列，不得混算。
   * task_auth 为空对象表示该 Feature 未登记授权记录（fixture 场景）。「未授权不得产证据」
     属 B-L05/L06 的白名单与交付证据判据，本叶不据此判无效。
 
@@ -196,6 +199,94 @@ def step_exit(text, suite):
     return None
 
 
+def _parse_counts(line):
+    """从 SUMMARY 原文取 pass/fail/skip；取不到返回 None（不猜）。"""
+    out = {}
+    for key in ("pass", "fail", "skip"):
+        m = re.search(r"\b%s=(\d+)" % key, line)
+        out[key] = int(m.group(1)) if m else None
+    return out
+
+
+def ids_sha256(ids):
+    """测试标识集合指纹：排序去重后按行拼接再哈希（与断言数无关）。"""
+    clean = sorted({str(i).strip() for i in ids if str(i).strip()})
+    return hashlib.sha256("\n".join(clean).encode("utf-8")).hexdigest()
+
+
+def suite_records(text):
+    """suites[]：名/版本/结果/断言数 + 测试标识集合。
+
+    测试标识来源是门禁输出里的 `TESTID <id>` 行。当前 runner 不产出标识，
+    因此诚实写 null 并标 ids_unavailable（合同 §9），不伪造哈希。
+    """
+    runner = os.path.join(ROOT, "tests", "run.gd")
+    definition = None
+    if os.path.exists(runner):
+        with open(runner, "rb") as fh:
+            definition = hashlib.sha256(fh.read()).hexdigest()
+
+    # 标识归属：只认 `[suite] TESTID <id>`；没有套件前缀的标识不猜归属，单独计数。
+    attributed = {}
+    unattributed = 0
+    for line in text.splitlines():
+        m = re.match(r"^\s*\[([A-Za-z0-9_]+)\]\s*TESTID\s+(\S+)", line)
+        if m:
+            attributed.setdefault(m.group(1), []).append(m.group(2))
+            continue
+        if re.match(r"^\s*TESTID\s+(\S+)", line):
+            unattributed += 1
+
+    records = []
+    for suite in ("all", "compat"):
+        counts = {"pass": None, "fail": None, "skip": None}
+        for line in summaries(text, suite):
+            parsed = _parse_counts(line)
+            if parsed["pass"] is not None:
+                counts = parsed
+        exit_code = step_exit(text, suite)
+        assertions = None
+        if counts["pass"] is not None and counts["fail"] is not None:
+            assertions = counts["pass"] + counts["fail"]      # 断言数，与标识数分列
+        ids = attributed.get(suite, [])
+        rec = {
+            "name": suite,
+            "version": ("run.gd@" + definition[:12]) if definition else None,
+            "definition_sha256": definition,
+            "result": "pass" if (exit_code == 0 and counts["fail"] == 0) else "fail",
+            "assertions": assertions,
+            "pass": counts["pass"],
+            "fail": counts["fail"],
+            "skip": counts["skip"],
+            "test_ids": sorted(set(ids)) or None,
+            "ids_count": len(set(ids)) if ids else None,
+            "ids_sha256": ids_sha256(ids) if ids else None,
+            "ids_unavailable": not ids,
+            "unattributed_ids": unattributed,
+        }
+        records.append(rec)
+    return records
+
+
+def gates_record(records):
+    """门禁摘要：整套标识指纹 + 最小 compat 通过数；缺标识时显式 null。"""
+    all_ids = []
+    for rec in records:
+        all_ids.extend(rec.get("test_ids") or [])
+    unattributed = records[0].get("unattributed_ids") or 0 if records else 0
+    compat = [r for r in records if str(r.get("name", "")).startswith("compat")]
+    min_compat = None
+    if compat and all(isinstance(r.get("pass"), int) for r in compat):
+        min_compat = min(r["pass"] for r in compat)
+    return {
+        "ids_sha256": ids_sha256(all_ids) if all_ids else None,
+        "ids_unavailable": not all_ids,
+        "min_compat": min_compat,
+        "unattributed_ids": unattributed,
+        "suites": [r.get("name") for r in records],
+    }
+
+
 def guard_state():
     p = subprocess.run([sys.executable, CHECKER, "verify", "--require-sealed", "--repo", ROOT],
                        cwd=ROOT, capture_output=True, text=True)
@@ -259,7 +350,7 @@ def candidate_problems(cand):
     return problems
 
 
-CHECKER_VERSION = "G-001C/1"
+CHECKER_VERSION = "G-001C/2"
 _HEX40 = re.compile(r"^[0-9a-f]{40}$")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _FEATURE_ID = re.compile(r"^F[0-9]{3}$")
@@ -332,6 +423,70 @@ def evidence_shape_problems(ev, evidence_path):
             if cur and got != cur:
                 problems.append("guard.manifest_sha256 与当前封印不一致（证据来自别的封印）")
 
+    suites = ev.get("suites")
+    if not isinstance(suites, list) or not suites:
+        problems.append("suites 必须是非空数组（跑了哪些套件必须自证）")
+    else:
+        for i, rec in enumerate(suites):
+            tag = "suites[%d]" % i
+            if not isinstance(rec, dict):
+                problems.append("%s 不是对象" % tag)
+                continue
+            if not isinstance(rec.get("name"), str) or not rec.get("name"):
+                problems.append("%s.name 缺失" % tag)
+            if rec.get("result") not in ("pass", "fail"):
+                problems.append("%s.result=%r 不是 pass/fail" % (tag, rec.get("result")))
+            if not isinstance(rec.get("assertions"), int) or isinstance(rec.get("assertions"), bool):
+                problems.append("%s.assertions 必须是整数（断言数，不得用标识数代替）" % tag)
+            if not isinstance(rec.get("version"), str) or not rec.get("version"):
+                problems.append("%s.version 缺失" % tag)
+            if not (isinstance(rec.get("definition_sha256"), str)
+                    and _HEX64.match(rec["definition_sha256"])):
+                problems.append("%s.definition_sha256 不是 64 位十六进制串" % tag)
+            got = rec.get("ids_sha256")
+            if got is None:
+                if rec.get("ids_unavailable") is not True:
+                    problems.append("%s 无 ids_sha256 时必须标 ids_unavailable=true" % tag)
+                if rec.get("test_ids") not in (None, []):
+                    problems.append("%s 无 ids_sha256 却带 test_ids" % tag)
+            elif not (isinstance(got, str) and _HEX64.match(got)):
+                problems.append("%s.ids_sha256 不是 64 位十六进制串：%r" % (tag, got))
+            elif rec.get("ids_unavailable") is not False:
+                problems.append("%s 有 ids_sha256 却标 ids_unavailable" % tag)
+            if got is not None:
+                want = ids_sha256(rec.get("test_ids") or [])
+                if want != got:
+                    problems.append("%s.ids_sha256 与 test_ids 复算不一致" % tag)
+                if rec.get("ids_count") != len(set(rec.get("test_ids") or [])):
+                    problems.append("%s.ids_count 与 test_ids 个数不一致" % tag)
+                if rec.get("assertions") is not None and rec.get("ids_count") is not None \
+                        and rec.get("assertions") == rec.get("ids_count") and rec.get("assertions") != 0:
+                    problems.append("%s 断言数等于标识数，疑似混算（合同 §8 负例）" % tag)
+
+    gates = ev.get("gates")
+    if not isinstance(gates, dict):
+        problems.append("gates 必须是对象")
+    else:
+        gid = gates.get("ids_sha256")
+        if gid is None:
+            if gates.get("ids_unavailable") is not True:
+                problems.append("gates 无 ids_sha256 时必须标 ids_unavailable=true")
+        elif not (isinstance(gid, str) and _HEX64.match(gid)):
+            problems.append("gates.ids_sha256 不是 64 位十六进制串：%r" % (gid,))
+        else:
+            flat = []
+            for rec in suites or []:
+                if isinstance(rec, dict):
+                    flat.extend(rec.get("test_ids") or [])
+            if ids_sha256(flat) != gid:
+                problems.append("gates.ids_sha256 与各套件标识复算不一致")
+        if not (gates.get("min_compat") is None or isinstance(gates.get("min_compat"), int)):
+            problems.append("gates.min_compat 必须是整数或 null")
+        if not isinstance(gates.get("unattributed_ids"), int):
+            problems.append("gates.unattributed_ids 必须是整数（未归属标识要明写，不许静默丢弃）")
+        if not isinstance(gates.get("suites"), list) or not gates.get("suites"):
+            problems.append("gates.suites 必须是非空套件名数组")
+
     cand = ev.get("candidate") or {}
     for key in ("commit", "tree"):
         if not (isinstance(cand.get(key), str) and _HEX40.match(cand[key])):
@@ -343,7 +498,7 @@ REQUIRED_EVIDENCE_KEYS = (
     "schema", "feature", "run_id", "candidate", "guard", "task_auth",
     "import_exit", "all_exit", "compat_exit", "gate_exit", "content_changed_during_run",
     "content_digest_before", "content_digest_after", "summary_lines",
-    "at", "engine", "policy_version", "checker_version",
+    "at", "engine", "policy_version", "checker_version", "suites", "gates",
 )
 EXPECTED_SCHEMA = "gmgf.gate-evidence/1"
 
@@ -485,6 +640,8 @@ def cmd_produce(args):
     g = guard_state()
     try:
         rc, text, combined = run_gate(out_dir)
+        suites = suite_records(text)
+        gates = gates_record(suites)
         after = content_digest()
         split_logs(text, out_dir)
     except OSError as exc:
@@ -508,6 +665,8 @@ def cmd_produce(args):
         "all_exit": step_exit(text, "all"),
         "compat_exit": step_exit(text, "compat"),
         "summary_lines": {"all": summaries(text, "all"), "compat": summaries(text, "compat")},
+        "suites": suites,
+        "gates": gates,
         "policy_version": pol.get("rule_version"),
         "checker_version": CHECKER_VERSION,
         "engine": engine_version(),

@@ -396,6 +396,75 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         self.assertIn("任务文件不存在", out)
 
+    # --- B-L02: suites[] 与 gates.ids_sha256 ---
+
+    def test_suites_recorded_with_counts_and_definition_digest(self):
+        import hashlib
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "su1")
+        self.assertEqual(rc, 0, out)
+        ev = json.loads((self.f.root / "docs/evidence/gates/F001/su1/evidence.json")
+                        .read_text(encoding="utf-8"))
+        suites = ev["suites"]
+        self.assertEqual([s["name"] for s in suites], ["all", "compat"])
+        self.assertEqual([s["assertions"] for s in suites], [40, 10])
+        self.assertEqual([s["result"] for s in suites], ["pass", "pass"])
+        want = hashlib.sha256((self.f.root / "tests/run.gd").read_bytes()).hexdigest()
+        for rec in suites:
+            self.assertEqual(rec["definition_sha256"], want)
+            self.assertTrue(rec["version"].startswith("run.gd@"))
+            self.assertIsNone(rec["ids_sha256"])
+            self.assertTrue(rec["ids_unavailable"])
+        self.assertIsNone(ev["gates"]["ids_sha256"])
+        self.assertTrue(ev["gates"]["ids_unavailable"])
+        self.assertEqual(ev["gates"]["min_compat"], 10)
+        self.assertEqual(ev["gates"]["suites"], ["all", "compat"])
+
+    def test_ids_digest_from_testid_lines_is_sorted_and_deduped(self):
+        sys.path.insert(0, str(REPO / "tools" / "governance"))
+        import gate_evidence as ge
+        text = ("[all] exit=0 SUMMARY suite=all pass=3 fail=0 skip=0\n"
+                "[all] TESTID NT-34\n[all] TESTID NT-33\n[all] TESTID NT-33\n"
+                "TESTID NT-99\n"
+                "[compat] exit=0 SUMMARY suite=compat pass=10 fail=0 skip=0\n")
+        suites = ge.suite_records(text)
+        want = ge.ids_sha256(["NT-33", "NT-34"])
+        self.assertEqual(suites[0]["ids_sha256"], want)
+        self.assertEqual(suites[0]["ids_count"], 2)
+        self.assertEqual(suites[0]["assertions"], 3)          # 断言数独立于标识数
+        self.assertFalse(suites[0]["ids_unavailable"])
+        self.assertTrue(suites[1]["ids_unavailable"])
+        g = ge.gates_record(suites)
+        self.assertEqual(g["ids_sha256"], want)
+        self.assertEqual(g["unattributed_ids"], 1)        # 无套件前缀的标识只计数，不猜归属
+
+    def test_check_rejects_fake_or_inconsistent_ids_digest(self):
+        self.f.produce("--feature", "F001", "--run-id", "su2")
+        bad = [
+            lambda ev: ev["suites"][0].__setitem__("ids_sha256", "a" * 64),
+            lambda ev: ev["suites"][0].update({"ids_sha256": None, "ids_unavailable": False}),
+            lambda ev: (ev["suites"][0].update({"ids_sha256": "b" * 64, "ids_unavailable": False,
+                                                "test_ids": ["NT-1"], "ids_count": 1,
+                                                "assertions": 1})),
+        ]
+        for i, mut in enumerate(bad):
+            run_id = "bad%d" % i
+            self.f.produce("--feature", "F001", "--run-id", run_id)
+            path = self._rewrite(run_id, mut)
+            rc, out = self.f.check(path)
+            self.assertEqual(rc, 2, "%d 号变形被放行：%s" % (i, out))
+
+    def test_check_requires_suites_and_gates(self):
+        for i, key in enumerate(("suites", "gates")):
+            run_id = "miss%d" % i
+            self.f.produce("--feature", "F001", "--run-id", run_id)
+            path = self._rewrite(run_id, lambda ev, k=key: ev.pop(k))
+            rc, out = self.f.check(path)
+            self.assertEqual(rc, 2, "%s 缺键被放行" % key)
+        self.f.produce("--feature", "F001", "--run-id", "empty")
+        path = self._rewrite("empty", lambda ev: ev.__setitem__("suites", []))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+
     def test_legacy_evidence_without_candidate_is_marked_not_backfilled(self):
         legacy = self.f.root / "docs/evidence/gates/F001/old/evidence.json"
         legacy.parent.mkdir(parents=True, exist_ok=True)
