@@ -281,7 +281,7 @@ def evidence_shape_problems(ev, evidence_path):
         problems.append("feature=%r 与证据所在目录 %r 不一致" % (feature, gates_dir))
 
     run_id = ev.get("run_id")
-    if not isinstance(run_id, str) or not _RUN_ID.match(run_id):
+    if not isinstance(run_id, str) or not _RUN_ID.match(run_id) or run_id in (".", ".."):
         problems.append("run_id 非法：%r" % (run_id,))
     elif run_dir != run_id:
         problems.append("run_id=%r 与所在目录 %r 不一致" % (run_id, run_dir))
@@ -454,15 +454,29 @@ def cmd_check(args):
 
 
 def cmd_produce(args):
+    """产出证据。feature/run_id 先过格式关：拼路径之前就要保证落在 docs/evidence/gates 下。"""
+    feature = args.feature
+    if not isinstance(feature, str) or not _FEATURE_ID.match(feature):
+        sys.stderr.write("FAIL feature 必须是 F### 形态的编号：%r\n" % (feature,))
+        return E_USAGE
+    if not os.path.exists(_task_path(feature)):
+        sys.stderr.write("FAIL feature 的任务文件不存在，不得为不存在的 Feature 产证据：%s\n"
+                         % os.path.relpath(_task_path(feature), ROOT).replace("\\", "/"))
+        return E_USAGE
+    if not isinstance(args.run_id, str) or not _RUN_ID.match(args.run_id) \
+            or args.run_id in (".", ".."):
+        sys.stderr.write("FAIL run_id 只允许字母数字与 ._- ：%r\n" % (args.run_id,))
+        return E_USAGE
+
     pol = policy()
     run_id = args.run_id
-    out_dir = os.path.join(GATES, args.feature, run_id)
+    out_dir = os.path.join(GATES, feature, run_id)
     ev_path = os.path.join(out_dir, "evidence.json")
     if os.path.exists(ev_path) and not args.force:
         sys.stderr.write("FAIL run_id 已存在证据：%s（不同运行必须用不同 run_id）\n" % ev_path)
         sys.exit(E_DUP)
 
-    cand = candidate_state(args.feature)
+    cand = candidate_state(feature)
     bad = candidate_problems(cand)
     if bad:
         sys.stderr.write("FAIL 候选字段不可用，证据无法为候选作证：%s\n" % "；".join(bad))
@@ -479,7 +493,7 @@ def cmd_produce(args):
 
     ev = {
         "schema": SCHEMA,
-        "feature": args.feature,
+        "feature": feature,
         "run_id": run_id,
         "runner": "independent",
         "runner_id": args.runner_id,
@@ -503,7 +517,7 @@ def cmd_produce(args):
                       for p in (combined, os.path.join(out_dir, "import.log"),
                                 os.path.join(out_dir, "all.log"), os.path.join(out_dir, "compat.log"))],
         "guard": g,
-        "task_auth": _task_auth(args.feature),
+        "task_auth": _task_auth(feature),
     }
 
     # 证据必须真的写下去，否则不算通过

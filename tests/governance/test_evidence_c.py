@@ -378,6 +378,24 @@ class EvidenceTest(unittest.TestCase):
             rc, out = self.f.check(path)
             self.assertEqual(rc, 2, "%s=%r 被放行：%s" % (key, value, out))
 
+    def test_produce_rejects_feature_outside_naming_scheme(self):
+        for feature in ("../../tmp/x", "C:/dsh/gmgf/docs/features/F001", "\\\\srv\\share\\x",
+                        "F001/../F002", ""):
+            rc, out = self.f.produce("--feature", feature, "--run-id", "bad1")
+            self.assertEqual(rc, 2, "%r 被放行：%s" % (feature, out))
+        self.assertFalse((self.f.root / "docs/evidence/gates").joinpath("..").resolve()
+                         .joinpath("tmp").exists())
+
+    def test_produce_rejects_run_id_with_path_parts(self):
+        for run_id in ("../escape", "a/b", "..", "."):
+            rc, out = self.f.produce("--feature", "F001", "--run-id", run_id)
+            self.assertEqual(rc, 2, "%r 被放行：%s" % (run_id, out))
+
+    def test_produce_rejects_unknown_feature(self):
+        rc, out = self.f.produce("--feature", "F999", "--run-id", "n1")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("任务文件不存在", out)
+
     def test_legacy_evidence_without_candidate_is_marked_not_backfilled(self):
         legacy = self.f.root / "docs/evidence/gates/F001/old/evidence.json"
         legacy.parent.mkdir(parents=True, exist_ok=True)
