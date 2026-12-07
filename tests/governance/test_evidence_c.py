@@ -312,6 +312,47 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         self.assertIn("≠", out)
 
+    def test_value_level_fail_open_closed(self):
+        cases = [("feature", None), ("feature", ""), ("feature", "F999"), ("feature", ["F064"]),
+                 ("gate_exit", 9)]
+        for i, (key, value) in enumerate(cases):
+            run_id = "v%d" % i
+            self.f.produce("--feature", "F001", "--run-id", run_id)
+            path = self._rewrite(run_id, lambda ev, k=key, v=value: ev.__setitem__(k, v))
+            rc, out = self.f.check(path)
+            self.assertEqual(rc, 2, "%s=%r 被放行：%s" % (key, value, out))
+
+    def test_unknown_feature_cannot_skip_contract_check(self):
+        self.f.produce("--feature", "F001", "--run-id", "u1")
+        def mut(ev):
+            ev["feature"] = "F999"
+            ev["candidate"]["contract_version"] = "BOGUS-9.9"
+        path = self._rewrite("u1", mut)
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("任务文件不存在", out)
+
+    def test_missing_dirty_key_is_rejected(self):
+        self.f.produce("--feature", "F001", "--run-id", "k1")
+        path = self._rewrite("k1", lambda ev: ev["candidate"].pop("dirty", None))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("dirty 缺失", out)
+
+    def test_non_hex_digest_is_rejected(self):
+        self.f.produce("--feature", "F001", "--run-id", "h1")
+        path = self._rewrite("h1", lambda ev: ev.__setitem__("content_digest_before", "z" * 64))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("十六进制", out)
+
+    def test_run_id_must_match_directory(self):
+        self.f.produce("--feature", "F001", "--run-id", "r1")
+        path = self._rewrite("r1", lambda ev: ev.__setitem__("run_id", "other"))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("不一致", out)
+
     def test_legacy_evidence_without_candidate_is_marked_not_backfilled(self):
         legacy = self.f.root / "docs/evidence/gates/F001/old/evidence.json"
         legacy.parent.mkdir(parents=True, exist_ok=True)

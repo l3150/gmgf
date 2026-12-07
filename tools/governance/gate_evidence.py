@@ -31,6 +31,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -247,12 +248,16 @@ def candidate_problems(cand):
     for key in ("commit", "tree", "contract_version"):
         if not (cand or {}).get(key):
             problems.append("candidate.%s 缺失" % key)
+    if "dirty" not in (cand or {}):
+        problems.append("candidate.dirty 缺失（脏树状态必须自证，不许省略）")
+    elif not isinstance(cand.get("dirty"), list):
+        problems.append("candidate.dirty 不是数组：%r" % (cand.get("dirty"),))
     return problems
 
 
 REQUIRED_EVIDENCE_KEYS = (
     "schema", "feature", "run_id", "candidate", "guard", "task_auth",
-    "import_exit", "all_exit", "compat_exit", "content_changed_during_run",
+    "import_exit", "all_exit", "compat_exit", "gate_exit", "content_changed_during_run",
     "content_digest_before", "content_digest_after", "summary_lines",
     "at", "engine", "policy_version", "checker_version",
 )
@@ -307,24 +312,37 @@ def cmd_check(args):
         if git("merge-base", "--is-ancestor", str(cand["commit"]), "HEAD", check=False)[0] != 0:
             problems.append("candidate.commit 不是当前 HEAD 的祖先：%s" % cand["commit"])
 
-    task_path = _task_path(ev.get("feature")) if ev.get("feature") else None
-    if task_path and os.path.exists(task_path):
-        want = (load(task_path) or {}).get("contract_version")
-        if want and cand.get("contract_version") != want:
-            problems.append("candidate.contract_version=%s 与合同 %s 不一致"
-                            % (cand.get("contract_version"), want))
+    feature = ev.get("feature")
+    if not isinstance(feature, str) or not feature.strip():
+        problems.append("feature 缺失或不是非空字符串：%r" % (feature,))
+    else:
+        run_dir = os.path.basename(os.path.dirname(os.path.abspath(args.evidence)))
+        if run_dir and ev.get("run_id") != run_dir:
+            problems.append("run_id=%r 与所在目录 %r 不一致" % (ev.get("run_id"), run_dir))
+        task_path = _task_path(feature)
+        if not os.path.exists(task_path):
+            problems.append("feature 的任务文件不存在：%s（不存在的 Feature 不得跳过校验）"
+                            % os.path.relpath(task_path, ROOT).replace("\\", "/"))
+        else:
+            want = (load(task_path) or {}).get("contract_version")
+            if not want:
+                problems.append("任务文件未登记 contract_version：%s"
+                                % os.path.relpath(task_path, ROOT).replace("\\", "/"))
+            elif cand.get("contract_version") != want:
+                problems.append("candidate.contract_version=%s 与合同 %s 不一致"
+                                % (cand.get("contract_version"), want))
 
     if "content_changed_during_run" in ev and ev["content_changed_during_run"] is not False:
         problems.append("运行期间内容指纹发生变化（content_changed_during_run=%r）"
                         % (ev["content_changed_during_run"],))
-    for key in ("import_exit", "all_exit", "compat_exit"):
+    for key in ("import_exit", "all_exit", "compat_exit", "gate_exit"):
         if key in ev:
             val = ev[key]
             if isinstance(val, bool) or not isinstance(val, int) or val != 0:
                 problems.append("%s=%r 非零或非整数" % (key, val))
     for key in ("content_digest_before", "content_digest_after"):
-        if key in ev and not (isinstance(ev[key], str) and len(ev[key]) == 64):
-            problems.append("%s 不是 64 位十六进制串：%r" % (key, ev[key]))
+        if key in ev and not (isinstance(ev[key], str) and re.fullmatch(r"[0-9a-f]{64}", ev[key])):
+            problems.append("%s 不是 64 位小写十六进制串：%r" % (key, ev[key]))
     if ("content_digest_before" in ev and "content_digest_after" in ev
             and ev["content_digest_before"] != ev["content_digest_after"]):
         problems.append("content_digest_before ≠ content_digest_after")
