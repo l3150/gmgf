@@ -2,7 +2,7 @@
   "manifest_sha256": "07cb9a5ae75f3d1a80ea4634185efe96e2df8057b60f6af54bb78ec16db10dee",
   "note": "封印（seal）前不得作为可信依据",
   "schema": "gmgf.guard-trusted/1",
-  "sealed_at": null,
-  "sealed_by": null,
-  "trusted_governance_commit": null
+  "sealed_at": "2026-12-07T18:07:18Z",
+  "sealed_by": "hermes",
+  "trusted_governance_commit": "c4c840f42904b9ff313bf89af3d513d2ca10eef9"
 }
