@@ -20,6 +20,10 @@
     candidate.dirty 里（produce 不阻断，check 判无效——脏树时证据所绑提交≠被测内容）。
   * 迁移口径：F001–F063 的 task JSON 未登记 contract_version，直接 produce 会判 2；
     正确做法是给该 Feature 的 task JSON 补 contract_version，不是放宽本条。
+  * guard.manifest_sha256 要与当前封印一致：每次重封印都会让旧证据判无效，
+    这是「受保护树一动证据即失效」排期约束的直接后果，不是回归缺陷。
+  * task_auth 为空对象表示该 Feature 未登记授权记录（fixture 场景）。「未授权不得产证据」
+    属 B-L05/L06 的白名单与交付证据判据，本叶不据此判无效。
 
 用法
   python tools/governance/gate_evidence.py produce --feature F061 --runner-id reviewer
@@ -255,6 +259,86 @@ def candidate_problems(cand):
     return problems
 
 
+CHECKER_VERSION = "G-001C/1"
+_HEX40 = re.compile(r"^[0-9a-f]{40}$")
+_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_FEATURE_ID = re.compile(r"^F[0-9]{3}$")
+_RUN_ID = re.compile(r"^[A-Za-z0-9._-]+$")
+_AT_UTC = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+_ENGINE = re.compile(r"^[0-9]+\.[0-9]+")
+
+
+def evidence_shape_problems(ev, evidence_path):
+    """形状与可交叉校验项：每一项都要能对上权威来源，缺一项即无效。"""
+    problems = []
+    run_dir = os.path.basename(os.path.dirname(os.path.abspath(evidence_path)))
+    gates_dir = os.path.basename(os.path.dirname(os.path.dirname(os.path.abspath(evidence_path))))
+
+    feature = ev.get("feature")
+    if not isinstance(feature, str) or not _FEATURE_ID.match(feature):
+        problems.append("feature 不是 F000 形态的编号：%r" % (feature,))
+    elif gates_dir != feature:
+        problems.append("feature=%r 与证据所在目录 %r 不一致" % (feature, gates_dir))
+
+    run_id = ev.get("run_id")
+    if not isinstance(run_id, str) or not _RUN_ID.match(run_id):
+        problems.append("run_id 非法：%r" % (run_id,))
+    elif run_dir != run_id:
+        problems.append("run_id=%r 与所在目录 %r 不一致" % (run_id, run_dir))
+
+    for key in ("content_digest_before", "content_digest_after"):
+        if key in ev and not (isinstance(ev[key], str) and _HEX64.match(ev[key])):
+            problems.append("%s 不是 64 位小写十六进制串：%r" % (key, ev[key]))
+
+    at = ev.get("at")
+    if not isinstance(at, str) or not _AT_UTC.match(at):
+        problems.append("at 不是 UTC 秒级时刻（YYYY-MM-DDTHH:MM:SSZ）：%r" % (at,))
+
+    eng = ev.get("engine")
+    if not isinstance(eng, str) or not _ENGINE.match(eng):
+        problems.append("engine 不是版本串：%r" % (eng,))
+
+    want_policy = (policy() or {}).get("rule_version")
+    if ev.get("policy_version") != want_policy:
+        problems.append("policy_version=%r 与当前 policy.rule_version=%r 不一致"
+                        % (ev.get("policy_version"), want_policy))
+    if ev.get("checker_version") != CHECKER_VERSION:
+        problems.append("checker_version=%r 不是 %s" % (ev.get("checker_version"), CHECKER_VERSION))
+
+    auth = ev.get("task_auth")
+    if not isinstance(auth, dict):
+        problems.append("task_auth 不是对象")
+    elif auth.get("path"):          # path=None = 未登记授权（fixture 场景），见模块说明
+
+        if not (isinstance(auth.get("base_commit"), str) and _HEX40.match(auth["base_commit"])):
+            problems.append("task_auth.base_commit 不是 40 位提交号：%r" % (auth.get("base_commit"),))
+        if not (isinstance(auth.get("guard_manifest_sha256"), str)
+                and _HEX64.match(auth["guard_manifest_sha256"])):
+            problems.append("task_auth.guard_manifest_sha256 不是 64 位十六进制串")
+        if not (isinstance(auth.get("path"), str) and auth["path"]):
+            problems.append("task_auth.path 缺失")
+
+    guard = ev.get("guard")
+    if isinstance(guard, dict):
+        if guard.get("exit") != 0:
+            problems.append("guard.exit=%r 非零" % (guard.get("exit"),))
+        if guard.get("verdict") != "ok":
+            problems.append("guard.verdict=%r 不是 ok" % (guard.get("verdict"),))
+        got = guard.get("manifest_sha256")
+        if not (isinstance(got, str) and _HEX64.match(got)):
+            problems.append("guard.manifest_sha256 缺失或非 64 位十六进制串：%r" % (got,))
+        else:
+            cur = (load(TRUSTED, {}) or {}).get("manifest_sha256")
+            if cur and got != cur:
+                problems.append("guard.manifest_sha256 与当前封印不一致（证据来自别的封印）")
+
+    cand = ev.get("candidate") or {}
+    for key in ("commit", "tree"):
+        if not (isinstance(cand.get(key), str) and _HEX40.match(cand[key])):
+            problems.append("candidate.%s 不是 40 位提交/树对象号：%r" % (key, cand.get(key)))
+    return problems
+
+
 REQUIRED_EVIDENCE_KEYS = (
     "schema", "feature", "run_id", "candidate", "guard", "task_auth",
     "import_exit", "all_exit", "compat_exit", "gate_exit", "content_changed_during_run",
@@ -313,12 +397,7 @@ def cmd_check(args):
             problems.append("candidate.commit 不是当前 HEAD 的祖先：%s" % cand["commit"])
 
     feature = ev.get("feature")
-    if not isinstance(feature, str) or not feature.strip():
-        problems.append("feature 缺失或不是非空字符串：%r" % (feature,))
-    else:
-        run_dir = os.path.basename(os.path.dirname(os.path.abspath(args.evidence)))
-        if run_dir and ev.get("run_id") != run_dir:
-            problems.append("run_id=%r 与所在目录 %r 不一致" % (ev.get("run_id"), run_dir))
+    if isinstance(feature, str) and _FEATURE_ID.match(feature):
         task_path = _task_path(feature)
         if not os.path.exists(task_path):
             problems.append("feature 的任务文件不存在：%s（不存在的 Feature 不得跳过校验）"
@@ -332,6 +411,8 @@ def cmd_check(args):
                 problems.append("candidate.contract_version=%s 与合同 %s 不一致"
                                 % (cand.get("contract_version"), want))
 
+    problems.extend(evidence_shape_problems(ev, args.evidence))
+
     if "content_changed_during_run" in ev and ev["content_changed_during_run"] is not False:
         problems.append("运行期间内容指纹发生变化（content_changed_during_run=%r）"
                         % (ev["content_changed_during_run"],))
@@ -340,9 +421,6 @@ def cmd_check(args):
             val = ev[key]
             if isinstance(val, bool) or not isinstance(val, int) or val != 0:
                 problems.append("%s=%r 非零或非整数" % (key, val))
-    for key in ("content_digest_before", "content_digest_after"):
-        if key in ev and not (isinstance(ev[key], str) and re.fullmatch(r"[0-9a-f]{64}", ev[key])):
-            problems.append("%s 不是 64 位小写十六进制串：%r" % (key, ev[key]))
     if ("content_digest_before" in ev and "content_digest_after" in ev
             and ev["content_digest_before"] != ev["content_digest_after"]):
         problems.append("content_digest_before ≠ content_digest_after")
@@ -417,7 +495,7 @@ def cmd_produce(args):
         "compat_exit": step_exit(text, "compat"),
         "summary_lines": {"all": summaries(text, "all"), "compat": summaries(text, "compat")},
         "policy_version": pol.get("rule_version"),
-        "checker_version": "G-001C/1",
+        "checker_version": CHECKER_VERSION,
         "engine": engine_version(),
         "commands": ["bash tools/gate.sh"],
         "log_dir": os.path.relpath(out_dir, ROOT).replace("\\", "/"),

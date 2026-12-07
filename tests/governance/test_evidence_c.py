@@ -353,6 +353,31 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         self.assertIn("不一致", out)
 
+    def test_short_and_symbolic_commit_forms_rejected(self):
+        for i, value in enumerate(("0e05ca0", "HEAD", "HEAD~1")):
+            run_id = "s%d" % i
+            self.f.produce("--feature", "F001", "--run-id", run_id)
+            path = self._rewrite(run_id, lambda ev, v=value: ev["candidate"].__setitem__("commit", v))
+            rc, out = self.f.check(path)
+            self.assertEqual(rc, 2, "%r 被放行：%s" % (value, out))
+
+    def test_guard_manifest_must_match_current_seal(self):
+        self.f.produce("--feature", "F001", "--run-id", "g1")
+        path = self._rewrite("g1", lambda ev: ev["guard"].__setitem__("manifest_sha256", "a" * 64))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("封印", out)
+
+    def test_shape_fields_checked(self):
+        cases = [("at", "2026-12-07 15:04:31"), ("policy_version", "G-999/9"),
+                 ("checker_version", "G-000A/1"), ("engine", ""), ("engine", 4.5)]
+        for i, (key, value) in enumerate(cases):
+            run_id = "p%d" % i
+            self.f.produce("--feature", "F001", "--run-id", run_id)
+            path = self._rewrite(run_id, lambda ev, k=key, v=value: ev.__setitem__(k, v))
+            rc, out = self.f.check(path)
+            self.assertEqual(rc, 2, "%s=%r 被放行：%s" % (key, value, out))
+
     def test_legacy_evidence_without_candidate_is_marked_not_backfilled(self):
         legacy = self.f.root / "docs/evidence/gates/F001/old/evidence.json"
         legacy.parent.mkdir(parents=True, exist_ok=True)
