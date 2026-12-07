@@ -1,0 +1,96 @@
+{
+  "all_exit": 0,
+  "at": "2026-12-07T16:52:15Z",
+  "candidate": {
+    "commit": "e2faed9fa30dafd19265f86f7e9b5bef05aca2c8",
+    "contract_source": "docs/features/F064.json",
+    "contract_version": "PLAN-1.1",
+    "dirty": [],
+    "tree": "06981a5185e0c84da3ce91fef41b3b59f311f0a3"
+  },
+  "candidate_content_digest": "77d2370f7e57b9a352f677a654213595b4c2b2bf9a533ad884152740f2fc71a3",
+  "checker_version": "G-001C/2",
+  "commands": [
+    "bash tools/gate.sh"
+  ],
+  "compat_exit": 0,
+  "content_changed_during_run": false,
+  "content_digest_after": "77d2370f7e57b9a352f677a654213595b4c2b2bf9a533ad884152740f2fc71a3",
+  "content_digest_before": "77d2370f7e57b9a352f677a654213595b4c2b2bf9a533ad884152740f2fc71a3",
+  "engine": "4.5.stable.official.876b29033",
+  "feature": "F064",
+  "gate_exit": 0,
+  "gates": {
+    "ids_sha256": null,
+    "ids_unavailable": true,
+    "min_compat": 10,
+    "suites": [
+      "all",
+      "compat"
+    ],
+    "unattributed_ids": 0
+  },
+  "guard": {
+    "detail": "GUARD verify OK\n  仓库 C:\\dsh\\gmgf\n  可信状态 sealed\n  保护条目 18",
+    "exit": 0,
+    "manifest_sha256": "12acb346d7180e2580e2f3d1bdb6ac545d1edd389fc81760ad171de6aaf0a0c5",
+    "verdict": "ok"
+  },
+  "import_exit": 0,
+  "log_dir": "docs/evidence/gates/F064/bl02-r2-e2faed9",
+  "log_paths": [
+    "docs/evidence/gates/F064/bl02-r2-e2faed9/gate.log",
+    "docs/evidence/gates/F064/bl02-r2-e2faed9/import.log",
+    "docs/evidence/gates/F064/bl02-r2-e2faed9/all.log",
+    "docs/evidence/gates/F064/bl02-r2-e2faed9/compat.log"
+  ],
+  "policy_version": "G-001B/1",
+  "run_id": "bl02-r2-e2faed9",
+  "runner": "independent",
+  "runner_id": "hermes",
+  "schema": "gmgf.gate-evidence/1",
+  "suites": [
+    {
+      "assertions": 4301,
+      "definition_sha256": "05d36d64b9146f05937c687b78a28eaeb09a52a23bfd64250c12ea5706d10c1e",
+      "fail": 0,
+      "ids_count": null,
+      "ids_sha256": null,
+      "ids_unavailable": true,
+      "name": "all",
+      "pass": 4301,
+      "result": "pass",
+      "skip": 0,
+      "test_ids": null,
+      "version": "run.gd@05d36d64b914"
+    },
+    {
+      "assertions": 10,
+      "definition_sha256": "05d36d64b9146f05937c687b78a28eaeb09a52a23bfd64250c12ea5706d10c1e",
+      "fail": 0,
+      "ids_count": null,
+      "ids_sha256": null,
+      "ids_unavailable": true,
+      "name": "compat",
+      "pass": 10,
+      "result": "pass",
+      "skip": 0,
+      "test_ids": null,
+      "version": "run.gd@05d36d64b914"
+    }
+  ],
+  "summary_lines": {
+    "all": [
+      "SUMMARY suite=all pass=4301 fail=0 skip=0"
+    ],
+    "compat": [
+      "SUMMARY suite=compat pass=10 fail=0 skip=0"
+    ]
+  },
+  "task_auth": {
+    "base_commit": "f3df2f644d50d9694bfb6e29aab970b44e57d59a",
+    "guard_manifest_sha256": "4d54fb9d2d16a700c4fde8a45ab1b71a0c8fe49f2c27e1aafb0681f6a321600a",
+    "path": "docs/evidence/guard/F064-auth.json",
+    "spec_digest": "01f6b57a400a5460bcbc1a70d4083f281faa958297f1eba4d652dd1ebd6e2c9b"
+  }
+}
