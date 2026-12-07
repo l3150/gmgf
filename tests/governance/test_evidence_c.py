@@ -222,6 +222,67 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(rc, 0, out)
         ev = self.f.evidence("F001", "c3")
         self.assertIn("addons/gmgf/core/thing.gd", ev["candidate"]["dirty"])
+        rc, out = self.f.check(self.f.root / "docs/evidence/gates/F001/c3/evidence.json")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("未提交改动", out)
+
+    def _rewrite(self, run_id, mutator):
+        path = self.f.root / ("docs/evidence/gates/F001/%s/evidence.json" % run_id)
+        ev = json.loads(path.read_text(encoding="utf-8"))
+        mutator(ev)
+        path.write_text(json.dumps(ev, ensure_ascii=False, indent=2), encoding="utf-8")
+        return path
+
+    def test_empty_candidate_container_is_invalid_not_legacy(self):
+        self.f.produce("--feature", "F001", "--run-id", "e1")
+        path = self._rewrite("e1", lambda ev: ev.__setitem__("candidate", {}))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("禁止回落豁免", out)
+
+    def test_null_candidate_is_invalid_not_legacy(self):
+        self.f.produce("--feature", "F001", "--run-id", "e2")
+        path = self._rewrite("e2", lambda ev: ev.__setitem__("candidate", None))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+
+    def test_missing_evidence_file_fails(self):
+        rc, out = self.f.check(self.f.root / "docs/evidence/gates/F001/none/evidence.json")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("不存在", out)
+
+    def test_nonzero_suite_exit_invalidates(self):
+        self.f.produce("--feature", "F001", "--run-id", "e3")
+        path = self._rewrite("e3", lambda ev: ev.__setitem__("all_exit", 1))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("all_exit=1", out)
+
+    def test_content_changed_during_run_invalidates(self):
+        self.f.produce("--feature", "F001", "--run-id", "e4")
+        path = self._rewrite("e4", lambda ev: ev.__setitem__("content_changed_during_run", True))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("content_changed_during_run", out)
+
+    def test_contract_version_mismatch_invalidates(self):
+        self.f.produce("--feature", "F001", "--run-id", "e5")
+        path = self._rewrite("e5", lambda ev: ev["candidate"].__setitem__("contract_version", "PLAN-0.9"))
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("PLAN-0.9", out)
+
+    def test_commit_outside_history_invalidates(self):
+        self.f.produce("--feature", "F001", "--run-id", "e6")
+        tree = self.f.git("rev-parse", "HEAD^{tree}").strip()
+        dangling = self.f.git("-c", "user.name=t", "-c", "user.email=t@t",
+                             "commit-tree", tree, "-m", "dangling").strip()
+        def mut(ev):
+            ev["candidate"]["commit"] = dangling
+        path = self._rewrite("e6", mut)
+        rc, out = self.f.check(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("不是当前 HEAD 的祖先", out)
 
     def test_legacy_evidence_without_candidate_is_marked_not_backfilled(self):
         legacy = self.f.root / "docs/evidence/gates/F001/old/evidence.json"

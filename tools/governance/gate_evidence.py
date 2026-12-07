@@ -9,6 +9,7 @@
   check    校验证据的候选绑定字段（candidate.commit / candidate.tree /
            candidate.contract_version）。缺任一即证据无效；F001–F063 的历史证据没有这些
            字段，按 historical_legacy 标记，禁止回填伪造。
+           （B-L01 起 --help 由 produce/compare 变为 produce/compare/check，本合同授权改动。）
 
 硬规则
   * 每次运行唯一 run_id；同一 run_id 不允许覆盖（除非显式 --force）。
@@ -16,7 +17,9 @@
   * 证据落盘失败 → 退出 4（「测试通过但没证据」不算通过）。
   * 证据里不写结论性数字，pass/fail/skip 由消费方从 SUMMARY 原文解析。
   * 证据必须绑定已提交候选：HEAD 与 tree 写入 candidate；未提交改动如实登记在
-    candidate.dirty 里（不隐藏、不阻断——内容指纹本就只覆盖已跟踪文件）。
+    candidate.dirty 里（produce 不阻断，check 判无效——脏树时证据所绑提交≠被测内容）。
+  * 迁移口径：F001–F063 的 task JSON 未登记 contract_version，直接 produce 会判 2；
+    正确做法是给该 Feature 的 task JSON 补 contract_version，不是放宽本条。
 
 用法
   python tools/governance/gate_evidence.py produce --feature F061 --runner-id reviewer
@@ -248,22 +251,57 @@ def candidate_problems(cand):
 
 
 def cmd_check(args):
-    ev = load(args.evidence) or {}
-    cand = ev.get("candidate") or {}
-    if not cand:
+    """校验证据与候选绑定：空容器不是旧格式，旧格式只认「没有 candidate 键」。"""
+    if not os.path.exists(args.evidence):
+        print("FAIL 证据文件不存在：%s" % args.evidence)
+        return E_USAGE
+    try:
+        ev = load(args.evidence)
+    except Exception as exc:                      # noqa: BLE001 - 证据坏了就是坏证据
+        print("FAIL 证据不是合法 JSON：%s" % exc)
+        return E_USAGE
+    if not isinstance(ev, dict):
+        print("FAIL 证据不是 JSON 对象")
+        return E_USAGE
+    if "candidate" not in ev:
         print("LEGACY %s：无 candidate 字段（历史证据，按 historical_legacy 处理，不回填）"
               % args.evidence)
         return E_OK
+    cand = ev.get("candidate")
+    if not isinstance(cand, dict) or not cand:
+        print("FAIL candidate 键存在但为空或不是对象（不是旧格式，禁止回落豁免）")
+        return E_USAGE
+
     problems = candidate_problems(cand)
+    if git("cat-file", "-e", str(cand.get("commit")) + "^{commit}", check=False)[0] != 0:
+        problems.append("candidate.commit 不在本仓库历史里：%s" % cand.get("commit"))
+    else:
+        real_tree = git("rev-parse", str(cand["commit"]) + "^{tree}")[1]
+        if real_tree != cand.get("tree"):
+            problems.append("candidate.tree 与该提交的实际树不一致：%s ≠ %s"
+                            % (cand.get("tree"), real_tree))
+        if git("merge-base", "--is-ancestor", str(cand["commit"]), "HEAD", check=False)[0] != 0:
+            problems.append("candidate.commit 不是当前 HEAD 的祖先：%s" % cand["commit"])
+
+    task_path = _task_path(ev.get("feature")) if ev.get("feature") else None
+    if task_path and os.path.exists(task_path):
+        want = (load(task_path) or {}).get("contract_version")
+        if want and cand.get("contract_version") != want:
+            problems.append("candidate.contract_version=%s 与合同 %s 不一致"
+                            % (cand.get("contract_version"), want))
+
+    if ev.get("content_changed_during_run") is True:
+        problems.append("运行期间内容指纹发生变化（content_changed_during_run=true）")
+    bad_exits = sorted(k for k, v in ev.items()
+                       if k.endswith("_exit") and isinstance(v, int) and v != 0)
+    if bad_exits:
+        problems.append("套件退出码非零：%s" % ", ".join("%s=%s" % (k, ev[k]) for k in bad_exits))
+    if cand.get("dirty"):
+        problems.append("候选有未提交改动 %d 项，证据所绑提交不等于被测内容：%s"
+                        % (len(cand["dirty"]), ", ".join(cand["dirty"][:5])))
+
     if problems:
         print("FAIL %s" % "；".join(problems))
-        return E_USAGE
-    if git("cat-file", "-e", cand["commit"] + "^{commit}", check=False)[0] != 0:
-        print("FAIL candidate.commit 不在本仓库历史里：%s" % cand["commit"])
-        return E_USAGE
-    real_tree = git("rev-parse", cand["commit"] + "^{tree}")[1]
-    if real_tree != cand["tree"]:
-        print("FAIL candidate.tree 与该提交的实际树不一致：%s ≠ %s" % (cand["tree"], real_tree))
         return E_USAGE
     print("OK candidate=%s tree=%s contract=%s"
           % (cand["commit"][:12], cand["tree"][:12], cand["contract_version"]))
