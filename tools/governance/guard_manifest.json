@@ -37,7 +37,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-06T11:53:57Z",
+  "generated_at": "2026-12-07T14:15:30Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -170,7 +170,7 @@
       "files": 5,
       "kind": "tree",
       "path": "tools/governance",
-      "sha256": "1eb8f10a04c335591afd1d08c3e3f51d7bbe5d42cf7e489f5440775379c936ef"
+      "sha256": "eb32283ca87941adf6642c1bfe21a135fcb10492458034307502f997f9e9bbf4"
     },
     {
       "arms": {
@@ -216,6 +216,7 @@
         "fsm_async": "c6e98e00d1769ed7696ec4cfc623155e6caa85891a386076de7b7bd879de2bee",
         "health": "44f876bbc5ab831e3a99f59aa0e7b1a41725b964ba6435c0fc1a77d66eb46e24",
         "health_heal": "c28d290bcf807656a1df4bf393da7f92c44e2ea4b19e5a4e5f1006294aa56ba0",
+        "health_ownership": "eb2e8578ebdbd015a944e6fdbf5515dae73281dc4fc3bfc88994e5766450ea3e",
         "hfsm": "9e2e18554f23427d150e51640edc6a70d2dabd74536bc2d8b8ab8841ea17f3c7",
         "inspector": "753c1871bc810434d4d76dc2a2bfac68a467fd3f4b54f76e21f162b61f864589",
         "integration2": "3a0055e7941b316ab072a3ffee707a7ec80980fff71a1f4d77781cfb625ed2db",
@@ -268,6 +269,7 @@
         "DemoSuite": "res://tests/integration/demo/demo_suite.gd",
         "EventsCrossSuite": "res://tests/unit/events/events_cross_suite.gd",
         "EventsSuite": "res://tests/unit/events/events_suite.gd",
+        "HealthOwnershipSuite": "res://tests/unit/health/health_ownership_suite.gd",
         "LifecycleSuite": "res://tests/unit/lifecycle/lifecycle_suite.gd",
         "ProbeSuite": "res://tests/unit/probe_suite.gd"
       },
@@ -348,13 +350,14 @@
         "editor_dock",
         "editor_wiring",
         "editor_cache",
-        "dependency"
+        "dependency",
+        "health_ownership"
       ]
     }
   ],
   "repo": {
     "branch": "main",
-    "head": "6ea46038e9b423b65ec5c0fc68920e19a7f1931d",
+    "head": "0e9e9402f7e76b9eb61b788be015d1f7d56ae71d",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",
