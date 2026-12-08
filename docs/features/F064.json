@@ -25,5 +25,9 @@
     "B-L04: 移除 --force 覆盖语义，历史 run_id 复用需迁移说明"
   ],
   "notes": "按 G-002-GATE-POLICY §2b 门禁 ③：合同冻结以 PLAN-1.1 与 GI-06 冻结包哈希为准；本 Feature 只承载 B-L01～B-L04，B-L05～B-L08 见 F065。",
-  "priority": "high"
+  "priority": "high",
+  "acceptance_profile": "gov_tooling",
+  "gov_retired_ids": [
+    "tests/governance/test_evidence_c.py::EvidenceTest::test_duplicate_run_id_rejected"
+  ]
 }
