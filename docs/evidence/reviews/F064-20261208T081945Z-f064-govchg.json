@@ -1,0 +1,36 @@
+{
+  "schema": "gmgf.review/1",
+  "feature": "F064",
+  "run_id": "20261208T081945Z-f064-govchg",
+  "candidate_commit": "bd2c3ea1953c0e5d71306da536710180eda8b48a",
+  "candidate_content_digest": "57859760176ae70205cc1989d54a3c07c1251707d6fdf9c5bb5c7d4cb1352c76",
+  "verdict": "pass",
+  "reviewed_by": "independent-review-agent/deepseek-v4-1-flash:sr-20261208T081945Z-f064",
+  "reviewed_at": "2026-12-08T08:47:12Z",
+  "implemented_by": [
+    "dsh",
+    "hermes"
+  ],
+  "independence": "审查方未参与 F064/GOV-CHANGE-01 的任何实现或治理变更。全部结论来自把 C:/dsh/gmgf 全新 clone 到 C:/Users/Administrator/AppData/Local/Temp/f064-review-20261208T081945Z/gmgf 并 checkout bd2c3ea 后自行重跑：bash tools/gate.sh all compat gov（一次完整跑完，GATE OK）、四个治理模块分别单跑（run_gov.py --module，四次 exit=0）、gate_evidence.py check、check_guard.py verify、以及自写的 content_digest 复算脚本（不 import 仓内实现）。正式仓与候选仓（Downloads/G-002-GOV-CHANGE-01）未运行任何产文件的命令，正式仓仅新增本审查记录一个文件。",
+  "checks": {
+    "clone_baseline": "clone C:/dsh/gmgf → Temp/f064-review-.../gmgf；HEAD=bd2c3ea1953c0e5d71306da536710180eda8b48a；git status --porcelain -uall = 0 行（未跑门前）",
+    "gate_rerun_all": "exit=0 SUMMARY suite=all pass=4301 fail=0 skip=0（与冻结基线 4301 相等，零回归）",
+    "gate_rerun_compat": "exit=0 SUMMARY suite=compat pass=10 fail=0 skip=0（= 冻结 10）",
+    "gate_rerun_gov": "exit=0 [gov] SUMMARY suite=gov pass=146 fail=0 skip=0（≥ 冻结 69+20=89，实得 146，delta=+77）",
+    "gate_overall": "GATE OK（gate.sh 尾行），import exit=0，engine 4.5.stable.official.876b29033",
+    "gov_carrier_metrics": "[gov] CASES 146 / ASSERTS 426 / EXECASSERTS 700 / EMPTYASSERT 未出现（0 条零断言用例）",
+    "modules_individually": "test_guard_a.py 32/0/0 exit=0（asserts 57 exec 72）；test_status_b.py 28/0/0 exit=0（83/104）；test_evidence_c.py 58/0/0 exit=0（218/432）；test_gov_profile_d.py 28/0/0 exit=0（68/92）；四模块求和 32+28+58+28=146、57+83+218+68=426、72+104+432+92=700，与 [gov] 汇总行逐项吻合",
+    "evidence_check": "py -3.12 -B tools/governance/gate_evidence.py check --evidence docs/evidence/gates/F064/20261208T081945Z-f064-govchg/evidence.json → 'OK candidate=1b82f7c0b8d0 tree=ad8beab962d8 contract=PLAN-1.1'，EXIT=0",
+    "content_digest_recompute": "自写脚本（git ls-files -z，排除 docs/evidence/** docs/feature-list*.json docs/progress.md .godot/**，逐文件 CRLF→LF 后 sha256，按 rel\\0digest\\n 排序拼接再 sha256）→ 57859760176ae70205cc1989d54a3c07c1251707d6fdf9c5bb5c7d4cb1352c76，892 个文件，missing=0；仓内实现复算得同一值，两条独立实现一致，且 = evidence.candidate_content_digest = content_digest_before = content_digest_after",
+    "gov_ids": "重跑收集 [gov] TESTID 146 条，与 evidence.suites[gov].test_ids 集合完全一致（对称差为空）；复算 ids_sha256=4be4dbada4384b9877b856bbfe7f9cd7a7bee3a81b80c31b7547abdd64c28b8d，前 8 位 4be4dbad，与 evidence 记录一致",
+    "frozen_baseline": "docs/feature-list.json F064.frozen_baseline = {profile:gov_tooling, all:4301, compat:10, gov:69, gov_asserts:247, gov_ids:69 条, gov_retired:1 条}；69 条 gov_ids 复算 ids_sha256=f2497c09d5dbe3a81395859889074da0d3779fe3c2bb7961d37e172a8347b270，与 docs/evidence/feature-baseline.json 的 gov_ids_sha256 一致",
+    "baseline_migration": "1b82f7c 只把 docs/evidence/feature-baseline.json 的 feature/tx_id 换成 F064 并追加 gov=69/gov_asserts=247/gov_ids_sha256；all 4301 与 compat 10 原值未动（diff 可见未被改写），未降低任何既有基线",
+    "baseline_69_诚实性": "按冻结锚点 f3df2f6 数测试方法：test_guard_a=32、test_status_b=28、test_evidence_c=9，合计 69，与 frozen gov=69 完全对上；test_gov_profile_d.py 在 f3df2f6 不存在 → 69 是基线时点真实值，不是手写数",
+    "attribution_diff_e9f5": "git diff --name-only eed9f5d..bd2c3ea = 4 个文件，全在 docs/：feature-baseline.json、feature-list.json、features/F064.json（3 个迁移文件）+ gates/F064/<run>/evidence.json（证据）",
+    "attribution_diff_0c430": "git diff --name-only 0c430db..bd2c3ea = 16 个文件：无 tests/run.gd、无 tests/compatibility/**、无任何旧 run 的 evidence（仅新 run 的 evidence.json）；9 个治理内容文件 = .github/workflows/gate.yml + test_evidence_c.py + test_gov_profile_d.py + feature_status.py + gate.sh + governance/gate_evidence.py + governance/policy.json + governance/run_gov.py + run_features.sh；另 2 个 tools/governance 文件（guard_manifest.json、trusted.json）+ docs/evidence/guard/baseline-log.jsonl 为重封印配套件",
+    "policy_min_delta": "tools/governance/policy.json feature_gate.min_delta_all 仍为 20；profiles.gov_tooling.min_delta=20；governance_gate.min_all 仍 4149、min_compat 仍 10 —— 未被放宽",
+    "guard_reseal": "check_guard.py verify → 'GUARD verify OK / 可信状态 sealed / 保护条目 18'，EXIT=0；guard_manifest 受保护条目 18 条前后一致，路径集合零增零删，仅 5 个条目哈希更新（恰为本次被改的 5 个受控路径），未缩小保护面",
+    "no_padding_check": "冻结 69 = 现值 146 的分解：68 条保留 + 1 条按 gov_retired 申报退役（test_duplicate_run_id_rejected，契约 F064.json.gov_retired_ids 一致）+ 78 条新增 = test_evidence_c +50、test_gov_profile_d +28；净增 69→146 为 +77，与 policy min_delta 20 无关地超额；断言增长：按 ASSERTS 426-247=179，按 accept 实取的 carrier_metrics.gov.exec_assert_ops 700-247=453，两者均 ≥ 用例增长 77（accept 防拆分门槛有余量）"
+  },
+  "notes": "结论：F064（FTR-B1，叶 B-L01～B-L04 + GOV-CHANGE-01 治理变更）在六项指定核查上全部成立，且数字由审查方在干净 clone 内独立重跑复现（all 4301/0/0、compat 10/0/0、gov 146/0/0、模块 32/28/58/28、CASES146/ASSERTS426/EXECASSERTS700、content_digest 5785976…、ids_sha256 4be4dbad…），因此记录 verdict=pass。不存在用规则自带测试充数：146 条里 28 条是 test_gov_profile_d.py（测的是 GOV-CHANGE-01 新引入的 profile/gov 计量机制本身），把这 28 条全额剔除后仍有 118 ≥ 89，且叶工作量对应的 test_evidence_c 净增 49/50 条本身即满足 +20；断言增长（ASSERTS 179、exec_assert_ops 453）均远高于用例增长 77，未出现拆用例刷量。保留意见（不构成本次 accept 阻断，但必须在下一步治理动作中闭合，均可用命令复现）：R1 分类与基线是 start 之后补记的 —— 0c430db 的 F064 条目没有 frozen_baseline，gov=69 与 acceptance_profile=gov_tooling 由 1b82f7c（start 后约 1 天）一次性迁移写入；该通道是 feature_status.py:505-510 预留的 D2 历史迁移口，gov=69 经我在 f3df2f6 处数测试方法独立核实为真，但「分类」在交付内部确定，若按默认 game_framework 计则 all 需 ≥4321 而实际 4301 不达标 —— 分类决定直接决定验收成败，而 accept 的防漂移检查（feature_status.py:499）比较的是同一次交付内写入的 frozen.profile 与现 profile，识别不了这类事后分类。R2 授权绑定已断：1b82f7c 改 docs/features/F064.json 后未刷新 docs/evidence/guard/F064-auth.json，check_guard.py scope --feature F064 在 bd2c3ea 上 exit=8（spec_digest 01f6b57a…→36e101e0…；工作树因 autocrlf 为 26d539ca…），在 eed9f5d 上也已 exit=3（9 个内容文件超出 allowed_paths）。R3 F064-auth.json 的 allowed_paths 至今只写 2 个文件（gate_evidence.py、test_evidence_c.py），本次实际改动 16 个文件，治理层面只有 baseline-log.jsonl 一行自述「负责人书面授权、重封印 1/2」，无独立授权物可验。R4 evidence.log_paths 指向 5 份 *.log，但 .gitignore:16 忽略 docs/evidence/gates/**/*.log，日志未随交付提交，提交物不自足（本次靠审查侧重跑补上）。R5 仓内 3 个 tracked .pyc（cpython-314）参与 content_digest 计算，属 57ef6d6 遗留、非本次引入，但会让指纹随解释器版本抖动。R2/R3 的修复很窄：对 F064 授权做一次 --refresh 并用授权说明覆盖 9 个内容文件，把 check_guard scope 跑回 0，之后再进入下一次治理事务。另注：本次 chain 比任务书多一个 9740458（baseline 清单重建），与 eed9f5d 同属「重封印 1/2」的两步，不影响上述任何结论。"
+}
