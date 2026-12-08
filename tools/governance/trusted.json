@@ -1,8 +1,8 @@
 {
-  "manifest_sha256": "6eb22e1ee7faba80763308d261927ec3e5eb547edba6ad30cd59d0cd244fffbd",
+  "manifest_sha256": "ebdd29b153c6b5a8f4d9de5f2003f425605dbd336bc117eb6c930cc494ef591d",
   "note": "封印（seal）前不得作为可信依据",
   "schema": "gmgf.guard-trusted/1",
-  "sealed_at": "2026-12-07T18:32:58Z",
-  "sealed_by": "hermes",
-  "trusted_governance_commit": "5aa3688f8a06b1ab826216eb31f8570fd7c3ce9b"
+  "sealed_at": null,
+  "sealed_by": null,
+  "trusted_governance_commit": null
 }

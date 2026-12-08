@@ -37,7 +37,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-07T18:32:54Z",
+  "generated_at": "2026-12-08T07:39:11Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -65,7 +65,7 @@
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "tools/gate.sh",
-      "sha256": "1ee7832aa383a212ad1f3fb85a11fa548ec51bd8dab58b5137f2885d4c061def"
+      "sha256": "f8a2a78f392815f36cda9bf4305bc489daccc19734054b405e2687dce0b14e8f"
     },
     {
       "class": "STATIC_PROTECTED",
@@ -77,13 +77,13 @@
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "tools/feature_status.py",
-      "sha256": "ce81a739e2df703c4ee60aa0d7cfbd2933ad305684f82d057a872b5a9b8c1b2e"
+      "sha256": "c5007bed6263f5acff0280eeef03e176d38e74dd3aca2087f430c7411f422349"
     },
     {
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": "tools/run_features.sh",
-      "sha256": "31f87b07d8d3801cc5d4b632b99c0dd5f879a6852ee79bc6da95206e40ef71a7"
+      "sha256": "48c72634411bc6ec63abda455c50666d9ac52bebc273e200a43ac35edd3217bb"
     },
     {
       "class": "STATIC_PROTECTED",
@@ -143,7 +143,7 @@
       "class": "STATIC_PROTECTED",
       "kind": "file",
       "path": ".github/workflows/gate.yml",
-      "sha256": "5da528573cf9618a9c878f236221947c0c6bd54c6a9208056643e9a65caf8bc1"
+      "sha256": "5b14377bc08a4993ac69196bb68d0d39858c2f81897ae534767588e1de682fb8"
     },
     {
       "class": "STATIC_PROTECTED",
@@ -167,10 +167,10 @@
         "tools/governance/guard_manifest.json",
         "tools/governance/trusted.json"
       ],
-      "files": 5,
+      "files": 6,
       "kind": "tree",
       "path": "tools/governance",
-      "sha256": "65371f4c2d5a4e3e182d0c594efba931414ccb39926b2144d8e6b8ee026f3bc0"
+      "sha256": "78fcd80c85d3132cc8d07f6b99401dc92369c8611b42f021effc174087c0539e"
     },
     {
       "arms": {
@@ -357,7 +357,7 @@
   ],
   "repo": {
     "branch": "main",
-    "head": "8257355a25db43e3a587d3cf5458cb8f11f43e8b",
+    "head": "f0d076f38c85c78af37d5db662a8f9b1ec42305c",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",
