@@ -143,6 +143,22 @@ def run_module(path):
         # 模块名来自合成包名，一律替换成真实相对路径，保证标识跨实现稳定。
         return "::".join([prefix] + parts[1:]) if len(parts) > 1 else "%s::::%s" % (prefix, parts[0])
 
+    def _detail(items, limit=5, tb_limit=1500):
+        """失败明细：只保留可 JSON 序列化的字段（测试 ID / 错误行 / traceback 尾部）。
+
+        原实现直接把 (TestCase, traceback) 元组塞进 payload，任何模块一有失败就在
+        json.dumps 处抛 TypeError，整个模块结果丢失（真实失败名被吞、CASES 偏小）。
+        这里只换承载形式：通过/失败/跳过的判定与计数规则一律不动。
+        """
+        out = []
+        for test, tb in items[:limit]:
+            text = (tb or "").replace("\r\n", "\n")
+            lines = [ln.strip() for ln in text.strip().splitlines() if ln.strip()]
+            out.append({"test": to_id(test),
+                        "error": lines[-1] if lines else "",
+                        "traceback": text[-tb_limit:]})
+        return out
+
     loader = unittest.TestLoader()
     suite = loader.loadTestsFromModule(mod)
     flat = []
@@ -188,7 +204,7 @@ def run_module(path):
         "asserts": sum(counts.values()),
         "exec_asserts": _ASSERT_COUNT[0],
         "counts": counts,
-        "detail": (result.failures + result.errors)[:5],
+        "detail": _detail(result.failures + result.errors),
     }
     print(RESULT_TAG + json.dumps(payload, ensure_ascii=False))
     return E_OK

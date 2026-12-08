@@ -1,8 +1,8 @@
 {
-  "manifest_sha256": "ebdd29b153c6b5a8f4d9de5f2003f425605dbd336bc117eb6c930cc494ef591d",
+  "manifest_sha256": "8e84d4b05acda531ba0683c60f62c90d8f9817a396e27fc35043302a33c8282f",
   "note": "封印（seal）前不得作为可信依据",
   "schema": "gmgf.guard-trusted/1",
-  "sealed_at": "2026-12-08T07:39:17Z",
-  "sealed_by": "Hermes（GOV-CHANGE-01 第一阶段执行，授权：负责人 2026-12-08）",
-  "trusted_governance_commit": "97404589b3ae57640347679268b3e4c45e387025"
+  "sealed_at": null,
+  "sealed_by": null,
+  "trusted_governance_commit": null
 }

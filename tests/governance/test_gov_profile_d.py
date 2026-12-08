@@ -579,6 +579,9 @@ class T(unittest.TestCase):
         shutil.copy2(REPO / "tools" / "gate.sh", self.f.root / "tools/gate.sh")
         self.f.write("tests/governance/test_sample.py", self.SAMPLE)
         self.f.write("tools/fake_godot.sh", FAKE_GODOT)
+        # 假引擎要真被执行（gate.sh 直接调用它），POSIX 下必须有执行位；
+        # 缺执行位时 Linux 报 Permission denied（rc=126），_import_ 步骤失败。
+        os.chmod(str(self.f.root / "tools" / "fake_godot.sh"), 0o755)
         self.f.commit("contract: real gate.sh + fake engine")
         rc, out = self.f.checker("baseline", "--authorized-by", "fixture", "--reason", "contract")
         self.assertEqual(rc, 0, out)
