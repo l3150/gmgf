@@ -85,8 +85,26 @@ func _record(condition: bool, observation: String) -> void:
 """
 
 
+# 测试专用引擎替身：证据管线必须与宿主机 Godot 解耦（CI 上没有本机 Windows 固定路径）。
+# 版本串刻意取宿主不会输出的 4.5.999.0-fixture，用于断言"确实命中替身"而非静默回落。
+# 替身只存在于仓外临时目录，绝不进入 fixture 仓、docs/evidence 或正式证据链；
+# 真实门禁仍使用真实引擎与真实版本号。
+STUB_ENGINE_VERSION = "4.5.999.0-fixture"
+STUB_ENGINE_POSIX = "#!/bin/sh\nprintf '%s\\n' " + STUB_ENGINE_VERSION + "\n"
+STUB_ENGINE_NT = "@echo off\r\necho " + STUB_ENGINE_VERSION + "\r\n"
+
+
 class Fixture(object):
     def __init__(self):
+        # 引擎替身：Linux 用带执行位的 LF shell 脚本，Windows 用 .cmd 包装器（均已实测可直接执行）。
+        self.engine_dir = Path(tempfile.mkdtemp(prefix="gmgf-engine-stub-"))
+        stub = self.engine_dir / ("fake_godot.cmd" if os.name == "nt" else "fake_godot.sh")
+        stub.write_text(STUB_ENGINE_NT if os.name == "nt" else STUB_ENGINE_POSIX,
+                        encoding="utf-8", newline="")
+        if os.name != "nt":
+            os.chmod(str(stub), 0o755)
+        # 独立环境字典注入，不污染全局 os.environ
+        self.env = dict(os.environ, GODOT_BIN=str(stub))
         self.root = Path(tempfile.mkdtemp(prefix="gmgf-evidence-"))
         for rel in ("tools/governance", "docs/features", "docs/evidence", "addons/gmgf/core",
                     "tests/compatibility"):
@@ -145,25 +163,25 @@ class Fixture(object):
     def checker(self, *args):
         p = subprocess.run([sys.executable, str(self.root / "tools/governance/check_guard.py"),
                             args[0], "--repo", str(self.root)] + list(args[1:]),
-                           cwd=str(self.root), capture_output=True, text=True)
+                           cwd=str(self.root), capture_output=True, text=True, env=self.env)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
     def produce(self, *args):
         p = subprocess.run([sys.executable, str(self.root / "tools/governance/gate_evidence.py"),
                             "produce"] + list(args),
-                           cwd=str(self.root), capture_output=True, text=True)
+                           cwd=str(self.root), capture_output=True, text=True, env=self.env)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
     def check(self, evidence_path):
         p = subprocess.run([sys.executable, str(self.root / "tools/governance/gate_evidence.py"),
                             "check", "--evidence", str(evidence_path)],
-                           cwd=str(self.root), capture_output=True, text=True)
+                           cwd=str(self.root), capture_output=True, text=True, env=self.env)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
     def query(self, *args):
         p = subprocess.run([sys.executable, str(self.root / "tools/governance/gate_evidence.py"),
                             "query"] + list(args),
-                           cwd=str(self.root), capture_output=True, text=True)
+                           cwd=str(self.root), capture_output=True, text=True, env=self.env)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
     def tree_snapshot(self):
@@ -178,7 +196,7 @@ class Fixture(object):
 
     def status(self, *args):
         p = subprocess.run([sys.executable, str(self.root / "tools/feature_status.py")] + list(args),
-                           cwd=str(self.root), capture_output=True, text=True)
+                           cwd=str(self.root), capture_output=True, text=True, env=self.env)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
     def evidence(self, feature, run_id):
@@ -187,6 +205,7 @@ class Fixture(object):
 
     def cleanup(self):
         shutil.rmtree(str(self.root), ignore_errors=True)
+        shutil.rmtree(str(self.engine_dir), ignore_errors=True)
 
 
 class EvidenceTest(unittest.TestCase):
@@ -913,6 +932,19 @@ class EvidenceTest(unittest.TestCase):
         self.assertFalse((self.f.root / "docs/evidence/gates/F064").exists(), "query 建了目录")
         rc, out = self.f.query("--feature", "../x")
         self.assertEqual(rc, 2, out)
+
+    def test_engine_comes_from_injected_stub(self):
+        """引擎替身生效：engine 必须是替身版本串，且替身不落在 fixture 仓内。"""
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r1", "--runner-id", "reviewer")
+        self.assertEqual(rc, 0, out)
+        ev = self.f.evidence("F001", "r1")
+        self.assertEqual(ev["engine"], STUB_ENGINE_VERSION, ev)
+        stub = Path(self.f.env["GODOT_BIN"])
+        self.assertTrue(stub.exists(), stub)
+        self.assertNotIn(str(self.f.root), str(stub), "替身必须留在仓外")
+        self.assertEqual(list(self.f.root.rglob("fake_godot*")), [], "替身不得进入 fixture 仓")
+        self.assertNotEqual(ev["engine"], "unknown")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
