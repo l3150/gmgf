@@ -163,13 +163,14 @@ def engine_version():
     return "unknown"
 
 
-def run_gate(log_dir):
-    """调用现有 tools/gate.sh（保持原有调用方式），原始输出整段落盘。"""
+def run_gate(log_dir, suites=("all", "compat")):
+    """调用现有 tools/gate.sh，原始输出整段落盘。套件清单按 Feature 分类载体决定。"""
     os.makedirs(log_dir, exist_ok=True)
     combined = os.path.join(log_dir, "gate.log")
     env = dict(os.environ)
     with open(combined, "wb") as fh:
-        p = subprocess.run(["bash", GATE], cwd=ROOT, stdout=fh, stderr=subprocess.STDOUT, env=env)
+        p = subprocess.run(["bash", GATE] + list(suites), cwd=ROOT, stdout=fh,
+                           stderr=subprocess.STDOUT, env=env)
     with open(combined, "rb") as fh:
         text = fh.read().decode("utf-8", "replace")
     return p.returncode, text, combined
@@ -179,7 +180,7 @@ def split_logs(text, log_dir):
     """把 SUMMARY / 退出码按 suite 拆成可读日志，原文同时保留在 gate.log。"""
     lines = text.splitlines()
     out = {}
-    for suite in ("import", "all", "compat"):
+    for suite in ("import", "all", "compat", "gov"):
         picked = [l for l in lines if ("[%s]" % suite) in l or ("suite=%s" % suite) in l]
         path = os.path.join(log_dir, "%s.log" % suite)
         with io.open(path, "w", encoding="utf-8", newline="\n") as f:
@@ -224,17 +225,41 @@ def ids_sha256(ids):
     return hashlib.sha256("\n".join(clean).encode("utf-8")).hexdigest()
 
 
-def suite_records(text):
+SUITE_DEF = {
+    "all": "tests/run.gd",
+    "compat": "tests/run.gd",
+    "gov": "tools/governance/run_gov.py",
+}
+
+
+def _def_path(suite):
+    rel_def = SUITE_DEF.get(suite)
+    if not rel_def:
+        return None
+    return os.path.join(ROOT, rel_def.replace("/", os.sep))
+
+
+def _def_digest(suite):
+    """套件的定义文件指纹（按行归一）：每个载体认自己的定义文件，不共用 run.gd。"""
+    path = _def_path(suite)
+    if not path or not os.path.exists(path):
+        return None
+    return sha256_normalized(path)
+
+
+def _def_version(suite):
+    path, digest = _def_path(suite), _def_digest(suite)
+    if not path or not digest:
+        return None
+    return "%s@%s" % (os.path.basename(path), digest[:12])
+
+
+def suite_records(text, need=("all", "compat")):
     """suites[]：名/版本/结果/断言数 + 测试标识集合。
 
     测试标识来源是门禁输出里的 `TESTID <id>` 行。当前 runner 不产出标识，
     因此诚实写 null 并标 ids_unavailable（合同 §9），不伪造哈希。
     """
-    runner = os.path.join(ROOT, "tests", "run.gd")
-    definition = None
-    if os.path.exists(runner):
-        definition = sha256_normalized(runner)
-
     # 标识归属：只认 `[suite] TESTID <id>`；没有套件前缀的标识不猜归属，单独计数。
     attributed = {}
     unattributed = 0
@@ -249,8 +274,10 @@ def suite_records(text):
         if re.match(r"^\s*TESTID\s+(\S+)", line):
             unattributed += 1
 
+    want = ["all", "compat"] + [x for x in ("gov",) if x in need]
     records = []
-    for suite in ("all", "compat"):
+    for suite in want:
+        definition = _def_digest(suite)
         counts = {"pass": None, "fail": None, "skip": None}
         for line in summaries(text, suite):
             parsed = _parse_counts(line)
@@ -263,7 +290,7 @@ def suite_records(text):
         ids = attributed.get(suite, [])
         rec = {
             "name": suite,
-            "version": ("run.gd@" + definition[:12]) if definition else None,
+            "version": _def_version(suite),
             "definition_sha256": definition,
             "result": "pass" if (exit_code == 0 and counts["fail"] == 0) else "fail",
             "assertions": assertions,
@@ -316,7 +343,7 @@ SUITE_KEYS = ("name", "version", "definition_sha256", "result", "assertions",
               "pass", "fail", "skip", "test_ids", "ids_count", "ids_sha256", "ids_unavailable")
 GATES_KEYS = ("ids_sha256", "ids_unavailable", "min_compat", "unattributed_ids", "suites")
 EMPTY_SHA256 = hashlib.sha256(b"").hexdigest()
-SUITE_NAMES = ("all", "compat")
+SUITE_NAMES = ("all", "compat", "gov")
 
 
 def sha256_normalized(path):
@@ -328,13 +355,6 @@ def sha256_normalized(path):
 
 def suite_problems(suites):
     problems = []
-    runner = os.path.join(ROOT, "tests", "run.gd")
-    if not os.path.exists(runner):
-        problems.append("套件定义文件 tests/run.gd 不存在，无法核验 version/definition_sha256")
-        want_def = None
-    else:
-        want_def = sha256_normalized(runner)
-
     for i, rec in enumerate(suites):
         tag = "suites[%d]" % i
         if not isinstance(rec, dict):
@@ -365,15 +385,23 @@ def suite_problems(suites):
         definition = rec.get("definition_sha256")
         if not (isinstance(definition, str) and _HEX64.match(definition)):
             problems.append("%s.definition_sha256 不是 64 位十六进制串：%r" % (tag, definition))
-        elif want_def and definition != want_def:
-            problems.append("%s.definition_sha256 与按归一化复算的 tests/run.gd 不一致" % tag)
+        else:
+            want_def = _def_digest(name) if isinstance(name, str) else None
+            if want_def is None:
+                problems.append("%s.name=%r 没有可核验的套件定义文件（查 tools/governance/policy.json 的分类载体）"
+                                % (tag, name))
+            elif definition != want_def:
+                problems.append("%s.definition_sha256 与按归一化复算的 %s 不一致"
+                                % (tag, SUITE_DEF.get(name, "?")))
 
         version = rec.get("version")
         if not isinstance(version, str) or not version:
             problems.append("%s.version 缺失" % tag)
-        elif isinstance(definition, str) and definition and version != "run.gd@" + definition[:12]:
-            problems.append("%s.version=%r 与 definition_sha256 不自洽（应为 run.gd@前12位）"
-                            % (tag, version))
+        elif isinstance(definition, str) and definition:
+            want_ver = "%s@%s" % (os.path.basename(_def_path(name) or "?"), definition[:12])
+            if version != want_ver:
+                problems.append("%s.version=%r 与 definition_sha256 不自洽（应为 %s）"
+                                % (tag, version, want_ver))
 
         got = rec.get("ids_sha256")
         ids = rec.get("test_ids")
@@ -701,7 +729,7 @@ def candidate_problems(cand):
     return problems
 
 
-CHECKER_VERSION = "G-001C/4"
+CHECKER_VERSION = "G-001C/5"
 _HEX40 = re.compile(r"^[0-9a-f]{40}$")
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _FEATURE_ID = re.compile(r"^F[0-9]{3}$")
@@ -780,6 +808,31 @@ def evidence_shape_problems(ev, evidence_path):
         suites = []
     else:
         problems.extend(suite_problems(suites))
+
+    names = [r.get("name") for r in suites if isinstance(r, dict)]
+    need = carriers_for(feature) if (isinstance(feature, str) and os.path.exists(_task_path(feature))) \
+        else ["all", "compat"]
+    if "gov" in need and "gov" not in names:
+        problems.append("本 Feature 的验收载体含 gov，证据里却没有 gov 套件（载体不得缺跑）")
+    if "gov" in names:
+        gx = ev.get("gov_exit")
+        if not isinstance(gx, int) or isinstance(gx, bool):
+            problems.append("gov_exit 必须是整数：%r" % (gx,))
+        elif gx != 0:
+            problems.append("gov_exit=%r 非零" % (gx,))
+        for rec in [r for r in suites if isinstance(r, dict) and r.get("name") == "gov"]:
+            if rec.get("ids_unavailable") is not False or not rec.get("test_ids"):
+                problems.append("gov 套件必须带测试标识（治理载体按标识集判定，不许 ids_unavailable）")
+            if rec.get("skip") != 0:
+                problems.append("gov 套件 skip=%r 必须为 0（跳过项排除）" % (rec.get("skip"),))
+        cm = ev.get("carrier_metrics")
+        if not isinstance(cm, dict) or not isinstance(cm.get("gov"), dict):
+            problems.append("含 gov 载体时必须写 carrier_metrics.gov")
+        else:
+            for key in ("assert_ops", "exec_assert_ops", "cases", "modules"):
+                val = cm["gov"].get(key)
+                if not isinstance(val, int) or isinstance(val, bool) or val < 0:
+                    problems.append("carrier_metrics.gov.%s 必须是非负整数：%r" % (key, val))
 
     gates = ev.get("gates")
     if not isinstance(gates, dict):
@@ -913,6 +966,51 @@ def cmd_check(args):
     return E_OK
 
 
+def carriers_for(feature):
+    """按 policy 的分类载体决定要跑哪些套件；未声明 acceptance_profile 的按 game_framework。"""
+    pol = policy()
+    profs = (pol.get("feature_gate") or {}).get("profiles") or {}
+    base = profs.get("game_framework") or {}
+    carriers = list(base.get("carriers") or ["all"])
+    path = _task_path(feature) if isinstance(feature, str) else None
+    if path and os.path.exists(path):
+        task = load(path)
+        name = (task or {}).get("acceptance_profile") if isinstance(task, dict) else None
+        if name:
+            chosen = profs.get(name)
+            if isinstance(chosen, dict):
+                carriers = list(chosen.get("carriers") or carriers)
+    out = ["all", "compat"]
+    for c in carriers:
+        if c not in out:
+            out.append(c)
+    return out
+
+
+def gov_metric(text, key):
+    """读 run_gov.py 的 `[gov] <KEY> <n>` 单值行；读不到返回 None（不猜）。"""
+    tag = "[gov] %s " % key.upper()
+    val = None
+    for line in text.splitlines():
+        i = line.find(tag)
+        if i >= 0:
+            try:
+                val = int(line[i + len(tag):].split()[0])
+            except (IndexError, ValueError):
+                val = None
+    return val
+
+
+def carrier_metrics(text):
+    """载体指标：gov 的用例数/断言操作数/模块数。用例数是增长指标，断言数只用于防拆分。"""
+    return {"gov": {
+        "cases": gov_metric(text, "cases"),
+        "assert_ops": gov_metric(text, "asserts"),
+        "exec_assert_ops": gov_metric(text, "execasserts"),
+        "modules": len([l for l in text.splitlines() if l.strip().startswith("[gov] MODULE ")]),
+    }}
+
+
 def cmd_produce(args):
     """产出证据。feature/run_id 先过格式关：拼路径之前就要保证落在 docs/evidence/gates 下。"""
     feature = args.feature
@@ -957,7 +1055,7 @@ def cmd_produce(args):
             sys.stderr.write("FAIL 既有证据未通过校验，重放不覆盖也不放行：%s\n" % rel_ev)
             return E_USAGE
         print("IDEMPOTENT %s" % rel_ev)
-        for suite in ("all", "compat"):
+        for suite in ("all", "compat", "gov"):
             for line in (old.get("summary_lines") or {}).get(suite) or []:
                 print(line)
         return E_OK
@@ -969,9 +1067,10 @@ def cmd_produce(args):
         return E_USAGE
     before = content_digest()
     g = guard_state()
+    need = carriers_for(feature)
     try:
-        rc, text, combined = run_gate(out_dir)
-        suites = suite_records(text)
+        rc, text, combined = run_gate(out_dir, need)
+        suites = suite_records(text, need)
         gates = gates_record(suites, unattributed_count(text))
         delta = delta_record(suites, gates, baseline_record())
         after = content_digest()
@@ -996,18 +1095,20 @@ def cmd_produce(args):
         "import_exit": step_exit(text, "import"),
         "all_exit": step_exit(text, "all"),
         "compat_exit": step_exit(text, "compat"),
-        "summary_lines": {"all": summaries(text, "all"), "compat": summaries(text, "compat")},
+        "gov_exit": step_exit(text, "gov") if "gov" in need else None,
+        "summary_lines": {k: summaries(text, k) for k in need},
+        "carrier_metrics": carrier_metrics(text) if "gov" in need else None,
         "suites": suites,
         "gates": gates,
         "test_ids_delta": delta,
         "policy_version": pol.get("rule_version"),
         "checker_version": CHECKER_VERSION,
         "engine": engine_version(),
-        "commands": ["bash tools/gate.sh"],
+        "commands": ["bash tools/gate.sh " + " ".join(need)],
         "log_dir": os.path.relpath(out_dir, ROOT).replace("\\", "/"),
         "log_paths": [os.path.relpath(p, ROOT).replace("\\", "/")
-                      for p in (combined, os.path.join(out_dir, "import.log"),
-                                os.path.join(out_dir, "all.log"), os.path.join(out_dir, "compat.log"))],
+                      for p in ([combined] + [os.path.join(out_dir, "%s.log" % k)
+                                              for k in ("import",) + tuple(need)])],
         "guard": g,
         "task_auth": _task_auth(feature),
     }

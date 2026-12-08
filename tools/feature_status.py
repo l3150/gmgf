@@ -90,6 +90,85 @@ def policy():
     return p
 
 
+def feature_gate_cfg():
+    return policy().get("feature_gate") or {}
+
+
+def profile_table():
+    return feature_gate_cfg().get("profiles") or {}
+
+
+def resolve_profile(task):
+    """按 Feature 的分类决定验收载体；未声明=game_framework；未建载体一律 fail-closed。"""
+    name = (task or {}).get("acceptance_profile") or "game_framework"
+    prof = profile_table().get(name)
+    if not isinstance(prof, dict):
+        die(E_STATE, "acceptance_profile=%r 未在 policy.feature_gate.profiles 登记"
+                     "（未登记的类型不得立项或验收）" % (name,))
+    if not prof.get("carrier_available", False):
+        die(E_STATE, "acceptance_profile=%r 的断言载体尚未建成（carrier_available=false），"
+                     "拒绝立项/验收" % (name,))
+    carriers = [c for c in (prof.get("carriers") or []) if isinstance(c, str) and c]
+    if not carriers:
+        die(E_STATE, "acceptance_profile=%r 没有声明任何断言载体" % (name,))
+    return name, carriers, prof
+
+
+def min_delta_for(carrier, prof):
+    """all 载体沿用 min_delta_all；其余载体用 profile.min_delta（同为 20，分列不混算）。"""
+    if carrier == "all":
+        return int(feature_gate_cfg().get("min_delta_all") or 0)
+    return int((prof or {}).get("min_delta") or 0)
+
+
+def frozen_of(f):
+    fr = (f or {}).get("frozen_baseline")
+    return fr if isinstance(fr, dict) else {}
+
+
+def _gov_lines(text, tag):
+    out = []
+    for line in text.splitlines():
+        i = line.find(tag)
+        if i >= 0:
+            out.append(line[i + len(tag):].strip())
+    return out
+
+
+def measure_gov():
+    """父开启时冻结 gov 基线：真跑一遍治理套件。基线不全绿就不许立项。"""
+    p = subprocess.run(["bash", os.path.join(ROOT, "tools", "gate.sh"), "gov"],
+                       cwd=ROOT, capture_output=True, text=True)
+    text = (p.stdout or "") + (p.stderr or "")
+    rx = summary_regex()
+    hit = None
+    for line in text.splitlines():
+        i = line.find("SUMMARY suite=gov")
+        if i >= 0:
+            m = rx.match(line[i:].strip())
+            if m:
+                hit = m
+    if p.returncode != 0 or not hit:
+        die(E_GATE, "冻结 gov 基线时治理套件未通过（exit=%s）：%s"
+                     % (p.returncode, text.strip()[-400:]))
+    fails, skips = int(hit.group(3)), int(hit.group(4))
+    ids = sorted({x for x in _gov_lines(text, "[gov] TESTID") if x})
+    ops = None
+    # 优先"实际执行"的断言数：AST 断言数能被死代码刷高，执行数不能。
+    for tag in ("[gov] EXECASSERTS", "[gov] ASSERTS"):
+        for raw in _gov_lines(text, tag):
+            try:
+                ops = int(raw.split()[0])
+            except (IndexError, ValueError):
+                ops = None
+        if ops is not None:
+            break
+    if fails or skips or not ids or ops is None:
+        die(E_GATE, "冻结 gov 基线失败：fail=%d skip=%d ids=%d asserts=%r"
+                     "（基线必须全绿、带标识、带断言计数）" % (fails, skips, len(ids), ops))
+    return {"gov": int(hit.group(2)), "gov_ids": ids, "gov_asserts": ops}
+
+
 def _glob(path, pattern):
     import fnmatch
     ps, qs = path.replace("\\", "/").split("/"), pattern.replace("\\", "/").split("/")
@@ -206,19 +285,21 @@ def load_evidence(fid, run_id):
     return path, ev
 
 
-def check_evidence(fid, run_id, expect_digest):
+def check_evidence(fid, run_id, expect_digest, carriers=("all", "compat")):
     path, ev = load_evidence(fid, run_id)
     pol = policy()
     problems = []
     rx = summary_regex()
 
-    for step in ("import", "all", "compat"):
+    steps = ("import", "all", "compat") + (("gov",) if "gov" in carriers else ())
+    suites = ("all", "compat") + (("gov",) if "gov" in carriers else ())
+    for step in steps:
         if ev.get("%s_exit" % step) != 0:
             problems.append("%s 退出码为 %s" % (step, ev.get("%s_exit" % step)))
 
     summaries = ev.get("summary_lines") or {}
     parsed = {}
-    for suite in ("all", "compat"):
+    for suite in suites:
         lines = [l for l in (summaries.get(suite) or []) if str(l).strip()]
         if len(lines) != 1:
             problems.append("%s 的 SUMMARY 行数为 %d（必须恰好 1）" % (suite, len(lines)))
@@ -253,13 +334,14 @@ def check_evidence(fid, run_id, expect_digest):
         if ev.get(key) is not None:
             problems.append("证据里不许自带结论字段 %s（数字只能从 SUMMARY 解析）" % key)
 
-    if "all" not in parsed or "compat" not in parsed:
-        problems.append("缺少可解析的 SUMMARY，无法取得门禁数字")
+    for suite in suites:
+        if suite not in parsed:
+            problems.append("缺少 %s 的可解析 SUMMARY，无法取得该载体的门禁数字" % suite)
 
     if problems:
         _write_failure(fid, run_id, "evidence", problems)
         die(E_EVIDENCE, "证据不合格：\n  - " + "\n  - ".join(problems))
-    return path, ev, parsed["all"]["pass"], parsed["compat"]["pass"]
+    return path, ev, parsed
 
 
 def load_review(fid, run_id, digest):
@@ -318,6 +400,26 @@ def cmd_start(d, fid, args):
     if bad:
         die(E_STATE, "%s 的 allowed_paths 含非法条目：%s" % (fid, bad))
 
+    # 分类载体与冻结基线：start 时一次定死，accept 只与冻结值比，不再跟滚动基线漂。
+    pname, carriers, prof = resolve_profile(task)
+    cur = load(BASE) or {}
+    frozen = {"profile": pname,
+              "all": int(cur.get("all") or 0),
+              "compat": int(cur.get("compat") or 0)}
+    retired = [x for x in (task.get("gov_retired_ids") or []) if isinstance(x, str) and x]
+    if "gov" in carriers:
+        g = measure_gov()
+        frozen["gov"] = g["gov"]
+        frozen["gov_asserts"] = g["gov_asserts"]
+        frozen["gov_ids"] = g["gov_ids"]
+        unknown = [x for x in retired if x not in set(g["gov_ids"])]
+        if unknown:
+            die(E_STATE, "gov_retired_ids 含基线里不存在的标识（不许凭空申报退役）：%s"
+                         % (unknown[:5],))
+        frozen["gov_retired"] = sorted(set(retired))
+    elif retired:
+        die(E_STATE, "%s 的载体不含 gov，不得声明 gov_retired_ids" % fid)
+
     p = subprocess.run([sys.executable, CHECKER, "freeze", "--feature", fid,
                         "--by", args.by or "scheduler", "--repo", ROOT],
                        cwd=ROOT, capture_output=True, text=True)
@@ -330,9 +432,14 @@ def cmd_start(d, fid, args):
     f["started_at"] = now()
     f["base_commit"] = git("rev-parse", "HEAD")[1]
     f["candidate_base_digest"] = dg
+    f["acceptance_profile"] = pname
+    f["frozen_profile"] = pname
+    f["frozen_baseline"] = frozen
+    f["frozen_at"] = now()
     save(IDX, d)
-    append_progress("\n### %s - %s 开始（授权已冻结，base %s）\n"
-                    % (now(), fid, f["base_commit"][:12]))
+    append_progress("\n### %s - %s 开始（授权已冻结，base %s，profile=%s，冻结基线 %s）\n"
+                    % (now(), fid, f["base_commit"][:12], pname,
+                       ", ".join("%s=%s" % (k, frozen[k]) for k in ("all", "compat", "gov") if k in frozen)))
 
 
 def cmd_await(d, fid, args):
@@ -386,17 +493,32 @@ def cmd_accept(d, fid, args):
         die(E_EVIDENCE, "缺少 run_id")
 
     pol = policy()
-    fg = pol.get("feature_gate") or {}
+    task = detail(fid) or {}
+    pname, carriers, prof = resolve_profile(task)
+    frozen = frozen_of(f)
+    if frozen and frozen.get("profile") and frozen["profile"] != pname:
+        _write_failure(fid, run_id, "profile-drift",
+                       ["start 时冻结的 profile=%s，现为 %s" % (frozen["profile"], pname)])
+        die(E_GATE, "acceptance_profile 在 start 之后被改（frozen=%s，now=%s）："
+                    "分类载体不得事后漂移" % (frozen["profile"], pname))
     base = load(BASE) or {}
-    base_all = int(base.get("all") or 0)
-    min_delta = int(fg.get("min_delta_all") or 0)
+    if not frozen:
+        if "gov" in carriers:
+            # gov 载体没有冻结记录 = 门槛无从判定；不许退化成「基线 0」蒙过 +20。
+            _write_failure(fid, run_id, "no-frozen", ["profile=%s 缺少 start 冻结的 gov 基线" % pname])
+            die(E_GATE, "%s 属 %s，但没有 start 时冻结的基线记录：必须先 start 冻结基线，"
+                        "或按 D2 一次性历史迁移单独获批" % (fid, pname))
+        # 兼容 start 之前就立项的在途 Feature：退回滚动基线，并在进度里留痕（不静默）。
+        frozen = {"all": int(base.get("all") or 0), "compat": int(base.get("compat") or 0)}
+        append_progress("\n### %s 验收使用滚动基线（无 start 冻结记录）：%s\n"
+                        % (now(), json.dumps(frozen, ensure_ascii=False, sort_keys=True)))
 
     dg, _files = content_digest()
     if f.get("candidate_content_digest") != dg:
         _write_failure(fid, run_id, "content-drift", ["await 之后候选内容发生变化"])
         die(E_DRIFT, "候选内容在 await 之后变化，旧证据失效：重新跑门禁并再次 await")
 
-    ev_path, ev, all_pass, compat_pass = check_evidence(fid, run_id, dg)
+    ev_path, ev, parsed = check_evidence(fid, run_id, dg, carriers)
     rv_path, rv = load_review(fid, run_id, dg)
 
     implemented_by = args.implemented_by or f.get("implemented_by") or ""
@@ -409,10 +531,58 @@ def cmd_accept(d, fid, args):
     if implemented_by and rv.get("reviewed_by") == implemented_by:
         die(E_IDENTITY, "审查者不能是实现者（reviewed_by == implemented_by == %s）" % implemented_by)
 
-    if all_pass < base_all + min_delta:
-        _write_failure(fid, run_id, "gate",
-                       ["all=%d 未达 baseline(%d)+%d" % (all_pass, base_all, min_delta)])
-        die(E_GATE, "all=%d 未达 baseline(%d)+%d" % (all_pass, base_all, min_delta))
+    gate_nums = {}
+    for carrier in carriers:
+        got = parsed[carrier]["pass"]
+        b = int(frozen.get(carrier) or 0)
+        need = b + min_delta_for(carrier, prof)
+        gate_nums[carrier] = {"pass": got, "baseline": b, "min": need, "delta": got - b}
+        if got < need:
+            _write_failure(fid, run_id, "gate",
+                           ["%s=%d 未达冻结基线(%d)+%d" % (carrier, got, b, need)])
+            die(E_GATE, "%s=%d 未达 baseline(%d)+%d（冻结基线，profile=%s）"
+                        % (carrier, got, b, need, pname))
+
+    # 非载体套件只许不回归：分类不得用「回归既有载体」换「增长自己的载体」。
+    for carrier in ("all", "compat"):
+        if carrier in carriers:
+            continue
+        got = parsed[carrier]["pass"]
+        b = int(frozen.get(carrier) or 0)
+        if got < b:
+            _write_failure(fid, run_id, "regress",
+                           ["%s=%d 低于冻结基线 %d" % (carrier, got, b)])
+            die(E_GATE, "%s=%d 低于冻结基线 %d（profile=%s 该载体只要求不回归）"
+                        % (carrier, got, b, pname))
+
+    if "gov" in carriers:
+        rec = next((r for r in (ev.get("suites") or []) if r.get("name") == "gov"), {}) or {}
+        cur_ids = set(rec.get("test_ids") or [])
+        fz_ids = set(frozen.get("gov_ids") or [])
+        retired = set(frozen.get("gov_retired") or [])
+        gone = sorted(fz_ids - cur_ids)
+        undeclared = [x for x in gone if x not in retired]
+        if undeclared:
+            _write_failure(fid, run_id, "ids", ["gov 标识消失未申报：%s" % undeclared[:5]])
+            die(E_GATE, "gov 用例标识有 %d 条消失且未申报退役（测试标识必须稳定）：%s"
+                        % (len(undeclared), undeclared[:3]))
+        cm = (ev.get("carrier_metrics") or {}).get("gov") or {}
+        ops_now = cm.get("exec_assert_ops")
+        if ops_now is None:
+            ops_now = cm.get("assert_ops")
+        ops_base = frozen.get("gov_asserts")
+        cases_delta = parsed["gov"]["pass"] - int(frozen.get("gov") or 0)
+        if not (isinstance(ops_now, int) and isinstance(ops_base, int)):
+            _write_failure(fid, run_id, "ids", ["缺 gov 断言操作数，无法判拆分"])
+            die(E_GATE, "缺少可比的 gov 断言操作数（carrier_metrics.gov.exec_assert_ops（回退 assert_ops）"
+                        " / frozen_baseline.gov_asserts）")
+        if ops_now - ops_base < cases_delta:
+            _write_failure(fid, run_id, "gate",
+                           ["gov 断言增长 %d < 用例增长 %d" % (ops_now - ops_base, cases_delta)])
+            die(E_GATE, "gov 断言增长 %d 少于用例增长 %d：疑似把旧用例拆成多条刷量"
+                        % (ops_now - ops_base, cases_delta))
+        gate_nums["gov"]["ids"] = len(cur_ids)
+        gate_nums["gov"]["assert_ops"] = ops_now
 
     tx_id = "tx-%s-%s" % (fid, hashlib.sha256((run_id + now()).encode()).hexdigest()[:12])
     rev = load(REV) or {"meta": {}, "revisions": []}
@@ -435,7 +605,9 @@ def cmd_accept(d, fid, args):
         "review": os.path.relpath(rv_path, ROOT).replace("\\", "/"),
         "accepted_by": accepted_by, "implemented_by": implemented_by,
         "reviewed_by": rv.get("reviewed_by"),
-        "gate": {"all": all_pass, "compat": compat_pass},
+        "gate": gate_nums,
+        "acceptance_profile": pname,
+        "frozen_baseline": frozen,
     }
     save(INTENT, intent)
 
@@ -449,8 +621,9 @@ def cmd_accept(d, fid, args):
 
     revs.append({
         "tx_id": tx_id, "feature": fid, "at": now(),
-        "before": {"all": base_all, "compat": int(base.get("compat") or 0)},
-        "after": {"all": all_pass, "compat": compat_pass},
+        "acceptance_profile": pname,
+        "before": {k: int(frozen.get(k) or 0) for k in ("all", "compat", "gov") if k in frozen},
+        "after": {k: parsed[k]["pass"] for k in ("all", "compat", "gov") if k in parsed},
         "evidence": intent["evidence"], "review": intent["review"],
         "candidate_commit": intent["candidate_commit"],
         "candidate_content_digest": dg,
@@ -465,8 +638,15 @@ def cmd_accept(d, fid, args):
     rev["meta"]["last_tx_id"] = tx_id
     save(REV, rev)
 
-    save(BASE, {"all": all_pass, "compat": compat_pass, "at": now(),
-                "feature": fid, "tx_id": tx_id})
+    new_base = {"all": parsed["all"]["pass"], "compat": parsed["compat"]["pass"],
+                "at": now(), "feature": fid, "tx_id": tx_id,
+                "acceptance_profile": pname}
+    if "gov" in parsed:
+        rec = next((r for r in (ev.get("suites") or []) if r.get("name") == "gov"), {}) or {}
+        new_base["gov"] = parsed["gov"]["pass"]
+        new_base["gov_ids_sha256"] = rec.get("ids_sha256")
+        new_base["gov_asserts"] = gate_nums["gov"]["assert_ops"]
+    save(BASE, new_base)
     append_progress("\n### %s - %s 验收通过（%s，tx %s）\n" % (now(), fid, accepted_by, tx_id))
 
     intent["phase"] = "written"
@@ -478,8 +658,10 @@ def cmd_accept(d, fid, args):
 def _finish_commit(intent, args):
     if getattr(args, "no_commit", False):
         return
-    msg = "feat(%s): 验收通过（all %d/0，compat %d/0，tx %s）" % (
-        intent["feature"], intent["gate"]["all"], intent["gate"]["compat"], intent["tx_id"])
+    g = intent["gate"]
+    nums = "，".join("%s %d" % (k, (g[k]["pass"] if isinstance(g.get(k), dict) else g[k]))
+                    for k in ("all", "compat", "gov") if k in g)
+    msg = "feat(%s): 验收通过（%s，tx %s）" % (intent["feature"], nums, intent["tx_id"])
     if getattr(args, "commit_cmd", None):
         rc = subprocess.run(args.commit_cmd, shell=True, cwd=ROOT).returncode
         if rc != 0:

@@ -61,7 +61,9 @@ while [ "$n" -lt "$MAX" ]; do
   if [ "$FID" = "NONE" ] || [ -z "$FID" ]; then echo "没有可执行的 Feature"; break; fi
 
   BASE=$(baseline)
-  echo "=================== $FID (baseline all=$BASE, 需 +$MIN_DELTA) ==================="
+  PROFILE=$($PY -c "import json,io;print((json.load(io.open('docs/features/$FID.json',encoding='utf-8')) or {}).get('acceptance_profile','game_framework'))" 2>/dev/null)
+  PROFILE=${PROFILE:-game_framework}
+  echo "=================== $FID (profile=$PROFILE, baseline all=$BASE, 需 +$MIN_DELTA) ==================="
   ST=$($PY -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f['status'] for f in d['features'] if f['id']=='$FID'][0])")
   AWAIT=$($PY -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print([f.get('awaiting_review',False) for f in d['features'] if f['id']=='$FID'][0])")
   if [ "$ST" = "in_progress" ] && [ "$AWAIT" = "False" ]; then
@@ -75,6 +77,12 @@ while [ "$n" -lt "$MAX" ]; do
     $PY tools/feature_status.py start "$FID" --by scheduler || { echo "启动 $FID 失败"; exit 1; }
   fi
 
+  if [ "$PROFILE" = "gov_tooling" ] || [ "$PROFILE" = "mixed" ]; then
+    CHECKLINE="必须 gov fail=0 skip=0 且通过用例数比 start 时冻结的 gov 基线多 $MIN_DELTA 条，all/compat 不得回归（bash tools/gate.sh all compat gov 全绿）。"
+  else
+    CHECKLINE="必须 all fail=0 且 pass 比 $BASE 至少多 $MIN_DELTA 条，compat fail=0。"
+  fi
+
   clog="$LOGDIR/codex-$FID.log"
   prompt="你是 GMGF 的执行工程师。禁止 git commit、禁止建分支、禁止 push、禁止自己 await/accept。本次只做 Feature $FID，做完立刻停，不要顺手做后面的 Feature。
 
@@ -83,9 +91,8 @@ while [ "$n" -lt "$MAX" ]; do
 第三步：实现。只在 $FID.json 的 allowed_paths 内改动；测试放 tests/unit/<name>/ 或 tests/integration/<name>/；新增 suite 需在 tests/run.gd 的 SUITES 与 _run_suite 分支里登记（协议段只许新增，不许删改既有注册）。
 第四步：逐条实现 acceptance_criteria，每条至少一条断言，断言文案里带上实际测到的值。
 第五步：亲自跑
-  \"$GODOT\" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=all
-  \"$GODOT\" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=compat
-必须 all fail=0 且 pass 比 $BASE 至少多 $MIN_DELTA 条，compat fail=0。
+  bash $ROOT/tools/gate.sh all compat gov
+$CHECKLINE
 最后输出一段 SUMMARY：新增了哪些文件、每条验收标准对应的断言名、all/compat 实际数字、以及没做到或做了假设的地方。"
 
   if [ "${SKIP_CODEX:-0}" -eq 1 ]; then
@@ -112,21 +119,34 @@ while [ "$n" -lt "$MAX" ]; do
   gate() {
     local suite="$1"
     local log="$LOGDIR/gate-$FID-${suite}.log"
-    "$GODOT" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite="$suite" > "$log" 2>&1
+    if [ "$suite" = "gov" ]; then
+      ( cd "$ROOT" && bash tools/gate.sh gov ) > "$log" 2>&1
+    else
+      "$GODOT" --headless --path "$ROOT_NATIVE" -s res://tests/run.gd -- --suite="$suite" > "$log" 2>&1
+    fi
     local rc=$?
-    local s; s=$(grep -h "^SUMMARY " "$log" | tail -1)
+    local s; s=$(grep -h 'SUMMARY suite=' "$log" | tail -1)
     echo "    ${s:-无 SUMMARY}"
     [ $rc -eq 0 ] && [ -n "$s" ] && ! echo "$s" | grep -q "fail=[1-9]"
   }
   ok=1
+  if [ "$PROFILE" = "gov_tooling" ] || [ "$PROFILE" = "mixed" ]; then
+    gate gov || ok=0
+    AGOV=$(grep -h 'SUMMARY suite=gov' "$LOGDIR/gate-$FID-gov.log" | tail -1 | sed -n 's/.*pass=\([0-9]*\).*/\1/p')
+    AGOV=${AGOV:-0}
+    GBASE=$($PY -c "import json,io;d=json.load(io.open('docs/feature-list.json',encoding='utf-8'));print(([f for f in d['features'] if f['id']=='$FID'][0].get('frozen_baseline') or {}).get('gov',0))")
+    GBASE=${GBASE:-0}
+    [ "$AGOV" -ge $((GBASE + MIN_DELTA)) ] || { echo "  [红] gov 只增 $((AGOV - GBASE)) 条，不足 $MIN_DELTA"; ok=0; }
+  fi
   gate all || { echo "  [红] all 失败，复跑一次"; gate all || ok=0; }
-  AALL=$(grep -h "^SUMMARY " "$LOGDIR/gate-$FID-all.log" | tail -1 | sed -n 's/.*pass=\([0-9]*\).*/\1/p')
+  AALL=$(grep -h 'SUMMARY suite=all' "$LOGDIR/gate-$FID-all.log" | tail -1 | sed -n 's/.*pass=\([0-9]*\).*/\1/p')
   AALL=${AALL:-0}
-  [ "$AALL" -ge $((BASE + MIN_DELTA)) ] || { echo "  [红] all 只增 $((AALL - BASE)) 条，不足 $MIN_DELTA"; ok=0; }
+  case "$PROFILE" in game_framework|mixed) NEEDALL=$((BASE + MIN_DELTA));; *) NEEDALL=$BASE;; esac
+  [ "$AALL" -ge "$NEEDALL" ] || { echo "  [红] all=$AALL 低于要求 $NEEDALL（profile=$PROFILE）"; ok=0; }
   gate compat || ok=0
 
   if [ $ok -ne 1 ] || [ $crc -ne 0 ]; then
-    $PY tools/feature_status.py reject "$FID" --reason "预检未过（all=$AALL base=$BASE codex=$crc）"
+    $PY tools/feature_status.py reject "$FID" --reason "预检未过（profile=$PROFILE all=$AALL base=$BASE codex=$crc）"
     echo "$FID 未通过，停止（后面的 Feature 依赖它）"; exit 1
   fi
 

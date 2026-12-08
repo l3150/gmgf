@@ -1,12 +1,52 @@
 {
   "schema": "gmgf.gate-policy/1",
-  "rule_version": "G-001B/1",
+  "rule_version": "G-001B/2",
   "notes": "门禁策略的唯一结构化来源。run_features.sh 与 feature_status.py 都从这里读，禁止再在脚本里写死数字。改本文件属于治理动作。",
   "feature_gate": {
     "min_delta_all": 20,
     "require_compat_clean": true,
     "require_all_clean": true,
-    "skip_policy": "skip 必须为 0；出现 skip 视为门禁未通过"
+    "skip_policy": "skip 必须为 0；出现 skip 视为门禁未通过",
+    "notes": "按 Feature 类型分载体计量：min_delta_all 只管 game_framework 的 all 载体，数值不变；profiles[*].min_delta 只管各自载体，数值同为 20，不得互相抵扣或换算。",
+    "profiles": {
+      "game_framework": {
+        "carriers": ["all"],
+        "min_delta": 20,
+        "carrier_available": true,
+        "notes": "默认类型。all ≥ 冻结基线 + min_delta_all，compat 不降；与 G-001B/1 完全一致。"
+      },
+      "gov_tooling": {
+        "carriers": ["gov"],
+        "min_delta": 20,
+        "carrier_available": true,
+        "suite_dir": "tests/governance",
+        "notes": "增长指标 = 实际运行并通过的治理测试用例数；all 只要求不回归（增量 0）；另需标识集稳定与断言随用例同步增长（防拆分刷量）。"
+      },
+      "mixed": {
+        "carriers": ["all", "gov"],
+        "min_delta": 20,
+        "carrier_available": true,
+        "notes": "两个载体分别满足各自要求，不得用一方增量补另一方。"
+      },
+      "editor": {
+        "carriers": ["editor"],
+        "min_delta": 20,
+        "carrier_available": false,
+        "notes": "编辑器套件载体未建：carrier_available=false 时禁止登记/启动（fail-closed），建成须另走治理变更。"
+      },
+      "doc_sdk": {
+        "carriers": ["docs"],
+        "min_delta": 20,
+        "carrier_available": false,
+        "notes": "文档契约载体未建：同上 fail-closed。"
+      },
+      "agent_workflow": {
+        "carriers": ["scenarios"],
+        "min_delta": 20,
+        "carrier_available": false,
+        "notes": "场景断言载体未建：同上 fail-closed；建成后也只算 fixture 判定，不替代 C 包 real 集成。"
+      }
+    }
   },
   "governance_gate": {
     "min_all": 4149,

@@ -16,7 +16,7 @@ concurrency:
 jobs:
   gate:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
         with:
@@ -43,6 +43,11 @@ jobs:
 
       - name: 证据管线（G-001C）
         run: python3 tests/governance/test_evidence_c.py
+
+      # gov 载体：治理类 Feature 的增长只认这一套（实际运行并通过的治理用例数）。
+      # 与 all/compat 同一个 SUMMARY 协议；skip/零断言即失败。
+      - name: 治理套件载体（gov）
+        run: python3 tools/governance/run_gov.py
 
       - name: 导入资源
         run: ./godot --headless --path "$PWD" --import

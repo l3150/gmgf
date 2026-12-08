@@ -210,7 +210,7 @@ class EvidenceTest(unittest.TestCase):
         self.assertEqual(ev["compat_exit"], 0)
         self.assertEqual(ev["summary_lines"]["all"],
                          ["SUMMARY suite=all pass=40 fail=0 skip=0"])
-        self.assertEqual(ev["policy_version"], "G-001B/1")
+        self.assertEqual(ev["policy_version"], "G-001B/2")
         self.assertEqual(ev["guard"]["verdict"], "ok")
         self.assertTrue(ev["guard"]["manifest_sha256"])
         self.assertIn("task_auth", ev)
