@@ -1,8 +1,8 @@
 {
-  "manifest_sha256": "8e84d4b05acda531ba0683c60f62c90d8f9817a396e27fc35043302a33c8282f",
+  "manifest_sha256": "3a8357a2e54ec2055c3629a68d8ddc15f9ab7daeffda3aa2cf132a239e27546f",
   "note": "封印（seal）前不得作为可信依据",
   "schema": "gmgf.guard-trusted/1",
-  "sealed_at": "2026-12-08T14:27:58Z",
-  "sealed_by": "GMGF-Project-Owner / CI-Hotfix-V2 / 2026-12-08",
-  "trusted_governance_commit": "aad34ac0758cf8c9621e151f8996b8a032bd2178"
+  "sealed_at": null,
+  "sealed_by": null,
+  "trusted_governance_commit": null
 }

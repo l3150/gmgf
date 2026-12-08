@@ -17,6 +17,11 @@ jobs:
   gate:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # 仓里有 3 个 tracked 的 __pycache__/*.pyc：跑 Python 测试/门禁会把它们重写，
+      # 于是 produce 内部的 guard 校验会报「保护目录内容变更」→ CI 假红。
+      # 关掉字节码写入，保持工作区与封印时一致（.pyc 入库的根因另立专项，不在本次范围）。
+      PYTHONDONTWRITEBYTECODE: "1"
     steps:
       - uses: actions/checkout@v5
         with:
@@ -52,17 +57,30 @@ jobs:
       - name: 导入资源
         run: ./godot --headless --path "$PWD" --import
 
-      # 门禁与证据由同一个生成器产出：CI 的结果不是「另一次手工跑」，而是可被 compare 的证据。
-      - name: 全量 + 兼容 + 证据生成
+      # CI 证据与 Feature 证据是两个域：CI 证据只绑定本次提交与运行（commit/run_id/引擎/测试结果），
+      # 落 docs/evidence/ci/ 下，不属于任何 Feature；gate_evidence.py check 会拒收它，
+      # 因此它不可能被 Feature 状态机当作正式 accept 依据。
+      - name: 全量 + 兼容 + 证据生成（CI 证据）
         run: |
           set -euo pipefail
           GODOT_BIN="$PWD/godot" python3 tools/governance/gate_evidence.py produce \
-            --feature CI --runner-id github-actions
+            --scope ci --runner-id github-actions \
+            --commit "$GITHUB_SHA" --run-id "${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+
+      # 自校验：CI 必须亲自跑一遍 check-ci。否则证据不合格也无人发现（红队 R2-01/R2-02 的共同前提
+      # 就是「CI 从不校验自己产出的证据」）。
+      - name: 校验 CI 证据（check-ci）
+        run: |
+          set -euo pipefail
+          python3 tools/governance/gate_evidence.py check-ci \
+            --evidence "docs/evidence/ci/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}/evidence.json"
 
       - name: 归档证据与原始日志
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: gate-evidence
-          path: docs/evidence/gates/**
+          path: |
+            docs/evidence/gates/**
+            docs/evidence/ci/**
           if-no-files-found: warn

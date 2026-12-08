@@ -104,7 +104,14 @@ class Fixture(object):
         if os.name != "nt":
             os.chmod(str(stub), 0o755)
         # 独立环境字典注入，不污染全局 os.environ
-        self.env = dict(os.environ, GODOT_BIN=str(stub))
+        # 必须剔除父环境里的 GITHUB_*：CI 上 GITHUB_SHA 恒存在，继承下来会让 _ci_workflow 取到
+        # 真实提交号而不是夹具提交号 → 在 Actions 里 5 个用例红、本地却全绿（预演曾因此漏检）。
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GITHUB_")}
+        self.env.update(GODOT_BIN=str(stub),
+                        # CI 证据必须绑定真实运行，测试里注入同形变量（GITHUB_SHA 留给 _ci_workflow 退回 commit）
+                        GITHUB_REPOSITORY="fixture/gmgf", GITHUB_WORKFLOW="gate",
+                        GITHUB_RUN_ID="100001", GITHUB_RUN_ATTEMPT="1",
+                        GITHUB_JOB="gate", GITHUB_REF="refs/heads/main")
         self.root = Path(tempfile.mkdtemp(prefix="gmgf-evidence-"))
         for rel in ("tools/governance", "docs/features", "docs/evidence", "addons/gmgf/core",
                     "tests/compatibility"):
@@ -114,6 +121,13 @@ class Fixture(object):
                          (POLICY, "tools/governance/policy.json"),
                          (STATUS, "tools/feature_status.py")):
             shutil.copy2(src, self.root / dst)
+        # 替身门禁只跑 all=40 / compat=10 条：把 policy 的下限按同一量级缩放，
+        # 否则「通过数低于 policy 下限」这条 CI 校验会把所有合法用例判红。
+        pol_path = self.root / "tools/governance/policy.json"
+        pol = json.loads(pol_path.read_text(encoding="utf-8"))
+        pol["governance_gate"] = {"min_all": 40, "min_compat": 10,
+                                  "notes": "fixture：替身门禁量级"}
+        pol_path.write_text(json.dumps(pol, ensure_ascii=False, indent=2), encoding="utf-8")
 
         self.write("tools/gate.sh", STUB_GATE)
         self.write("tests/run.gd", RUN_GD)
@@ -166,10 +180,11 @@ class Fixture(object):
                            cwd=str(self.root), capture_output=True, text=True, env=self.env)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
-    def produce(self, *args):
+    def produce(self, *args, env=None):
         p = subprocess.run([sys.executable, str(self.root / "tools/governance/gate_evidence.py"),
                             "produce"] + list(args),
-                           cwd=str(self.root), capture_output=True, text=True, env=self.env)
+                           cwd=str(self.root), capture_output=True, text=True,
+                           env=dict(self.env, **(env or {})))
         return p.returncode, (p.stdout or "") + (p.stderr or "")
 
     def check(self, evidence_path):
@@ -202,6 +217,21 @@ class Fixture(object):
     def evidence(self, feature, run_id):
         p = self.root / "docs/evidence/gates" / feature / run_id / "evidence.json"
         return json.loads(p.read_text(encoding="utf-8"))
+
+    def ci_evidence_path(self, run_id):
+        return self.root / "docs/evidence/ci" / run_id / "evidence.json"
+
+    def check_ci(self, evidence_path):
+        p = subprocess.run([sys.executable, str(self.root / "tools/governance/gate_evidence.py"),
+                            "check-ci", "--evidence", str(evidence_path)],
+                           cwd=str(self.root), capture_output=True, text=True, env=self.env)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
+
+    def compare(self, local, ci):
+        p = subprocess.run([sys.executable, str(self.root / "tools/governance/gate_evidence.py"),
+                            "compare", "--local", str(local), "--ci", str(ci)],
+                           cwd=str(self.root), capture_output=True, text=True, env=self.env)
+        return p.returncode, (p.stdout or "") + (p.stderr or "")
 
     def cleanup(self):
         shutil.rmtree(str(self.root), ignore_errors=True)
@@ -944,6 +974,348 @@ class EvidenceTest(unittest.TestCase):
         self.assertNotIn(str(self.f.root), str(stub), "替身必须留在仓外")
         self.assertEqual(list(self.f.root.rglob("fake_godot*")), [], "替身不得进入 fixture 仓")
         self.assertNotEqual(ev["engine"], "unknown")
+
+class CiScopeTest(unittest.TestCase):
+    """V3：CI 证据域——绑定提交/运行/引擎/结果，且不得被 Feature 验收路径接受。"""
+
+    def setUp(self):
+        self.f = Fixture()
+
+    def tearDown(self):
+        self.f.cleanup()
+
+    def _head(self):
+        return self.f.git("rev-parse", "HEAD").strip()
+
+    def test_produce_ci_binds_commit_run_and_engine(self):
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-1",
+                                 "--runner-id", "github-actions")
+        self.assertEqual(rc, 0, out)
+        self.assertIn("CI-EVIDENCE docs/evidence/ci/ci-1/evidence.json", out)
+        ev = json.loads(self.f.ci_evidence_path("ci-1").read_text(encoding="utf-8"))
+        self.assertEqual(ev["schema"], "gmgf.gate-evidence-ci/1")
+        self.assertEqual(ev["scope"], "ci")
+        self.assertEqual(ev["commit"], self._head())
+        self.assertEqual(ev["tree"], self.f.git("rev-parse", "HEAD^{tree}").strip())
+        self.assertEqual(ev["run_id"], "ci-1")
+        self.assertEqual(ev["runner_id"], "github-actions")
+        self.assertEqual(ev["engine"], STUB_ENGINE_VERSION)
+        self.assertEqual(ev["gate_exit"], 0)
+        self.assertEqual([r["name"] for r in ev["suites"]], ["all", "compat"])
+        self.assertTrue(ev["summary_lines"]["all"] and ev["summary_lines"]["compat"])
+        self.assertEqual(ev["content_digest_before"], ev["content_digest_after"])
+        self.assertIs(ev["content_changed_during_run"], False)
+        # 证据域隔离：CI 证据不得携带任何 Feature 绑定字段
+        for key in ("feature", "candidate", "task_auth", "test_ids_delta"):
+            self.assertNotIn(key, ev, "CI 证据不得携带 Feature 绑定字段 %s" % key)
+        rc, out = self.f.check_ci(self.f.ci_evidence_path("ci-1"))
+        self.assertEqual(rc, 0, out)
+        self.assertIn("OK ci commit=", out)
+
+    def test_ci_evidence_is_rejected_by_feature_check(self):
+        """负例：CI 证据当作 Feature 证据送 check，必须被拒。"""
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-2")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.f.check(str(self.f.ci_evidence_path("ci-2")))
+        self.assertEqual(rc, 2, out)
+        self.assertIn("CI 证据不得用于 Feature 验收", out)
+
+    def test_ci_evidence_cannot_be_smuggled_into_feature_dir(self):
+        """负例：把 CI 证据搬进 docs/evidence/gates/F001/ 也仍然无效（按 scope 拒收，不按位置）。"""
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-3")
+        self.assertEqual(rc, 0, out)
+        dst = self.f.root / "docs/evidence/gates/F001/ci-3/evidence.json"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_bytes(self.f.ci_evidence_path("ci-3").read_bytes())
+        rc, out = self.f.check(str(dst))
+        self.assertEqual(rc, 2, out)
+        self.assertIn("CI 证据不得用于 Feature 验收", out)
+
+    def test_feature_evidence_is_rejected_by_ci_check(self):
+        """反向隔离：Feature 证据也不能冒充 CI 证据。"""
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "r9")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.f.check_ci(self.f.root / "docs/evidence/gates/F001/r9/evidence.json")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("必须落在 docs/evidence/ci 下", out)
+        self.assertIn("不得携带 candidate", out)
+
+    def test_produce_ci_rejects_feature_flag_and_bad_targets(self):
+        rc, out = self.f.produce("--scope", "ci", "--feature", "F001", "--run-id", "x1")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("不接受 --feature", out)
+        for commit in ("deadbeef", "0" * 40, "../etc"):
+            rc, out = self.f.produce("--scope", "ci", "--commit", commit, "--run-id", "x2")
+            self.assertEqual(rc, 2, "%r 被放行：%s" % (commit, out))
+        for run_id in ("../escape", "a/b", "..", "."):
+            rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", run_id)
+            self.assertEqual(rc, 2, "%r 被放行：%s" % (run_id, out))
+        self.assertFalse((self.f.root / "docs/evidence").joinpath("escape").exists(), "越界建了目录")
+
+    def test_explicit_run_id_is_not_double_suffixed(self):
+        """--run-id 已经带了 attempt 时不得再追加一次（否则目录名与 CI 记录对不上）。"""
+        env = dict(self.f.env)
+        env.update({"GITHUB_RUN_ID": "900001", "GITHUB_RUN_ATTEMPT": "1"})
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(),
+                                 "--run-id", "900001-1", env=env)
+        self.assertEqual(rc, 0, out)
+        self.assertIn("docs/evidence/ci/900001-1/evidence.json", out)
+        self.assertFalse((self.f.root / "docs/evidence/ci/900001-1-1").exists())
+        # 未显式给 --run-id 时，从环境拼出的也是 900001-1（不是 900001-1-1）；
+        # 该 run_id 已有证据，所以这一步必须以「拒绝重放」结束，且拒绝信息里仍是不双拼的路径
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), env=env)
+        self.assertEqual(rc, 5, out)
+        self.assertIn("docs/evidence/ci/900001-1/evidence.json", out)
+        self.assertFalse((self.f.root / "docs/evidence/ci/900001-1-1").exists())
+
+    def test_check_ci_detects_tampering(self):
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-4")
+        self.assertEqual(rc, 0, out)
+        path = self.f.ci_evidence_path("ci-4")
+        good = json.loads(path.read_text(encoding="utf-8"))
+        cases = (("commit", "0" * 40), ("tree", "1" * 40), ("scope", "feature"),
+                 ("engine", "unknown"), ("gate_exit", 1), ("content_changed_during_run", True),
+                 ("content_digest_after", "2" * 64), ("checker_version", "G-001C/4"))
+        for key, val in cases:
+            ev = dict(good)
+            ev[key] = val
+            path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+            rc, out = self.f.check_ci(path)
+            self.assertEqual(rc, 2, "%s=%r 被放行：%s" % (key, val, out))
+        ev = dict(good)
+        ev["feature"] = "F001"
+        path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+        rc, out = self.f.check_ci(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("不得携带 feature", out)
+        ev = dict(good)
+        ev["suites"] = [r for r in good["suites"] if r.get("name") != "compat"]
+        path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+        rc, out = self.f.check_ci(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("缺 compat 套件", out)
+        path.write_text(json.dumps(good, ensure_ascii=False), encoding="utf-8")
+        rc, out = self.f.check_ci(path)
+        self.assertEqual(rc, 0, out)
+
+    def test_produce_ci_replay_is_refused_and_force_denied(self):
+        """重放必须拒绝：幂等早退不跑门禁，等于「空转也判绿」（红队 R2-01）。"""
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-5")
+        self.assertEqual(rc, 0, out)
+        path = self.f.ci_evidence_path("ci-5")
+        before = path.read_bytes()
+        mtime = path.stat().st_mtime_ns
+        # 把门禁换成必失败：若重放真的重跑门禁，会以 E_GATE 结束；若幂等早退，会 rc 0/IDEMPOTENT
+        gate = self.f.root / "tools/gate.sh"
+        gate.write_text("#!/bin/sh\necho FAIL 不该跑到这里\nexit 1\n", encoding="utf-8")
+        gate.chmod(0o755)
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-5")
+        self.assertEqual(rc, 5, out)
+        self.assertIn("拒绝重放", out)
+        self.assertNotIn("IDEMPOTENT", out)
+        self.assertEqual(path.read_bytes(), before, "重放改写了既有 CI 证据")
+        self.assertEqual(path.stat().st_mtime_ns, mtime)
+        self.f.git("checkout", "--", "tools/gate.sh")
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-5",
+                                 "--force")
+        self.assertEqual(rc, 5, out)
+        self.assertIn("FORCE_DENIED", out)
+        self.assertEqual(path.read_bytes(), before)
+
+    def test_ci_evidence_replay_does_not_bless_broken_evidence(self):
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-6")
+        self.assertEqual(rc, 0, out)
+        path = self.f.ci_evidence_path("ci-6")
+        ev = json.loads(path.read_text(encoding="utf-8"))
+        ev["gate_exit"] = 1
+        path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+        broken = path.read_bytes()
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-6")
+        self.assertEqual(rc, 5, out)
+        self.assertIn("拒绝重放", out)
+        self.assertEqual(path.read_bytes(), broken)
+
+    def test_failed_run_evidence_cannot_pass_check(self):
+        """回归：commit≠HEAD 时运行失败，留下的证据必须显式 ok=false，check-ci 不得放行。"""
+        rc, out = self.f.produce("--scope", "ci", "--commit", self.f.git("rev-parse", "HEAD~1").strip(),
+                                 "--run-id", "bad1")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("不是当前 HEAD", out)
+        path = self.f.ci_evidence_path("bad1")
+        self.assertTrue(path.exists(), "失败运行未留证据，无法诊断")
+        ev = json.loads(path.read_text(encoding="utf-8"))
+        self.assertIs(ev["ok"], False)
+        self.assertEqual([f["code"] for f in ev["failures"]], ["HEAD"])
+        rc, out = self.f.check_ci(path)
+        self.assertEqual(rc, 2, "失败运行的证据被当成通过凭据：%s" % out)
+        self.assertIn("ok=False", out)
+
+    def test_dirty_worktree_blocks_ci_evidence(self):
+        """脏工作区：结果不得记在某个提交名下（Feature 有这条防线，CI 也必须有）。"""
+        (self.f.root / "docs/progress.md").write_text("# p\n改动\n", encoding="utf-8")
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "d1")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("工作区有未提交改动", out)
+        ev = json.loads(self.f.ci_evidence_path("d1").read_text(encoding="utf-8"))
+        self.assertIn("docs/progress.md", " ".join(ev["worktree_dirty"]["before"]))
+        self.assertIs(ev["ok"], False)
+        rc, out = self.f.check_ci(self.f.ci_evidence_path("d1"))
+        self.assertEqual(rc, 2, out)
+        # 未跟踪的引擎二进制/导入缓存不算脏（CI 检出后它们必然存在）
+        self.f.git("checkout", "--", "docs/progress.md")
+        (self.f.root / "godot").write_text("#!/bin/sh\n", encoding="utf-8")
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "d2")
+        self.assertEqual(rc, 0, "未跟踪的引擎二进制把 CI 判脏了：%s" % out)
+        ev = json.loads(self.f.ci_evidence_path("d2").read_text(encoding="utf-8"))
+        self.assertEqual(ev["worktree_dirty"], {"before": [], "after": []})
+
+    def test_ci_evidence_requires_real_run_identity(self):
+        """没有 CI 运行身份（GITHUB_RUN_ID 等）时，本地不得产出可用的 CI 证据。"""
+        env = {k: v for k, v in self.f.env.items() if not k.startswith("GITHUB_")}
+        proc = subprocess.run([sys.executable, str(self.f.root / "tools/governance/gate_evidence.py"),
+                               "produce", "--scope", "ci", "--commit", self._head(), "--run-id", "l1"],
+                              cwd=str(self.f.root), capture_output=True, text=True, env=env)
+        rc, out = proc.returncode, (proc.stdout or "") + (proc.stderr or "")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("必须来自 CI 运行环境", out)
+        self.assertFalse((self.f.root / "docs/evidence/ci/l1/evidence.json").exists())
+
+    def test_check_ci_rejects_weak_workflow_and_logs(self):
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-7")
+        self.assertEqual(rc, 0, out)
+        path = self.f.ci_evidence_path("ci-7")
+        good = json.loads(path.read_text(encoding="utf-8"))
+        cases = (
+            ("workflow.run_id=None", lambda ev: ev["workflow"].__setitem__("run_id", None), "workflow.run_id"),
+            ("workflow.sha!=commit", lambda ev: ev["workflow"].__setitem__("sha", "5" * 40), "workflow.sha"),
+            ("log_paths 不存在", lambda ev: ev.__setitem__("log_paths", ["docs/evidence/ci/ci-7/nope.log"]), "不存在"),
+            ("log_paths 越界", lambda ev: ev.__setitem__("log_paths", ["../../etc/passwd"]), "越出本次运行目录"),
+            ("log_dir 错位", lambda ev: ev.__setitem__("log_dir", "docs/evidence/gates/F001/ci-7"), "log_dir"),
+            ("ok 缺失", lambda ev: ev.__setitem__("ok", None), "ok=None"),
+            ("failures 非空", lambda ev: ev.__setitem__("failures", [{"code": "GATE", "detail": "x"}]), "failures"),
+            ("head.commit 不符", lambda ev: ev["head"].__setitem__("commit", "0" * 40), "head.commit"),
+            ("worktree_dirty 非空", lambda ev: ev.__setitem__("worktree_dirty", {"before": ["a"], "after": []}), "worktree_dirty"),
+            ("suite result=fail", lambda ev: ev["suites"][0].__setitem__("result", "fail"), "result='fail'"),
+        )
+        for label, mutate, expect in cases:
+            ev = json.loads(json.dumps(good))
+            mutate(ev)
+            path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+            rc, out = self.f.check_ci(path)
+            self.assertEqual(rc, 2, "%s 被放行：%s" % (label, out))
+            self.assertIn(expect, out, "%s 的报错没说到点上：%s" % (label, out))
+        path.write_text(json.dumps(good, ensure_ascii=False), encoding="utf-8")
+        rc, out = self.f.check_ci(path)
+        self.assertEqual(rc, 0, out)
+
+    def test_check_ci_enforces_policy_pass_floor(self):
+        """测试静默缩水也要抓：通过数低于 policy 下限即无效。"""
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-8")
+        self.assertEqual(rc, 0, out)
+        path = self.f.ci_evidence_path("ci-8")
+        good = json.loads(path.read_text(encoding="utf-8"))
+        ev = json.loads(json.dumps(good))
+        ev["summary_lines"]["all"] = ["SUMMARY suite=all pass=39 fail=0 skip=0"]
+        path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+        rc, out = self.f.check_ci(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("低于 policy 下限", out)
+        ev = json.loads(json.dumps(good))
+        ev["summary_lines"]["compat"] = ["SUMMARY suite=compat pass=9 fail=1 skip=0"]
+        path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+        rc, out = self.f.check_ci(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("有失败或跳过", out)
+
+    def test_ci_evidence_does_not_dirty_feature_candidate(self):
+        """CI 产物不得把 Feature 候选判脏（否则在本地跑过 CI 证据就再也产不出 Feature 证据）。"""
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-9")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "f9")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.f.check(str(self.f.root / "docs/evidence/gates/F001/f9/evidence.json"))
+        self.assertEqual(rc, 0, "CI 产物拖脏了 Feature 候选：%s" % out)
+
+    def test_compare_refuses_mixed_domains(self):
+        """CI 证据与 Feature 证据不可比：要显式拒绝，不能给出「内容一致却 DIFF」的假象。"""
+        rc, out = self.f.produce("--feature", "F001", "--run-id", "c1")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "c2")
+        self.assertEqual(rc, 0, out)
+        rc, out = self.f.compare(str(self.f.root / "docs/evidence/gates/F001/c1/evidence.json"),
+                                 str(self.f.ci_evidence_path("c2")))
+        self.assertEqual(rc, 2, out)
+        self.assertIn("不可比", out)
+
+    def test_sha_mismatch_yields_failed_evidence_not_green(self):
+        """GITHUB_SHA 与 --commit 不符：留 ok=false 诊断证据，check-ci 必须拒（红队 R2-02 的判据分叉）。"""
+        head = self._head()
+        env = dict(self.f.env, GITHUB_SHA=self.f.git("rev-parse", "HEAD~1").strip())
+        rc, out = self.f.produce("--scope", "ci", "--commit", head, "--run-id", "sha-mis", env=env)
+        self.assertEqual(rc, 3, out)
+        self.assertIn("workflow.sha 与提交不符", out)
+        path = self.f.ci_evidence_path("sha-mis")
+        ev = json.loads(path.read_text(encoding="utf-8"))
+        self.assertFalse(ev["ok"])
+        self.assertIn("WORKFLOW", [f["code"] for f in ev["failures"]])
+        rc, out = self.f.check_ci(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("workflow.sha", out)
+
+    def test_check_ci_requires_hex40_sha(self):
+        """P1-01：sha 不是 40 位提交号时曾被跳过一致性校验（'zzzz' 判 OK）。"""
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-11")
+        self.assertEqual(rc, 0, out)
+        path = self.f.ci_evidence_path("ci-11")
+        good = json.loads(path.read_text(encoding="utf-8"))
+        for bad in ("zzzz", "deadbeef", ""):
+            ev = json.loads(json.dumps(good))
+            ev["workflow"]["sha"] = bad
+            path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+            rc, out = self.f.check_ci(path)
+            self.assertEqual(rc, 2, "sha=%r 被放行：%s" % (bad, out))
+            self.assertIn("workflow.sha", out)
+        path.write_text(json.dumps(good, ensure_ascii=False), encoding="utf-8")
+        self.assertEqual(self.f.check_ci(path)[0], 0)
+
+    def test_check_ci_requires_head_tree(self):
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-12")
+        self.assertEqual(rc, 0, out)
+        path = self.f.ci_evidence_path("ci-12")
+        good = json.loads(path.read_text(encoding="utf-8"))
+        for bad in ("0" * 40, None):
+            ev = json.loads(json.dumps(good))
+            ev["head"]["tree"] = bad
+            path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+            rc, out = self.f.check_ci(path)
+            self.assertEqual(rc, 2, "head.tree=%r 被放行：%s" % (bad, out))
+            self.assertIn("head.tree", out)
+
+    def test_check_ci_summary_must_match_suite_assertions(self):
+        """摘要与明细必须自洽：pass=99999 不能只靠下限过账（P2-04）。"""
+        rc, out = self.f.produce("--scope", "ci", "--commit", self._head(), "--run-id", "ci-13")
+        self.assertEqual(rc, 0, out)
+        path = self.f.ci_evidence_path("ci-13")
+        good = json.loads(path.read_text(encoding="utf-8"))
+        ev = json.loads(json.dumps(good))
+        ev["summary_lines"]["all"] = ["SUMMARY suite=all pass=99999 fail=0 skip=0"]
+        path.write_text(json.dumps(ev, ensure_ascii=False), encoding="utf-8")
+        rc, out = self.f.check_ci(path)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("与套件断言数", out)
+
+    def test_feature_scope_still_requires_real_feature_id(self):
+        """严格校验保留：--scope feature 仍只认 F### 且任务文件必须存在。"""
+        for feature in ("CI", "ci", "F00", "F0000", ""):
+            rc, out = self.f.produce("--feature", feature, "--run-id", "f1")
+            self.assertEqual(rc, 2, "%r 被放行：%s" % (feature, out))
+        self.assertIn("F###", out)
+        rc, out = self.f.produce("--run-id", "f2")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("F###", out)
+        rc, out = self.f.produce("--feature", "F999", "--run-id", "f3")
+        self.assertEqual(rc, 2, out)
+        self.assertIn("任务文件不存在", out)
 
 
 if __name__ == "__main__":

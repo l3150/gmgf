@@ -41,6 +41,9 @@
 用法
   python tools/governance/gate_evidence.py produce --feature F061 --runner-id reviewer
   python tools/governance/gate_evidence.py compare --local <a.json> --ci <b.json>
+  produce --scope ci --runner-id github-actions
+           产出 CI 证据：只绑定提交/运行号/引擎/测试结果，落 docs/evidence/ci/<run_id>/；
+           与 Feature 证据互不混用（check 一律拒收，不得作为 accept 依据）。
 """
 
 import argparse
@@ -62,6 +65,8 @@ GATE = os.path.join(ROOT, "tools", "gate.sh")
 TRUSTED = os.path.join(ROOT, "tools", "governance", "trusted.json")
 
 SCHEMA = "gmgf.gate-evidence/1"
+CI_SCHEMA = "gmgf.gate-evidence-ci/1"     # CI 运行证据：只绑提交/运行/引擎，不属于任何 Feature
+CI_DIR = os.path.join(ROOT, "docs", "evidence", "ci")
 
 E_OK, E_USAGE, E_DUP, E_DRIFT, E_WRITE, E_GATE, E_GUARD = 0, 2, 5, 3, 4, 6, 7
 
@@ -695,13 +700,20 @@ def _allowed_untracked():
     return (man.get("policy") or {}).get("allowed_untracked") or []
 
 
-def candidate_state(feature):
-    """候选绑定：commit + tree + 合同版本；顺带记录未提交改动（允许未跟踪项除外）。"""
-    st = head_state()
-    task = load(_task_path(feature)) or {}
-    allow = _allowed_untracked()
+# CI 证据目录里的东西与 Feature 候选「被测内容」无关：本地跑过 `produce --scope ci` 之后，
+# 未跟踪的 CI 产物不得把 Feature 候选判脏（否则 CI 证据会反过来阻断 Feature 证据生成）。
+_CI_DIRTY_ALLOW = ("docs/evidence/ci", "docs/evidence/ci/**")
+
+
+def _dirty_paths(extra_allow=(), tracked_only=False):
+    """工作区里不被策略允许的改动（Feature 候选默认连未跟踪项一起算）。
+
+    `tracked_only=True` 只算已跟踪文件的改动：CI 检出的是某个提交，引擎二进制与导入缓存
+    必然以未跟踪形式存在，把它们算进脏名单会让 CI 证据永远产不出来。
+    """
+    allow = list(_allowed_untracked()) + list(extra_allow)
     dirty = []
-    rc, out = git("status", "--porcelain", "-uall", check=False)
+    rc, out = git("status", "--porcelain", *(("-uno",) if tracked_only else ("-uall",)), check=False)
     for line in out.splitlines():
         if len(line) < 4:
             continue
@@ -711,10 +723,17 @@ def candidate_state(feature):
         if any(_glob(path, pat) for pat in allow):
             continue
         dirty.append(path)
+    return dirty
+
+
+def candidate_state(feature):
+    """候选绑定：commit + tree + 合同版本；顺带记录未提交改动（允许未跟踪项除外）。"""
+    st = head_state()
+    task = load(_task_path(feature)) or {}
     return {"commit": st["commit"], "tree": st["tree"],
             "contract_version": task.get("contract_version"),
             "contract_source": os.path.relpath(_task_path(feature), ROOT).replace("\\", "/"),
-            "dirty": dirty}
+            "dirty": _dirty_paths(_CI_DIRTY_ALLOW)}
 
 
 def candidate_problems(cand):
@@ -881,6 +900,9 @@ def cmd_check(args):
     if not isinstance(ev, dict):
         print("FAIL 证据不是 JSON 对象")
         return E_USAGE
+    if ev.get("scope") == "ci" or ev.get("schema") == CI_SCHEMA:
+        print("FAIL CI 证据不得用于 Feature 验收（scope=ci，只作 CI 运行证据）：%s" % args.evidence)
+        return E_USAGE
     if "candidate" not in ev:
         print("LEGACY %s：无 candidate 字段（历史证据，按 historical_legacy 处理，不回填）"
               % args.evidence)
@@ -1013,6 +1035,8 @@ def carrier_metrics(text):
 
 def cmd_produce(args):
     """产出证据。feature/run_id 先过格式关：拼路径之前就要保证落在 docs/evidence/gates 下。"""
+    if getattr(args, "scope", "feature") == "ci":
+        return produce_ci(args)
     feature = args.feature
     if not isinstance(feature, str) or not _FEATURE_ID.match(feature):
         sys.stderr.write("FAIL feature 必须是 F### 形态的编号：%r\n" % (feature,))
@@ -1141,6 +1165,342 @@ def cmd_produce(args):
     return E_OK
 
 
+# --- CI 证据域（produce --scope ci）----------------------------------------------------
+# 为什么单独一个域：CI 跑在任意提交上，没有 Feature 任务合同、没有候选绑定、也不该参与
+# baseline 漂移判定；把 CI 结果硬塞进 Feature 证据只会让两套语义互相污染。因此这里只绑定
+# 「提交 + 运行号 + 引擎 + 测试结果」，落在 docs/evidence/ci/<run_id>/ 下，且 check 一律拒收
+# （见 cmd_check），确保它不可能被 Feature 状态机当作正式 accept 依据。
+
+
+def _ci_target(args):
+    """CI 证据的绑定目标：提交（--commit > GITHUB_SHA > HEAD）与运行号（--run-id > GITHUB_RUN_ID）。"""
+    raw = getattr(args, "commit", None) or os.environ.get("GITHUB_SHA") or git("rev-parse", "HEAD")[1]
+    if not (isinstance(raw, str) and _HEX40.match(raw)):
+        return None, None, "commit 必须是 40 位提交号（--commit / GITHUB_SHA / HEAD）：%r" % (raw,)
+    if git("cat-file", "-e", raw + "^{commit}", check=False)[0] != 0:
+        return None, None, "commit 不在本仓库历史里：%s" % raw
+    run_id = getattr(args, "run_id", None)
+    if not run_id:
+        # 只有从环境推断时才拼 attempt，避免 --run-id 里已经带了 attempt 又被追加一次
+        run_id = os.environ.get("GITHUB_RUN_ID")
+        attempt = os.environ.get("GITHUB_RUN_ATTEMPT")
+        if run_id and attempt:
+            run_id = "%s-%s" % (run_id, attempt)
+    if not run_id:
+        run_id = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    if not (isinstance(run_id, str) and _RUN_ID.match(run_id)) or run_id in (".", ".."):
+        return None, None, "run_id 只允许字母数字与 ._- ：%r" % (run_id,)
+    return raw, run_id, None
+
+
+def _ci_workflow(commit=None):
+    """CI 运行身份快照（GitHub Actions 环境变量的只读副本）。
+
+    `sha` 优先取 GITHUB_SHA；没有时退回被绑定的 commit（两者必须一致，见 ci_shape_problems）。
+    其余字段缺失则 produce_ci 直接拒绝——CI 证据必须能自证来自哪一次运行。
+    """
+    env = os.environ
+    return {"repository": env.get("GITHUB_REPOSITORY"), "workflow": env.get("GITHUB_WORKFLOW"),
+            "run_id": env.get("GITHUB_RUN_ID"), "run_attempt": env.get("GITHUB_RUN_ATTEMPT"),
+            "job": env.get("GITHUB_JOB"), "ref": env.get("GITHUB_REF"),
+            "sha": env.get("GITHUB_SHA") or commit}
+
+
+def produce_ci(args):
+    """产出 CI 证据：复用同一套门禁执行与日志归档，但不写 candidate/task_auth/基线漂移。"""
+    if getattr(args, "feature", None):
+        sys.stderr.write("FAIL --scope ci 不接受 --feature：CI 证据不属于任何 Feature（%r）\n"
+                         % (args.feature,))
+        return E_USAGE
+    if getattr(args, "force", False):
+        sys.stderr.write("DENIED(FORCE_DENIED) 禁止用 --force 覆盖既有 CI 证据（运维通道 OI-31 未裁决）\n")
+        return E_DUP
+    commit, run_id, err = _ci_target(args)
+    if err:
+        sys.stderr.write("FAIL %s\n" % err)
+        return E_USAGE
+
+    out_dir = os.path.join(CI_DIR, run_id)
+    ev_path = os.path.join(out_dir, "evidence.json")
+    rel_ev = os.path.relpath(ev_path, ROOT).replace("\\", "/")
+
+    if os.path.exists(ev_path):
+        # 幂等早退在这里是漏洞：CI 在 produce 之前就跑测试，任何能写仓的步骤都可以先塞一份
+        # 自洽证据进来，produce 直接打印 IDEMPOTENT 而不跑门禁 → 门禁一次没跑，CI 也是绿的。
+        # run_id 里已含 attempt，正常 CI 不会重复；要重跑就换新的 run_id。
+        sys.stderr.write("FAIL 该 run_id 已有 CI 证据，拒绝重放（重放不跑门禁，会让空转也判绿）：%s\n"
+                         % rel_ev)
+        return E_DUP
+
+    wf = _ci_workflow(commit)
+    missing = [k for k in ("repository", "workflow", "run_id", "run_attempt", "sha") if not wf.get(k)]
+    if missing:
+        sys.stderr.write("FAIL CI 证据必须来自 CI 运行环境，缺 GITHUB_%s：本地产物不得冒充 CI 证据\n"
+                         % "/".join(k.upper() for k in missing))
+        return E_USAGE
+
+    pol = policy()
+    tree = git("rev-parse", commit + "^{tree}")[1]
+    before = content_digest()
+    dirty_before = _dirty_paths(_CI_DIRTY_ALLOW, tracked_only=True)
+    g = guard_state()
+    need = ("all", "compat")
+    try:
+        rc, text, combined = run_gate(out_dir, need)
+        suites = suite_records(text, need)
+        gates = gates_record(suites, unattributed_count(text))
+        after = content_digest()
+        split_logs(text, out_dir)
+    except OSError as exc:
+        sys.stderr.write("FAIL 证据目录不可写，无法保存原始日志与证据：%s\n" % exc)
+        sys.exit(E_WRITE)
+
+    head = head_state()
+    dirty_after = _dirty_paths(_CI_DIRTY_ALLOW, tracked_only=True)
+
+    # 判定在前、落盘在后：任何一项不过，证据都要显式带 ok=false，避免「跑失败但留下自洽证据」
+    # 被 check-ci 当成通过凭据（证据可以留作诊断，但不得自证为通过）。
+    failures = []
+    if not (isinstance(wf.get("sha"), str) and _HEX40.match(wf.get("sha") or "")) or wf.get("sha") != commit:
+        # 运行身份自证：GITHUB_SHA 与 --commit 不一致时，这次运行描述的不是这个提交。
+        # 不提前 return——要留 ok=false 的诊断证据，但绝不允许它被当成通过凭据。
+        failures.append(("WORKFLOW", "workflow.sha 与提交不符（%r ≠ %s）：证据不能自证来自这次运行"
+                         % (wf.get("sha"), commit)))
+    if head["commit"] != commit:
+        failures.append(("HEAD", "绑定的提交不是当前 HEAD（%s ≠ %s）" % (commit[:12], head["commit"][:12])))
+    if before != after:
+        failures.append(("CONTENT", "测试期间内容发生变化（%s → %s）" % (before[:12], after[:12])))
+    if dirty_before or dirty_after:
+        both = list(dict.fromkeys(dirty_before + dirty_after))
+        failures.append(("DIRTY", "工作区有未提交改动（%d 个），证据所绑提交不是被测内容：%s"
+                         % (len(both), ", ".join(both[:5]))))
+    if g["verdict"] != "ok":
+        failures.append(("GUARD", "guard 未通过：%s" % g["detail"]))
+    if rc != 0:
+        failures.append(("GATE", "门禁退出码 %d" % rc))
+
+    ev = {
+        "schema": CI_SCHEMA,
+        "scope": "ci",
+        "commit": commit,
+        "tree": tree,
+        "run_id": run_id,
+        "runner": "ci",
+        "runner_id": args.runner_id,
+        "at": now(),
+        "workflow": wf,
+        "head": {"commit": head["commit"], "tree": head["tree"]},
+        "worktree_dirty": {"before": dirty_before, "after": dirty_after},
+        "ok": not failures,
+        "failures": [{"code": c, "detail": d} for c, d in failures],
+        "gate_exit": rc,
+        "import_exit": step_exit(text, "import"),
+        "all_exit": step_exit(text, "all"),
+        "compat_exit": step_exit(text, "compat"),
+        "summary_lines": {k: summaries(text, k) for k in need},
+        "suites": suites,
+        "gates": gates,
+        "content_digest_before": before,
+        "content_digest_after": after,
+        "content_changed_during_run": before != after,
+        "policy_version": pol.get("rule_version"),
+        "checker_version": CHECKER_VERSION,
+        "engine": engine_version(),
+        "commands": ["bash tools/gate.sh " + " ".join(need)],
+        "log_dir": os.path.relpath(out_dir, ROOT).replace("\\", "/"),
+        "log_paths": [os.path.relpath(x, ROOT).replace("\\", "/")
+                      for x in [combined] + [os.path.join(out_dir, "%s.log" % k) for k in need]],
+        "guard": g,
+    }
+    try:
+        save_atomic(ev_path, ev)
+        assert os.path.exists(ev_path) and os.path.getsize(ev_path) > 0
+    except Exception as exc:                      # noqa: BLE001 - 落盘失败一律不算通过
+        sys.stderr.write("FAIL CI 证据落盘失败：%s\n" % exc)
+        sys.exit(E_WRITE)
+
+    if failures:
+        for _code, detail in failures:
+            sys.stderr.write("FAIL %s（证据已落盘并标 ok=false，只作诊断，不构成通过）\n" % detail)
+        return {"HEAD": E_DRIFT, "CONTENT": E_DRIFT, "DIRTY": E_DRIFT, "WORKFLOW": E_DRIFT,
+                "GUARD": E_GUARD, "GATE": E_GATE}[failures[0][0]]
+
+    print("CI-EVIDENCE %s" % rel_ev)
+    for suite in need:
+        for line in ev["summary_lines"][suite]:
+            print(line)
+    return E_OK
+
+
+def ci_shape_problems(ev, evidence_path):
+    """CI 证据形状判据：与 Feature 证据同源同构，但不含任何 Feature 绑定项。"""
+    problems = []
+    abs_p = os.path.abspath(evidence_path)
+    ci_root = os.path.abspath(CI_DIR)
+    if not abs_p.startswith(ci_root + os.sep):
+        problems.append("CI 证据必须落在 docs/evidence/ci 下：%s" % evidence_path)
+    run_dir = os.path.basename(os.path.dirname(abs_p))
+    for key in ("feature", "candidate", "task_auth", "test_ids_delta"):
+        if key in ev:
+            problems.append("CI 证据不得携带 %s（只能绑定提交/运行，不得绑定 Feature 候选）" % key)
+    if ev.get("schema") != CI_SCHEMA:
+        problems.append("schema=%r 不是 %s" % (ev.get("schema"), CI_SCHEMA))
+    if ev.get("scope") != "ci":
+        problems.append("scope=%r 不是 ci" % (ev.get("scope"),))
+    commit = ev.get("commit")
+    if not (isinstance(commit, str) and _HEX40.match(commit)):
+        problems.append("commit 不是 40 位提交号：%r" % (commit,))
+    elif git("cat-file", "-e", commit + "^{commit}", check=False)[0] != 0:
+        problems.append("commit 不在本仓库历史里：%s" % commit)
+    else:
+        real = git("rev-parse", commit + "^{tree}")[1]
+        if ev.get("tree") != real:
+            problems.append("tree 与该提交的实际树不一致：%s ≠ %s" % (ev.get("tree"), real))
+    run_id = ev.get("run_id")
+    if not (isinstance(run_id, str) and _RUN_ID.match(run_id)) or run_id in (".", ".."):
+        problems.append("run_id 非法：%r" % (run_id,))
+    elif run_dir != run_id:
+        problems.append("run_id=%r 与所在目录 %r 不一致" % (run_id, run_dir))
+    at = ev.get("at")
+    if not (isinstance(at, str) and _AT_UTC.match(at)):
+        problems.append("at 不是 UTC 秒级时刻：%r" % (at,))
+    eng = ev.get("engine")
+    if not (isinstance(eng, str) and _ENGINE.match(eng)):
+        problems.append("engine 不是版本串：%r" % (eng,))
+    if ev.get("policy_version") != (policy() or {}).get("rule_version"):
+        problems.append("policy_version=%r 与当前 policy 不一致" % (ev.get("policy_version"),))
+    if ev.get("checker_version") != CHECKER_VERSION:
+        problems.append("checker_version=%r 不是 %s" % (ev.get("checker_version"), CHECKER_VERSION))
+    for key in ("content_digest_before", "content_digest_after"):
+        if not (isinstance(ev.get(key), str) and _HEX64.match(ev[key])):
+            problems.append("%s 不是 64 位小写十六进制串：%r" % (key, ev.get(key)))
+    if ev.get("content_digest_before") != ev.get("content_digest_after"):
+        problems.append("content_digest_before ≠ content_digest_after")
+    if ev.get("content_changed_during_run") is not False:
+        problems.append("content_changed_during_run=%r 必须为 false"
+                        % (ev.get("content_changed_during_run"),))
+    for key in ("import_exit", "all_exit", "compat_exit", "gate_exit"):
+        val = ev.get(key)
+        if isinstance(val, bool) or not isinstance(val, int) or val != 0:
+            problems.append("%s=%r 非零或非整数" % (key, val))
+    suites = ev.get("suites")
+    if not isinstance(suites, list) or not suites:
+        problems.append("suites 必须是非空数组")
+        suites = []
+    else:
+        problems.extend(suite_problems(suites))
+    names = [r.get("name") for r in suites if isinstance(r, dict)]
+    for need_name in ("all", "compat"):
+        if need_name not in names:
+            problems.append("CI 证据缺 %s 套件（CI 必跑 all + compat）" % need_name)
+    gates = ev.get("gates")
+    if not isinstance(gates, dict):
+        problems.append("gates 必须是对象")
+    else:
+        problems.extend(gates_problems(gates, suites))
+    guard = ev.get("guard")
+    if not isinstance(guard, dict):
+        problems.append("guard 不是对象")
+    else:
+        if guard.get("exit") != 0:
+            problems.append("guard.exit=%r 非零" % (guard.get("exit"),))
+        if guard.get("verdict") != "ok":
+            problems.append("guard.verdict=%r 不是 ok" % (guard.get("verdict"),))
+        got = guard.get("manifest_sha256")
+        if not (isinstance(got, str) and _HEX64.match(got)):
+            problems.append("guard.manifest_sha256 缺失或非 64 位十六进制串")
+        else:
+            cur = (load(TRUSTED, {}) or {}).get("manifest_sha256")
+            if cur and got != cur:
+                problems.append("guard.manifest_sha256 与当前封印不一致（证据来自别的封印）")
+    if ev.get("ok") is not True:
+        problems.append("ok=%r 不是 true（该次运行未通过，证据只作诊断，不得作为通过凭据）" % (ev.get("ok"),))
+    if ev.get("failures") != []:
+        problems.append("failures 必须为空数组：%r" % (ev.get("failures"),))
+    head = ev.get("head")
+    if not isinstance(head, dict) or head.get("commit") != commit:
+        problems.append("head.commit 与 commit 不一致或缺失：%r"
+                        % ((head or {}).get("commit") if isinstance(head, dict) else head,))
+    if not isinstance(head, dict) or head.get("tree") != ev.get("tree"):
+        problems.append("head.tree 与 tree 不一致或缺失：%r ≠ %r"
+                        % ((head or {}).get("tree") if isinstance(head, dict) else head, ev.get("tree")))
+    wd = ev.get("worktree_dirty")
+    if not isinstance(wd, dict) or wd.get("before") != [] or wd.get("after") != []:
+        problems.append("worktree_dirty 必须 {before:[], after:[]}（脏工作区的结果不得记在某提交名下）：%r" % (wd,))
+    wf = ev.get("workflow")
+    if not isinstance(wf, dict):
+        problems.append("workflow 必须是对象（CI 证据必须自证来自哪次运行）")
+    else:
+        for key in ("repository", "workflow", "run_id", "run_attempt", "sha"):
+            if not (isinstance(wf.get(key), str) and wf.get(key)):
+                problems.append("workflow.%s 缺失（CI 证据必须绑定真实运行）" % key)
+        sha = wf.get("sha")
+        if not (isinstance(sha, str) and _HEX40.match(sha)):
+            problems.append("workflow.sha 不是 40 位提交号：%r（缺这一项校验就等于没有绑定来源）" % (sha,))
+        elif sha != commit:
+            problems.append("workflow.sha 与 commit 不一致：%s ≠ %s" % (sha, commit))
+    log_dir = ev.get("log_dir")
+    want_dir = "docs/evidence/ci/%s" % run_dir
+    if log_dir != want_dir:
+        problems.append("log_dir=%r 与证据所在目录 %r 不一致" % (log_dir, want_dir))
+    lp = ev.get("log_paths")
+    if not isinstance(lp, list) or not lp:
+        problems.append("log_paths 必须是非空数组")
+    else:
+        for item in lp:
+            if not isinstance(item, str) or ".." in item.split("/") or not item.startswith(want_dir + "/"):
+                problems.append("log_path 越出本次运行目录：%r" % (item,))
+            elif not os.path.exists(os.path.join(ROOT, item)):
+                problems.append("log_path 指向的文件不存在：%r" % (item,))
+    floors = (policy() or {}).get("governance_gate") or {}
+    for name in ("all", "compat"):
+        rec = next((r for r in suites if isinstance(r, dict) and r.get("name") == name), None)
+        if rec is not None and rec.get("result") != "pass":
+            problems.append("%s 套件 result=%r 不是 pass" % (name, rec.get("result")))
+        sl_map = ev.get("summary_lines")
+        line = ((sl_map if isinstance(sl_map, dict) else {}).get(name) or [""])[0]
+        m = re.search(r"pass=(\d+) fail=(\d+) skip=(\d+)", line or "")
+        if not m:
+            problems.append("%s SUMMARY 行无法解析：%r" % (name, line))
+            continue
+        p_cnt, f_cnt, s_cnt = (int(x) for x in m.groups())
+        if f_cnt or s_cnt:
+            problems.append("%s SUMMARY 有失败或跳过：fail=%d skip=%d" % (name, f_cnt, s_cnt))
+        if rec is not None and isinstance(rec.get("assertions"), int) and p_cnt != rec["assertions"]:
+            problems.append("%s SUMMARY 通过数 %d 与套件断言数 %d 不符（摘要与明细必须自洽）"
+                            % (name, p_cnt, rec["assertions"]))
+        floor = floors.get("min_%s" % name)
+        if isinstance(floor, int) and p_cnt < floor:
+            problems.append("%s 通过数 %d 低于 policy 下限 %d（测试不得静默缩水）" % (name, p_cnt, floor))
+    sl = ev.get("summary_lines")
+    ok = isinstance(sl, dict) and all(
+        isinstance(sl.get(k), list) and sl.get(k) for k in ("all", "compat"))
+    if not ok:
+        problems.append("summary_lines 必须是 {all:[…], compat:[…]} 且两套均非空")
+    return problems
+
+
+def cmd_check_ci(args):
+    """校验 CI 证据：只认 CI 域；任何 Feature 绑定字段出现即无效。"""
+    if not os.path.exists(args.evidence):
+        print("FAIL 证据文件不存在：%s" % args.evidence)
+        return E_USAGE
+    try:
+        ev = load(args.evidence)
+    except Exception as exc:                      # noqa: BLE001 - 坏内容就是坏证据
+        print("FAIL 证据不是合法 JSON：%s" % exc)
+        return E_USAGE
+    if not isinstance(ev, dict):
+        print("FAIL 证据不是 JSON 对象")
+        return E_USAGE
+    problems = ci_shape_problems(ev, args.evidence)
+    if problems:
+        print("FAIL %s" % "；".join(problems))
+        return E_USAGE
+    print("OK ci commit=%s run=%s engine=%s" % (ev["commit"][:12], ev["run_id"], ev["engine"]))
+    return E_OK
+
+
 def _task_auth(feature):
     p = os.path.join(ROOT, "docs", "evidence", "guard", "%s-auth.json" % feature)
     d = load(p) or {}
@@ -1225,6 +1585,11 @@ def cmd_compare(args):
     if not a or not b:
         sys.stderr.write("FAIL 读不到证据文件\n")
         return E_USAGE
+    a_ci, b_ci = a.get("scope") == "ci", b.get("scope") == "ci"
+    if a_ci != b_ci:
+        print("FAIL CI 证据与 Feature 证据不可比（两个域，字段结构不同：%s vs %s）"
+              % ("ci" if a_ci else "feature", "ci" if b_ci else "feature"))
+        return E_USAGE
     keys = ["candidate_content_digest", "content_digest_before", "content_digest_after",
             "policy_version", "checker_version", "engine", "gate_exit",
             "import_exit", "all_exit", "compat_exit"]
@@ -1252,9 +1617,11 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     p = sub.add_parser("produce")
-    p.add_argument("--feature", required=True)
+    p.add_argument("--scope", choices=("feature", "ci"), default="feature")
+    p.add_argument("--feature")
     p.add_argument("--runner-id", default="hermes")
     p.add_argument("--run-id")
+    p.add_argument("--commit")
     p.add_argument("--force", action="store_true")
 
     q = sub.add_parser("query")
@@ -1268,15 +1635,20 @@ def main():
     k = sub.add_parser("check")
     k.add_argument("--evidence", required=True)
 
+    kc = sub.add_parser("check-ci")
+    kc.add_argument("--evidence", required=True)
+
     a = ap.parse_args()
     if a.cmd == "produce":
-        if not a.run_id:
+        if a.scope == "feature" and not a.run_id and isinstance(a.feature, str):
             short = git("rev-parse", "--short", "HEAD")[1]
             a.run_id = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ") \
                 + "-" + a.feature.lower() + "-" + short
         sys.exit(cmd_produce(a))
     if a.cmd == "check":
         sys.exit(cmd_check(a))
+    if a.cmd == "check-ci":
+        sys.exit(cmd_check_ci(a))
     if a.cmd == "query":
         sys.exit(cmd_query(a))
     sys.exit(cmd_compare(a))
