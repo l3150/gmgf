@@ -1,17 +1,306 @@
 {
   "allowed_paths": [
     "tools/governance/gate_evidence.py",
-    "tests/governance/test_evidence_c.py"
+    "tests/governance/test_evidence_c.py",
+    "tools/gate.sh",
+    "tools/feature_status.py",
+    "tools/run_features.sh",
+    "tools/governance/policy.json",
+    "tools/governance/run_gov.py",
+    ".github/workflows/gate.yml",
+    "tests/governance/test_gov_profile_d.py",
+    "docs/features/F064.json",
+    "tools/governance/guard_manifest.json",
+    "tools/governance/trusted.json"
   ],
+  "allowed_paths_provenance": {
+    ".github/workflows/gate.yml": {
+      "commits": [
+        "f0d076f"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.1 第 157 行：AC-4：新增 gov step、timeout-minutes 20→30",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "commit f0d076f",
+        "docs/evidence/guard/baseline-log.jsonl 末行（by/reason，执行者自述）"
+      ],
+      "source": "GOV-CHANGE-01（独立治理变更，不计入 F064 任务范围）"
+    },
+    "docs/features/F064.json": {
+      "commits": [
+        "1b82f7c"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.3 迁移表：docs/features/F064.json 行",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "commit 1b82f7c"
+      ],
+      "source": "D2 历史迁移（一次性，通道已关闭）"
+    },
+    "tests/governance/test_evidence_c.py": {
+      "commits": [
+        "f0d076f",
+        "8257355",
+        "65a4270",
+        "55d6a32",
+        "fdc1e5c",
+        "ed6bfe6",
+        "21c1922",
+        "b281acc",
+        "4892c2d",
+        "8ac076c",
+        "40e01dc",
+        "0e9e940"
+      ],
+      "in_repo_anchor": [
+        "docs/evidence/guard/archive/F064-auth.20261207T141504Z.json"
+      ],
+      "source": "F064 原始合同（start 冻结 2026-12-07T14:15:04Z）"
+    },
+    "tests/governance/test_gov_profile_d.py": {
+      "commits": [
+        "f0d076f"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.1 第 158 行：AC-1..AC-13 契约测试 28 例",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "commit f0d076f",
+        "docs/evidence/guard/baseline-log.jsonl 末行（by/reason，执行者自述）"
+      ],
+      "source": "GOV-CHANGE-01（独立治理变更，不计入 F064 任务范围）"
+    },
+    "tools/feature_status.py": {
+      "commits": [
+        "f0d076f"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.1 第 152 行：AC-3/AC-5/AC-7/AC-9/AC-10：carriers_for/measure_gov/冻结基线/漂移拒绝",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "commit f0d076f",
+        "docs/evidence/guard/baseline-log.jsonl 末行（by/reason，执行者自述）"
+      ],
+      "source": "GOV-CHANGE-01（独立治理变更，不计入 F064 任务范围）"
+    },
+    "tools/gate.sh": {
+      "commits": [
+        "f0d076f"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.1 第 151 行：AC-2/AC-4：gov 载体接入 + 明细回显 + PY_ARR",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "commit f0d076f",
+        "docs/evidence/guard/baseline-log.jsonl 末行（by/reason，执行者自述）"
+      ],
+      "source": "GOV-CHANGE-01（独立治理变更，不计入 F064 任务范围）"
+    },
+    "tools/governance/gate_evidence.py": {
+      "commits": [
+        "f0d076f",
+        "8257355",
+        "65a4270",
+        "55d6a32",
+        "fdc1e5c",
+        "ed6bfe6",
+        "21c1922",
+        "b281acc",
+        "4892c2d",
+        "8ac076c",
+        "40e01dc",
+        "0e9e940"
+      ],
+      "in_repo_anchor": [
+        "docs/evidence/guard/archive/F064-auth.20261207T141504Z.json"
+      ],
+      "source": "F064 原始合同（start 冻结 2026-12-07T14:15:04Z）"
+    },
+    "tools/governance/guard_manifest.json": {
+      "commits": [
+        "9740458",
+        "5aa3688",
+        "c4c840f",
+        "083f9ea",
+        "aa4845c",
+        "8c24dae",
+        "4b68c32",
+        "cf93958",
+        "437ada1",
+        "f8355fb",
+        "a6486cf",
+        "85cc19e"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.2 重封印表",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "docs/evidence/guard/baseline-log.jsonl",
+        "docs/evidence/guard/RESEAL 记录见 B 包 LEDGER（仓外）"
+      ],
+      "note": "多次重封印（B-L01～B-L04 + GOV-CHANGE-01 重封印 1/2）的产物；本补记只登记路径归属，不重述每次封印",
+      "source": "重封印产物（check_guard baseline/seal，生成物禁手改）"
+    },
+    "tools/governance/policy.json": {
+      "commits": [
+        "f0d076f"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.1 第 154 行：AC-6/AC-12：profiles 三档 + rule_version G-001B/2",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "commit f0d076f",
+        "docs/evidence/guard/baseline-log.jsonl 末行（by/reason，执行者自述）"
+      ],
+      "source": "GOV-CHANGE-01（独立治理变更，不计入 F064 任务范围）"
+    },
+    "tools/governance/run_gov.py": {
+      "commits": [
+        "f0d076f"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.1 第 156 行：AC-4/AC-11：新增 gov 运行器",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "commit f0d076f",
+        "docs/evidence/guard/baseline-log.jsonl 末行（by/reason，执行者自述）"
+      ],
+      "source": "GOV-CHANGE-01（独立治理变更，不计入 F064 任务范围）"
+    },
+    "tools/governance/trusted.json": {
+      "commits": [
+        "eed9f5d",
+        "9740458",
+        "3834681",
+        "5aa3688",
+        "0248a26",
+        "c4c840f",
+        "71fb4d7",
+        "083f9ea",
+        "e2faed9",
+        "aa4845c",
+        "316fc24",
+        "8c24dae",
+        "a6590bc",
+        "4b68c32",
+        "88ee658",
+        "cf93958",
+        "0e05ca0",
+        "437ada1",
+        "64a9efd",
+        "f8355fb",
+        "59bf9ae",
+        "a6486cf",
+        "6fc0583",
+        "85cc19e"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.2 重封印表",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "docs/evidence/guard/baseline-log.jsonl",
+        "docs/evidence/guard/RESEAL 记录见 B 包 LEDGER（仓外）"
+      ],
+      "note": "多次重封印（B-L01～B-L04 + GOV-CHANGE-01 重封印 1/2）的产物；本补记只登记路径归属，不重述每次封印",
+      "source": "重封印产物（check_guard baseline/seal，生成物禁手改）"
+    },
+    "tools/run_features.sh": {
+      "commits": [
+        "f0d076f"
+      ],
+      "external_record": {
+        "doc": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md",
+        "line": "§3.1 第 153 行：AC-4：SUMMARY suite= 行锚点 + gov 套件",
+        "location": "仓外",
+        "note": "仓外 D3 材料（未入库）；可据 sha256 核对",
+        "sha256": "b84908488f1644caad1a4b3eed888037486a5c3b245a0e0644b2b60de5edb25f"
+      },
+      "in_repo_anchor": [
+        "commit f0d076f",
+        "docs/evidence/guard/baseline-log.jsonl 末行（by/reason，执行者自述）"
+      ],
+      "source": "GOV-CHANGE-01（独立治理变更，不计入 F064 任务范围）"
+    }
+  },
+  "authorization_chain": [
+    {
+      "date": "2026-12-07",
+      "record": "GOV-CHANGE-01-FINAL-DECISION-BRIEF.md（sha256 b84908488f1644ca）；裁决原文经会话下达，未入库",
+      "record_kind": "external_not_archived",
+      "step": "D1/D2/D3 裁决"
+    },
+    {
+      "date": "2026-12-08",
+      "record": "仓内唯一痕迹 = docs/evidence/guard/baseline-log.jsonl 末行 by/reason，由执行者写入",
+      "record_kind": "self_attested",
+      "step": "两阶段实施授权（第一阶段应用 9 文件 + 重封印额度 2）"
+    },
+    {
+      "date": "2026-12-08",
+      "record": "负责人会话裁决；未入库。本文件即其执行产物",
+      "record_kind": "external_not_archived",
+      "step": "合同漂移裁决（批准受限补记准备）"
+    }
+  ],
+  "authorized_by": "负责人（2026-12-08 裁决：有条件采用方案1，批准受限的任务授权补记准备）",
   "base_commit": "f3df2f644d50d9694bfb6e29aab970b44e57d59a",
   "feature": "F064",
-  "frozen_at": "2026-12-07T14:15:04Z",
+  "frozen_at": "2026-12-08T10:49:56Z",
+  "frozen_at_previous": "2026-12-07T14:15:04Z",
   "frozen_by": "hermes",
-  "guard_manifest_sha256": "4d54fb9d2d16a700c4fde8a45ab1b71a0c8fe49f2c27e1aafb0681f6a321600a",
+  "guard_manifest_sha256": "ebdd29b153c6b5a8f4d9de5f2003f425605dbd336bc117eb6c930cc494ef591d",
+  "guard_manifest_sha256_previous": "4d54fb9d2d16a700c4fde8a45ab1b71a0c8fe49f2c27e1aafb0681f6a321600a",
+  "refreeze_kind": "one-time-scope-attribution-supplement",
+  "refreeze_reason": "F064 合同在冻结后被 D2 授权的一次性历史迁移修改（新增 acceptance_profile/gov_retired_ids），且 GOV-CHANGE-01 的 7 个治理文件属独立授权、2 个封印产物为生成物，原 allowed_paths 只覆盖叶自身 2 个文件；本补记逐路径登记授权来源，不改 base_commit、不改任何代码、不重写历史。",
   "rule_version": "G-001A/2",
   "schema": "gmgf.task-authorization/1",
-  "spec_digest": "01f6b57a400a5460bcbc1a70d4083f281faa958297f1eba4d652dd1ebd6e2c9b",
+  "spec_digest": "36e101e07146e99f850389c6924c6ab2157d64cbeb8b6ee683c4bb83cbdac2de",
+  "spec_digest_previous": "01f6b57a400a5460bcbc1a70d4083f281faa958297f1eba4d652dd1ebd6e2c9b",
   "spec_files": [
     "docs/features/F064.json"
-  ]
+  ],
+  "supersedes": {
+    "digest_rule": "LF 归一后 sha256（与入库 blob 同口径；工作树因 autocrlf 为 CRLF，直接 sha256 会不同）",
+    "note": "原始授权逐字节副本；原件另可从提交 0e9e940 取得（git show 0e9e940:docs/evidence/guard/F064-auth.json）",
+    "path": "docs/evidence/guard/archive/F064-auth.20261207T141504Z.json",
+    "sha256_lf": "7001c58737235b713d56582dcf7222b7c5dcf35ac670729fee9c0ec57e84cae2"
+  }
 }

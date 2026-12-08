@@ -1,0 +1,17 @@
+{
+  "allowed_paths": [
+    "tools/governance/gate_evidence.py",
+    "tests/governance/test_evidence_c.py"
+  ],
+  "base_commit": "f3df2f644d50d9694bfb6e29aab970b44e57d59a",
+  "feature": "F064",
+  "frozen_at": "2026-12-07T14:15:04Z",
+  "frozen_by": "hermes",
+  "guard_manifest_sha256": "4d54fb9d2d16a700c4fde8a45ab1b71a0c8fe49f2c27e1aafb0681f6a321600a",
+  "rule_version": "G-001A/2",
+  "schema": "gmgf.task-authorization/1",
+  "spec_digest": "01f6b57a400a5460bcbc1a70d4083f281faa958297f1eba4d652dd1ebd6e2c9b",
+  "spec_files": [
+    "docs/features/F064.json"
+  ]
+}
