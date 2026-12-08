@@ -1,10 +1,11 @@
 {
+  "acceptance_profile": "gov_tooling",
   "all": 4301,
-  "at": "2026-12-08T00:00:00Z",
+  "at": "2026-12-08T11:14:46Z",
   "compat": 10,
   "feature": "F064",
-  "gov": 69,
-  "gov_asserts": 247,
-  "gov_ids_sha256": "f2497c09d5dbe3a81395859889074da0d3779fe3c2bb7961d37e172a8347b270",
-  "tx_id": "tx-F064-migration-once"
+  "gov": 146,
+  "gov_asserts": 700,
+  "gov_ids_sha256": "4be4dbada4384b9877b856bbfe7f9cd7a7bee3a81b80c31b7547abdd64c28b8d",
+  "tx_id": "tx-F064-e236f4e99da8"
 }

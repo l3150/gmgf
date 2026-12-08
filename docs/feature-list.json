@@ -1386,9 +1386,14 @@
       "tx_id": "tx-F063-6c1d2707763e"
     },
     {
+      "accepted_by": "acceptance-agent-01（独立验收代理；run 2026-12-08T11:14:45Z；模型 volcengine/deepseek-v4-1-flash-261017；非实名第三方，仅运行隔离）",
+      "await_at": "2026-12-08T11:14:21Z",
       "base_commit": "f3df2f644d50d9694bfb6e29aab970b44e57d59a",
       "blocked_by": "负责人书面实施授权（G-002B）",
       "candidate_base_digest": "915f7bce2840f178e7d75eade63b18b8e03ca93aaa73707c26278adb668a3fcb",
+      "candidate_commit": "d0dffd2ebc2334c093f8d6ef251e862b5e88d14a",
+      "candidate_content_digest": "57859760176ae70205cc1989d54a3c07c1251707d6fdf9c5bb5c7d4cb1352c76",
+      "completed_at": "2026-12-08T11:14:46Z",
       "contract_version": "PLAN-1.1",
       "depends_on": [],
       "frozen_baseline": {
@@ -1473,17 +1478,20 @@
         "profile": "gov_tooling"
       },
       "id": "F064",
+      "implemented_by": "hermes",
       "leaves": [
         "B-L01",
         "B-L02",
         "B-L03",
         "B-L04"
       ],
+      "run_id": "20261208T081945Z-f064-govchg",
       "spec": null,
       "started_at": "2026-12-07T14:15:11Z",
-      "status": "in_progress",
+      "status": "done",
       "task": "docs/features/F064.json",
-      "title": "证据候选绑定与合同版本（FTR-B1，G-002B 叶 B-L01～B-L04）"
+      "title": "证据候选绑定与合同版本（FTR-B1，G-002B 叶 B-L01～B-L04）",
+      "tx_id": "tx-F064-e236f4e99da8"
     },
     {
       "blocked_by": "F064 交付",
