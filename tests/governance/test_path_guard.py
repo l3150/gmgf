@@ -78,6 +78,13 @@ class Fixture(object):
         self.git("commit", "-q", "-m", "init")
         self.base = self.head()
         self.git("update-ref", "refs/remotes/origin/main", self.base)
+        # 冻结记录由 start 引入：base_commit + frozen_baseline 写进 feature-list
+        fl = dict(FEATURE_LIST)
+        fl["features"] = [dict(FEATURE_LIST["features"][0], base_commit=self.base,
+                               frozen_baseline={"gov": 1, "gov_asserts": 1})]
+        self.write("docs/feature-list.json",
+                   json.dumps(fl, ensure_ascii=False, indent=2) + "\n")
+        self.freeze_commit = self.commit("freeze")
         auth = dict(AUTH)
         auth["base_commit"] = self.base
         self.write("docs/evidence/guard/F001-auth.json",
@@ -376,9 +383,23 @@ class AuthAnchorTest(unittest.TestCase):
         self.write("docs/feature-list.json", {"features": [{
             "id": "F001", "status": "done", "base_commit": "a" * 40,
             "frozen_baseline": {"gov": 1}}]})
-        self.write("docs/evidence/accept-history.json", {"revisions": [{"feature": "F001"}]})
+        self.write("docs/evidence/gates/F001/run/evidence.json", {"schema": "gmgf.evidence/1"})
+        self.write("docs/evidence/reviews/F001.json", {"verdict": "pass"})
+        self.write("docs/evidence/accept-history.json", {"revisions": [{
+            "feature": "F001", "tx_id": "tx-F001-aaaaaaaaaaaa",
+            "evidence": "docs/evidence/gates/F001/run/evidence.json",
+            "review": "docs/evidence/reviews/F001.json"}]})
         probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
         self.assertEqual(probs, [])
+
+    def test_bare_accept_history_row_is_not_exempt(self):
+        """P1-09：只写一个 {"feature": "F001"} 不能激活 done 豁免。"""
+        self.write("docs/feature-list.json", {"features": [{
+            "id": "F001", "status": "done", "base_commit": "a" * 40,
+            "frozen_baseline": {"gov": 1}}]})
+        self.write("docs/evidence/accept-history.json", {"revisions": [{"feature": "F001"}]})
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
+        self.assertTrue(probs, probs)
 
     def test_done_status_without_accept_record_is_not_exempt(self):
         """把 status 改成 done 不能豁免授权面校验（必须真有验收记录）。"""
@@ -387,6 +408,29 @@ class AuthAnchorTest(unittest.TestCase):
             "frozen_baseline": {"gov": 1}}]})
         probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
         self.assertTrue(any("与合同不一致" in p for p in probs), probs)
+
+
+class FreezeAnchorTest(unittest.TestCase):
+    """P1-10：冻结基线/冻结基点不得在引入之后被改（field_guard 因状态机白名单不报）。"""
+
+    def test_frozen_baseline_downgrade_detected(self):
+        f = Fixture()
+        fl = json.loads((f.root / "docs/feature-list.json").read_text(encoding="utf-8"))
+        fl["features"][0]["frozen_baseline"]["gov"] = 0
+        f.write("docs/feature-list.json", json.dumps(fl, ensure_ascii=False, indent=2) + "\n")
+        rc, out = f.check()
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("冻结基线", out)
+
+    def test_base_commit_moved_detected(self):
+        f = Fixture()
+        fl = json.loads((f.root / "docs/feature-list.json").read_text(encoding="utf-8"))
+        fl["features"][0]["base_commit"] = f.freeze_commit
+        f.write("docs/feature-list.json", json.dumps(fl, ensure_ascii=False, indent=2) + "\n")
+        # 把 base 前移到 init（去掉 freeze 提交的影响），仍须被判为改动
+        rc, out = f.guard("check-paths", "--feature", "F001", "--base", f.base)
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("冻结基点", out)
 
 
 class ScenarioCoverageTest(unittest.TestCase):
@@ -432,7 +476,7 @@ class ScenarioCoverageTest(unittest.TestCase):
         self.assertIn("allowed_paths 必须是字符串数组", out)
 
     def test_ct31_depends_on_change_rejected(self):
-        doc = json.loads(json.dumps(FEATURE_LIST))
+        doc = json.loads((self.f.root / "docs/feature-list.json").read_text(encoding="utf-8"))
         doc["features"][0]["depends_on"] = ["F000"]
         self.f.write("docs/feature-list.json", json.dumps(doc, ensure_ascii=False) + "\n")
         self.f.commit("edit depends_on after delivery")
@@ -441,7 +485,7 @@ class ScenarioCoverageTest(unittest.TestCase):
         self.assertIn("depends_on", out)
 
     def test_ct18_four_ledgers_pass_whitelist(self):
-        doc = json.loads(json.dumps(FEATURE_LIST))
+        doc = json.loads((self.f.root / "docs/feature-list.json").read_text(encoding="utf-8"))
         doc["features"][0]["status"] = "running"
         self.f.write("docs/feature-list.json", json.dumps(doc, ensure_ascii=False) + "\n")
         self.f.write("docs/feature-list-revisions.json",

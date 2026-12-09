@@ -642,7 +642,8 @@ def cmd_scope(repo, args, report):
     if state == "frozen":
         # P1-05/P1-08：授权面与基线必须锚在冻结数据（合同 + feature-list）上，
         # 不能由 auth 自证；不一致即拒绝，不给 scope 留自我扩权通道。
-        anchor = auth_scope_problems(repo, fid, auth)
+        anchor = auth_scope_problems(repo, fid, auth) + frozen_anchor_problems(
+            repo, fid, feature_entry(repo, fid))
         if anchor:
             report["verdict"] = "fail"
             report["reasons"].extend(anchor)
@@ -1186,6 +1187,55 @@ def schema_guard(repo, fid):
     return problems
 
 
+def _git_out(repo, *args):
+    p = subprocess.run(["git"] + list(args), cwd=repo,
+                       capture_output=True, text=True, errors="replace")
+    return (p.returncode, p.stdout)
+
+
+def introduced_commit(repo, rel, needle):
+    """返回该文件中首次引入 needle 的提交（--reverse 取最早一条）。"""
+    rc, out = _git_out(repo, "log", "--format=%H", "--reverse", "-S", needle, "--", rel)
+    if rc != 0:
+        return None
+    for line in out.splitlines():
+        if line.strip():
+            return line.strip()
+    return None
+
+
+def frozen_anchor_problems(repo, fid, entry):
+    """P1-10：`frozen_baseline` / `base_commit` 属于冻结数据，不得在下调。
+
+    `FEATURE_ENTRY_STATE_MACHINE` 允许状态机写这些键，field_guard 因此不报；
+    这里改用不可变锚：与「首次引入 frozen_baseline 的提交」里的值比对，任何后续
+    改动（下调验收基线、把 base_commit 前移以隐藏越界改动）都判违规。
+    """
+    problems = []
+    if not entry:
+        return problems
+    commit = introduced_commit(repo, "docs/feature-list.json", '"frozen_baseline"')
+    if not commit:
+        return problems
+    rc, out = _git_out(repo, "show", "%s:docs/feature-list.json" % commit)
+    if rc != 0:
+        return problems
+    try:
+        doc = json.loads(out)
+    except ValueError:
+        return problems
+    old = {}
+    for f in (doc.get("features") or []):
+        if isinstance(f, dict) and f.get("id") == fid:
+            old = f
+            break
+    for key, label in (("frozen_baseline", "冻结基线"), ("base_commit", "冻结基点")):
+        if key in old and old.get(key) != entry.get(key):
+            problems.append("SCHEMA_INVALID：%s %s 在冻结引入提交 %s 之后被改动（冻结数据不得下调或前移）"
+                            % (label, key, commit[:12]))
+    return problems
+
+
 def feature_entry(repo, fid):
     """返回 docs/feature-list.json 中该 Feature 的条目（缺失返回 {}）。"""
     doc = load_json(os.path.join(repo, "docs", "feature-list.json")) or {}
@@ -1203,7 +1253,19 @@ def accepted_in_history(repo, fid):
     """
     doc = load_json(os.path.join(repo, "docs", "evidence", "accept-history.json")) or {}
     for rev in (doc.get("revisions") or []):
-        if isinstance(rev, dict) and rev.get("feature") == fid:
+        if not isinstance(rev, dict) or rev.get("feature") != fid:
+            continue
+        # P1-09：光有 feature 名的记录不算验收凭据，必须有证据、审查与事务号，
+        # 且被引用的证据/审查文件真实存在（否则手写一行即可激活豁免）。
+        if not (rev.get("tx_id") and rev.get("evidence") and rev.get("review")):
+            continue
+        ok = True
+        for rel in (rev.get("evidence"), rev.get("review")):
+            rel = str(rel).replace("\\", "/")
+            if rel.startswith("/") or ".." in rel.split("/") or not os.path.isfile(os.path.join(repo, rel)):
+                ok = False
+                break
+        if ok:
             return True
     return False
 
@@ -1229,6 +1291,9 @@ def auth_scope_problems(repo, fid, auth):
     entry = feature_entry(repo, fid)
     # P1-05：base_commit 也是授权来源（字段级检查的基线），不能由 auth 自证
     frozen_base = entry.get("base_commit")
+    if entry and "frozen_baseline" in entry and not frozen_base:
+        # 条目存在却缺 base_commit → 锚点被摘掉；条目整体缺失由 field_guard 按「被删除」拒绝
+        problems.append("SCHEMA_INVALID：feature-list 中 %s 缺 base_commit（授权锚点不可缺省）" % fid)
     if frozen_base and auth.get("base_commit") != frozen_base:
         problems.append("SCHEMA_INVALID：授权 base_commit %r 与 feature-list 冻结值 %r 不一致（疑似自我扩权）"
                         % (auth.get("base_commit"), frozen_base))
@@ -1281,6 +1346,7 @@ def cmd_check_paths(repo, args, report):
 
         schema_problems = schema_guard(repo, fid)
         schema_problems += auth_scope_problems(repo, fid, auth)
+        schema_problems += frozen_anchor_problems(repo, fid, feature_entry(repo, fid))
         if schema_problems:
             report["verdict"] = "SCHEMA_INVALID"
             report["reasons"].extend(schema_problems)

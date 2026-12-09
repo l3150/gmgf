@@ -1517,7 +1517,8 @@ class DeliveryStatusTest(unittest.TestCase):
 
     def rec(self, **kw):
         base = {"feature": "F900", "policy_version": "G-001B/1",
-                "candidate_commit": "a" * 40, "candidate_content_digest": "d" * 64}
+                "candidate_commit": "a" * 40, "candidate_content_digest": "d" * 64,
+                "push_policy": "local_only"}
         base.update(kw)
         return base
 
@@ -1615,6 +1616,12 @@ class DeliveryStatusTest(unittest.TestCase):
     def test_contract_mismatch_breaks_d3(self):
         r = self.evaluate(contract={"contract_version": "PLAN-1.0"})
         self.assertIs(r["predicates"]["D3"]["value"], False)
+
+    def test_d9_without_push_policy_is_not_applicable(self):
+        """P1-11：没有 push_policy 记录时不得默认成立（此前缺省即 True）。"""
+        r = self.evaluate(rec=self.rec(push_policy=None))
+        self.assertIsNone(r["predicates"]["D9"]["value"])
+        self.assertFalse(r["confirmed"])
 
     def test_legacy_not_applicable_is_not_true(self):
         r = self.evaluate(entry=self.entry(tx_id=None), tx_doc=None, l_a=None,

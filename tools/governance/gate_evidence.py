@@ -2072,8 +2072,13 @@ def evaluate_delivery(entry, contract, rec, ev, review, tx_doc, l_a, git_facts, 
         elif tx_doc:
             why8 += "，本地无 L-a，以 L-b 为准"
         put("D8", _pred((not intent_left) and chain_ok and bool(tx_doc) and g_exists, why8))
-        policy = entry.get("push_policy") or (rec or {}).get("push_policy") or "local_only"
-        put("D9", _pred(policy == "local_only" or bool(remote_receipt), "push_policy=%r" % policy))
+        # P1-11：没有 push_policy 记录时不得默认成 local_only（那会让 D9 恒真）。
+        # 无记录 = not_applicable，永不计成立；显式 local_only 或非本地策略+回执才成立。
+        policy = entry.get("push_policy") or (rec or {}).get("push_policy")
+        if not policy:
+            put("D9", {"value": None, "state": NA, "why": "无 push_policy 记录（not_applicable，不推断）"})
+        else:
+            put("D9", _pred(policy == "local_only" or bool(remote_receipt), "push_policy=%r" % policy))
 
     values = [p["value"] for p in out["predicates"].values()]
     out["confirmed"] = all(v is True for v in values)
