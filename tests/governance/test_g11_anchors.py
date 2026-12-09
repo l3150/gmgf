@@ -47,7 +47,7 @@ class Repo(object):
     """临时治理仓：先建未冻结条目，再提交一次「冻结」提交，得到可复算的原锚。"""
 
     def __init__(self, features=None, snapshot=None, manifest=False,
-                 history=None, base_bl=None):
+                 history=None, base_bl=None, freeze=True):
         self.root = Path(tempfile.mkdtemp(prefix="gmgf-g11-"))
         (self.root / "tools" / "governance").mkdir(parents=True)
         shutil.copy2(CHECKER, self.root / "tools" / "governance" / "check_guard.py")
@@ -63,6 +63,9 @@ class Repo(object):
         self.git("commit", "-q", "-m", "init")
         self.base = self.head()
         self.git("update-ref", "refs/remotes/origin/main", self.base)
+        if not freeze:
+            self.freeze_commit = self.base
+            return
         # 冻结提交：写入 base_commit + frozen_baseline（= 修复前现状）
         frozen = []
         for f in (features or [_feat()]):
@@ -325,6 +328,29 @@ class TestEdgeAndEndToEnd(G11AnchorBase):
         self.assertEqual(len(p), 2, p)
         self.assertIn("frozen_baseline 被摘除", p[0])
         self.assertIn("base_commit 被摘除", p[1])
+
+    def test_c23_unlocatable_freeze_commit_not_exempted_by_auth(self):
+        """独立复核 P1-1：已验收、不在快照内、又定位不到冻结引入提交时，自写 auth 不得兜底放行。"""
+        r = self.make(features=[_feat(status="done")], snapshot=None, freeze=False)
+        r.set_entry("F001", frozen_baseline=dict(BASE_BL), base_commit=r.base)
+        r.write("docs/evidence/guard/F001-auth.json",
+                json.dumps({"feature": "F001", "base_commit": r.base}, ensure_ascii=False) + "\n")
+        p = r.problems()
+        self.assertTrue(p, "自写 auth 不得让无锚的已验收 Feature 通过")
+        self.assertTrue(any("无法在历史中定位" in x for x in p), p)
+
+    def test_c24_non_dict_anchor_entry_is_schema_invalid(self):
+        """独立复核 P2-1：快照条目本身不是对象时必须报 SCHEMA_INVALID，而不是抛异常。"""
+        for bad in (5, "x", [], None):
+            r = self.make(features=[_feat(status="done")])
+            r.write("tools/governance/accepted-anchors.json", json.dumps(
+                {"schema": "gmgf.accepted-anchors/1", "anchors": {"F001": bad}},
+                ensure_ascii=False, indent=2) + "\n")
+            r.commit("bad snapshot entry")
+            p = r.problems()
+            self.assertTrue(p, bad)
+            self.assertTrue(any("条目不是对象" in x for x in p), (bad, p))
+            self.assertFalse(any("检查器异常" in x or "AttributeError" in x for x in p), (bad, p))
 
     def test_d19_non_dict_snapshot_value_does_not_crash(self):
         r = self.make()

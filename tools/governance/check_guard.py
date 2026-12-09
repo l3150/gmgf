@@ -1448,10 +1448,24 @@ def frozen_anchor_problems(repo, fid, entry):
     if snap is None:
         return problems
     if fid in snap:
-        _anchor_snapshot_problems(fid, snap.get(fid) or {}, entry, problems)
+        anchor = snap.get(fid)
+        if not isinstance(anchor, dict):
+            # 快照条目必须是对象；非对象一律按结构非法处理（独立复核 P2-1）。
+            problems.append("SCHEMA_INVALID：验收锚快照中 %s 的条目不是对象（%s）"
+                            % (fid, type(anchor).__name__))
+            return problems
+        _anchor_snapshot_problems(fid, anchor, entry, problems)
         return problems
     commit = freeze_intro_commit(repo, fid)
     if not commit:
+        # F066 独立复核 P1-1：不在快照内的 Feature 必须有可复算的冻结锚。
+        # 原实现在此用自写的 docs/evidence/guard/<fid>-auth.json 兜底放行，
+        # 等于第三种「无锚即豁免」状态，与 F066 验收准则冲突，现改为 fail-closed。
+        if entry.get("status") in ("done", "obsolete_done"):
+            # 已验收却定位不到冻结锚 = 无锚即豁免，必须拒（独立复核 P1-1）。
+            problems.append("SCHEMA_INVALID：无法在历史中定位 %s 的冻结引入提交"
+                            "（已验收的 Feature 必须有可复算的冻结锚；浅克隆需 fetch 完整历史）" % fid)
+            return problems
         if entry.get("frozen_baseline") is not None:
             auth = load_json(os.path.join(repo, "docs", "evidence", "guard",
                                           "%s-auth.json" % fid)) or {}
