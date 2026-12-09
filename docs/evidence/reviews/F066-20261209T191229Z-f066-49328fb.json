@@ -1,0 +1,142 @@
+{
+  "schema": "gmgf.review/1",
+  "feature": "F066",
+  "run_id": "20261209T191229Z-f066-49328fb",
+  "candidate_commit": "49328fb5d3602de9fad3613155bf6da4f197da32",
+  "candidate_content_digest": "27b46d8b0c5d02178170bb599e5a2bf1e29392348820c046b81763bda4ea8cf4",
+  "verdict": "pass",
+  "reviewed_by": "independent-review-agent/hermes-f066-r2-20261209T1942Z",
+  "reviewed_at": "2026-12-09T20:02:20Z",
+  "implemented_by": [
+    "hermes"
+  ],
+  "independence": "审查者未参与 F066 实现，未读取、未继承上一轮复核结论；全部判据来自本次在全新 clone C:/Users/Administrator/AppData/Local/hermes/cache/scratch/f066-final-review（--no-hardlinks，HEAD=49328fb）及其 pin_r9/pin_new/pin_nd/pin_del/pin_g11b/pin_guard/pin_pyc/pin_red 子 clone、wt_2d60 worktree(2d60e99) 内实跑。正式仓零写入：审查前后只读执行 rev-parse/status；注意期间正式仓被调度侧推进到 8151a8e（await 登记），非本审查所为，本审查所有结论锚定 candidate 49328fb。",
+  "checks": [
+    {
+      "id": "1_head_scope",
+      "cmd": "git log --oneline -1 / git diff --stat 2d60e99..49328fb",
+      "rc": 0,
+      "result": "HEAD=49328fb5d3602de9fad3613155bf6da4f197da32；范围内仅 5 文件（git diff --numstat 2d60e99..49328fb）：check_guard.py +15/-1、test_g11_anchors.py +27/-1、baseline-log.jsonl +1、guard_manifest.json 4/4、trusted.json 4/4；无额外代码/合同/历史文件改动"
+    },
+    {
+      "id": "2_code_p1_fix",
+      "cmd": "read check_guard.py:1457-1479",
+      "rc": 0,
+      "result": "freeze_intro_commit 返回空时先判 status∈(done,obsolete_done)→SCHEMA_INVALID 并 return（1464-1468）；auth 兜底仅在非 done 且 frozen_baseline 非空时保留（1469-1476）"
+    },
+    {
+      "id": "3_code_p2_fix",
+      "cmd": "read check_guard.py:1451-1456",
+      "rc": 0,
+      "result": "快照条目 not isinstance(dict) → SCHEMA_INVALID「条目不是对象（类型名）」并 return，不再走 .get 抛 AttributeError"
+    },
+    {
+      "id": "4_unit_suites",
+      "cmd": "py -3.12 -B -m unittest -v tests.governance.{test_g11_anchors,test_guard_a,test_path_guard,test_status_b}",
+      "rc": 0,
+      "result": "Ran 24 / 32 / 55 / 28，全部 OK"
+    },
+    {
+      "id": "5_gov_gate",
+      "cmd": "PYTHONDONTWRITEBYTECODE=1 py -3.12 -B tools/governance/run_gov.py",
+      "rc": 0,
+      "result": "CASES 283 / pass 283 / fail 0 / skip 0；ASSERTS 766 / EXECASSERTS 1205；相对 F066 冻结 gov=259 为 +24（≥+20），asserts 1135→1205"
+    },
+    {
+      "id": "6_godot_gates",
+      "cmd": "bash tools/gate.sh compat , bash tools/gate.sh all",
+      "rc": 0,
+      "result": "compat pass=10 fail=0；all pass=4301 fail=0；GATE OK（串行各一次，未遇导入锁）"
+    },
+    {
+      "id": "7_verify_sealed",
+      "cmd": "py -3.12 -B tools/governance/check_guard.py verify --require-sealed",
+      "rc": 0,
+      "result": "GUARD verify OK；可信状态 sealed；保护条目 18；tools/governance 树 files=7 sha256=d1698265c38d7890…（自算 tree_digest 与清单逐位相等）"
+    },
+    {
+      "id": "8_snapshot_covered",
+      "cmd": "import check_guard; tree_digest(root,'tools/governance',exclude=[manifest,trusted])",
+      "rc": 0,
+      "result": "树内 7 文件含 tools/governance/accepted-anchors.json，摘要 d1698265c38d7890…与 guard_manifest 记录一致；改动该文件后 verify 报「保护目录内容变更」rc=2"
+    },
+    {
+      "id": "9_snapshot_provenance",
+      "cmd": "py -3.12 -B 逐条比对 accepted-anchors.json vs git show 8bc9e24:docs/feature-list.json",
+      "rc": 0,
+      "result": "65 条（F001-F065），0 处字段不一致；frozen_baseline 为 null 63 条（仅 F064/F065 非空），与来源提交完全相同，无回填；source.commit=8bc9e24dfdce…"
+    },
+    {
+      "id": "10_neg_r9_forged_accept",
+      "cmd": "forge accept-history + status=done + F065 gov 168→1; check-paths --feature F065 (pin_r9)",
+      "rc": 2,
+      "result": "accepted_in_history(F065)=True（伪造成功），仍 verdict=SCHEMA_INVALID「冻结基线低于验收快照（168→1）」rc=2"
+    },
+    {
+      "id": "11_neg_no_anchor_new_feature",
+      "cmd": "F070 done + 无冻结引入提交 + 自写 F070-auth.json; check-paths --feature F070 (pin_new)",
+      "rc": 2,
+      "result": "SCHEMA_INVALID「无法在历史中定位 F070 的冻结引入提交」，auth 未放行 rc=2；仅把 status 改 in_progress 后 frozen_anchor_problems() 返回 []（残留，见 P2-1）"
+    },
+    {
+      "id": "12_neg_non_dict_entry",
+      "cmd": "anchors.F065=5; check-paths --feature F065 (pin_nd)",
+      "rc": 2,
+      "result": "SCHEMA_INVALID「验收锚快照中 F065 的条目不是对象（int）」rc=2；int/str/list/null/bool 五种类型函数级均为 SCHEMA_INVALID，无异常"
+    },
+    {
+      "id": "13_neg_deleted_snapshot",
+      "cmd": "git rm accepted-anchors.json && commit; check-paths --feature F065 (pin_del)",
+      "rc": 2,
+      "result": "SCHEMA_INVALID「accepted-anchors.json 缺失或结构非法（fail-closed）」rc=2"
+    },
+    {
+      "id": "14_red_on_prefix",
+      "cmd": "check_guard.py 回退到 2d60e99 后跑 c23/c24 (pin_red)",
+      "rc": 1,
+      "result": "c23 FAIL（problems=[]）+ c24 ERROR（AttributeError: 'int' object has no attribute 'get'）→ 两条新用例确实锁定修复"
+    },
+    {
+      "id": "15_history_compat",
+      "cmd": "check-paths F061..F065 于 49328fb 与 worktree 2d60e99 逐条对比",
+      "rc": 0,
+      "result": "五条违规行集合完全一致（30/23/16/8/5），added=0 removed=0，无新增违规"
+    },
+    {
+      "id": "16_history_entries_untouched",
+      "cmd": "py 语义比对 e975398 vs 49328fb 的 feature-list",
+      "rc": 0,
+      "result": "F001-F065 条目 dict 全等（changed=[]），仅新增 F066 与 meta.total_features 65→66"
+    },
+    {
+      "id": "17_provenance_digest",
+      "cmd": "按 gate_evidence.content_digest 算法在 clone 内复算 candidate_content_digest",
+      "rc": 0,
+      "result": "自算 27b46d8b0c5d02178170bb599e5a2bf1e29392348820c046b81763bda4ea8cf4，与证据一致（896 个受跟踪文件）"
+    },
+    {
+      "id": "18_seal_trail",
+      "cmd": "cat trusted.json / tail baseline-log.jsonl / F066-auth.json",
+      "rc": 0,
+      "result": "sealed_by=「GMGF-Project-Owner / F066-P1 / 2026-12-10」（非 scheduler，但为自由文本，见 P2-5）；trusted_governance_commit=b3681304fbe8…（有提交绑定）；baseline-log 末行含 by/reason/protected=18，manifest_sha256=29b69012…与 trusted 相同；F066 auth allowed_paths 4 条与合同逐条相等（check_guard.py / accepted-anchors.json / test_g11_anchors.py / docs/features/F066.json）"
+    },
+    {
+      "id": "19_residual_g11b",
+      "cmd": "伪造 accept-history + 扩宽 F065 auth.allowed_paths(+tools/gate.sh)，A/B 对比 (pin_g11b)",
+      "rc": 3,
+      "result": "A(扩宽) 改 tools/gate.sh 未被 check-paths 报出；B(收回) 同改动被报「不在合同 allowed_paths 内」→ G-11b 可复现；verify 仅对 STATIC_PROTECTED 文件兜底"
+    },
+    {
+      "id": "20_seal_tree_fragility",
+      "cmd": "非 3.14 解释器 import check_guard 后 verify (pin_pyc)",
+      "rc": 2,
+      "result": "写入 __pycache__/check_guard.cpython-312.pyc 等 2 个文件后 verify FAIL「保护目录内容变更（文件数 7→9）」，见 P2-4"
+    },
+    {
+      "id": "21_official_repo_untouched",
+      "cmd": "git rev-parse HEAD; git status --porcelain（审查前后）",
+      "rc": 0,
+      "result": "审查前 HEAD=49328fb，status 仅 1 个未跟踪证据目录；审查后 HEAD=8151a8e（调度侧 await 登记提交，非本审查所为），status 干净；本审查全程未对 C:/dsh/gmgf 写入"
+    }
+  ]
+}
