@@ -1495,9 +1495,14 @@
     },
     {
       "acceptance_profile": "gov_tooling",
+      "accepted_by": "GMGF-Acceptance-Agent / G-002-B-F065 / 2026-12-09",
+      "await_at": "2026-12-09T12:49:20Z",
       "base_commit": "0ae0d2232d779e32ddb8e2a26e97053744a8f358",
       "blocked_by": "F064 交付",
       "candidate_base_digest": "b4669c205ea3e9c3585502ff9f55643c0308596e1ccd288b436e5c9d32645a34",
+      "candidate_commit": "563d647b24b8d04889c1bd174b6d3daf2f268dce",
+      "candidate_content_digest": "ce1242b9de910376a26a5f368b384c051765de5427b476f8c7b7b47aeb7da0ef",
+      "completed_at": "2026-12-09T13:42:18Z",
       "contract_version": "PLAN-1.1",
       "depends_on": [
         "F064"
@@ -1683,17 +1688,20 @@
       },
       "frozen_profile": "gov_tooling",
       "id": "F065",
+      "implemented_by": "dsh+hermes",
       "leaves": [
         "B-L05",
         "B-L06",
         "B-L07",
         "B-L08"
       ],
+      "run_id": "20261209T122525Z-f065-ac809f9",
       "spec": null,
       "started_at": "2026-12-09T03:09:45Z",
-      "status": "in_progress",
+      "status": "done",
       "task": "docs/features/F065.json",
-      "title": "护栏白名单与交付状态证据（FTR-B2，G-002B 叶 B-L05～B-L08）"
+      "title": "护栏白名单与交付状态证据（FTR-B2，G-002B 叶 B-L05～B-L08）",
+      "tx_id": "tx-F065-0c10ff4de3cc"
     }
   ],
   "meta": {

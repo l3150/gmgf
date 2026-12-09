@@ -863,3 +863,7 @@ F060 - 编辑器·面板刷新缓存（不再每次拉起引擎进程）
 ### 2026-12-08T11:14:46Z - F064 验收通过（acceptance-agent-01（独立验收代理；run 2026-12-08T11:14:45Z；模型 volcengine/deepseek-v4-1-flash-261017；非实名第三方，仅运行隔离），tx tx-F064-e236f4e99da8）
 
 ### 2026-12-09T03:09:45Z - F065 开始（授权已冻结，base 0ae0d2232d77，profile=gov_tooling，冻结基线 all=4301, compat=10, gov=168）
+
+### 2026-12-09T12:49:20Z - F065 交付候选，等待独立复核（run_id=20261209T122525Z-f065-ac809f9）
+
+### 2026-12-09T13:42:18Z - F065 验收通过（GMGF-Acceptance-Agent / G-002-B-F065 / 2026-12-09，tx tx-F065-0c10ff4de3cc）

@@ -1,0 +1,87 @@
+{
+  "schema": "gmgf.review/1",
+  "feature": "F065",
+  "run_id": "20261209T122525Z-f065-ac809f9",
+  "candidate_commit": "563d647b24b8d04889c1bd174b6d3daf2f268dce",
+  "candidate_content_digest": "ce1242b9de910376a26a5f368b384c051765de5427b476f8c7b7b47aeb7da0ef",
+  "verdict": "pass",
+  "reviewed_by": "independent-review-agent/dsh:R9b-2026-12-09T13:37:41Z",
+  "reviewed_at": "2026-12-09T13:37:41Z",
+  "implemented_by": [
+    "dsh",
+    "hermes"
+  ],
+  "independence": "审查者未参与 F065 实现；未读取、未引用任何先前轮次的审查结论。全部命令在 %TEMP% 下的全新 git clone（f065-accept-review-r9b-20261209T132248，--no-hardlinks）及其 -test/-scen/-neg-* 沙箱内重跑：完整门禁（真实 Godot 4.5.stable.official.876b29033，GATE OK）、gov 载体（259/716/1135）、证据复检 rc0、指纹自写脚本四次复算、20 条合同场景逐行实跑、7 类负例 + 伪凭据残余复现、治理 verb 拒绝路径与 P-1～P-5。正式仓零写入：执行前后 HEAD=563d647 与 git status 一致（工作区两处改动为调度侧 await 写入，审查前即存在）。沙箱结论先用干净 clone 复现正式仓结论（verify rc0 sealed/18；check-paths F065 rc3 仅两条 P-5）再注入负例。",
+  "checks": {
+    "1_new_clone_head_status_seal": {
+      "result": "pass",
+      "detail": "全新 clone HEAD=563d647b24b8d04889c1bd174b6d3daf2f268dce，status 干净；verify --require-sealed rc0 / 可信状态 sealed / 保护条目 18。封印链独立复算：工作区 manifest 摘要 = HEAD manifest 摘要 = trusted.manifest_sha256 = trusted_governance_commit(850facb) 处摘要 = 3d505379…bc68。"
+    },
+    "2_gate_all_compat_rerun": {
+      "result": "pass",
+      "detail": "在 clone 内 bash tools/gate.sh all compat（真实 Godot 4.5.stable.official.876b29033）→ GATE OK rc0：all exit=0 SUMMARY pass=4301 fail=0 skip=0；compat exit=0 SUMMARY pass=10 fail=0 skip=0。另跑 bash tools/gate.sh gov → exit=0 pass=259 fail=0；MODULE 116/28/32/55/28；CASES 259；ASSERTS 716；EXECASSERTS 1135，与证据逐项相同。"
+    },
+    "3_evidence_check": {
+      "result": "pass",
+      "detail": "tools/governance/gate_evidence.py check --evidence docs/evidence/gates/F065/20261209T122525Z-f065-ac809f9/evidence.json → OK candidate=ac809f9be5fc tree=b205832e2699 contract=PLAN-1.1 rc0。证据字段：all 4301 / compat 10 / gov 259（三套 fail=0 skip=0），exits 全 0，carrier_metrics.gov cases=259 assert_ops=716 exec_assert_ops=1135 modules=5，gates.ids_sha256=5e4044aa…，guard ok manifest 3d505379…，engine 4.5.stable.official.876b29033，policy G-001B/2，checker G-001C/5，task_auth base 0ae0d22 spec_digest 31593c49…。（任务书写作 check_evidence.py；仓内实际入口为 gate_evidence.py check，已按实际执行。）另：正式仓运行目录 5 份原始日志（gate/import/all/compat/gov.log，按 .gitignore 不入 Git）独立核对，SUMMARY 行与 TESTID 集合与 evidence.json 逐项一致。"
+    },
+    "4_content_digest_recompute": {
+      "result": "pass",
+      "detail": "自写脚本 recompute_digest_b.py（不 import 仓内实现；口径=G-001C-SPEC §内容指纹 + policy.exclude_content_digest 五项；git ls-tree -r -z → git cat-file --batch 读 blob → CRLF→LF 逐文件 sha256 → 按路径排序拼 \"rel\\0digest\\n\" 再 sha256）：HEAD 563d647、候选 ac809f9、跑完门禁后 blob、跑完门禁后工作区（--worktree）四次均为 ce1242b9de910376a26a5f368b384c051765de5427b476f8c7b7b47aeb7da0ef，files_hashed=893 missing=0（992/991 文件）。与证据 candidate_content_digest 及 content_digest_before/after 一致；门禁后 8 个脏文件全部在 docs/evidence/**（指纹排除面）。"
+    },
+    "5_path_guard_f065_f064": {
+      "result": "pass",
+      "detail": "check-paths --feature F065 rc3，越界恰好两条 P-5（tools/governance/guard_manifest.json、tools/governance/trusted.json，重封印状态文件，授权见 docs/evidence/guard/baseline-log.jsonl 末行 GMGF-Project-Owner/G-002-B-F065；实质 diff 仅 generated_at/repo.head/self.sha256/tools-governance 树摘要/封印三元组，protected 18/controlled/policy 未减）；scope F065 rc3（2 处越界、受控写入 5 处）。F064：check-paths rc3（3 条 P-5 + 2 条 [field]）、scope rc3（3 处越界、受控写入 32 处）；基线 0ae0d22 干净 checkout 上 scope F064 亦 rc3（1 处：docs/features/F065.json），check-paths 在基线尚不存在（invalid choice rc2），门槛未放宽。"
+    },
+    "6_contract_scenarios": {
+      "result": "pass",
+      "detail": "18 项主责场景（CT-01/08/11/13/14/16/18/22/23/24/31、NT-12/22/23/27/28/33、GT-19）+ CT-07/NT-35 历史复验共 20 行，每行至少一条命令实跑（scenarios-b.ps1 / scenarios-b.log）：定向 unittest 全 rc0；delivery --feature F065 → protocol_basis=new_protocol confirmed=false missing=[D1..D8]、D9 not_applicable；F062 → transitional、D1–D6 true；F063/F064 → D6 交付提交判定 true、D7 legacy not_applicable；check-paths --json four_paths P-1..P-4 齐全。delivery 的 rc3 是未 confirmed 时的既定 E_DRIFT 语义。"
+    },
+    "7_negative_cases": {
+      "result": "pass",
+      "detail": "7 类负例全部正确拒绝：删条目摘锚 check-paths rc2（scope rc8）；depth=1 浅克隆 rc2（scope rc8）；git replace rc3（仍报 P-5 README，GIT_NO_REPLACE_OBJECTS 生效）；grafts rc3（plain git 已看不到冻结引入提交，检查器仍报 P-5 README，GIT_GRAFT_FILE 空文件生效）；base_commit 前移 rc3（audit_base 取冻结引入提交值，窗口未缩）；frozen_baseline=null rc2（冻结结构被改成非结构）；frozen_baseline.gov=true rc2（布尔与数值混淆 168→True）。伪验收凭据『形状齐全伪造』单列为已知残余（见 known_residuals），按负责人裁决不阻断。"
+    },
+    "8_no_degradation": {
+      "result": "pass",
+      "detail": "P-1/P-2/P-3/P-4/P-5 在沙箱内同时实测命中（rc3，P-1 staged 1、P-2 995、P-3 3、P-4 3，violations 逐条见报告 §9.1）；治理 verb 拒绝路径：verify 篡改 tools/gate.sh rc2（未提交与已提交同）、seal 脏树 rc6、seal 清单漂移 rc2（随后 verify tampered-manifest rc2）、seal 缺封印 rc4、baseline 缺授权/理由 rc7、freeze 未 --refresh rc8、scope 合同被改 rc8；基线 0ae0d22 上 verify 篡改 rc2 / seal 脏树 rc6 同。B-L06 BudgetChainTest 12 条全绿（36 条组 OK）；B-L07 not_applicable 实测（D9 basis=not_applicable；F063/F064 D7 legacy not_applicable 且 confirmed=false）；TESTID：重跑 259 条，frozen_gov_ids=168 missing=0，added=91，重跑集合与证据 test_ids 完全相等；tests/governance 0ae0d22→8b610c1 删除行数 0（352+701 纯新增），check_guard.py 4 处删除行逐条为增强/重排，policy.json 未改。"
+    }
+  },
+  "known_residuals": [
+    {
+      "id": "R9B-KR-01",
+      "title": "形状齐全的伪造验收凭据可激活 done 豁免（跳过冻结锚与授权面交叉校验）",
+      "blocking": false,
+      "owner_ruling": "项目负责人授权裁决逐字：「已知的三项残余信任风险及 gov_retired 问题登记后续维护，本次不修。」据此本次 F065 验收不阻断，但必须如实登记并保留复现。",
+      "repro": {
+        "sandbox": "%TEMP%\\f065-accept-review-r9b-20261209T132248-neg-forge-cred（对照 -neg-forge-control）",
+        "construction": [
+          "docs/feature-list.json：F065 status=done，删除 frozen_baseline.all（削弱冻结门槛到不可判定）",
+          "docs/evidence/accept-history.json 追加形状齐全的伪造行：tx_id=tx-F065-0123456789ab、evidence=docs/evidence/gates/F065/20261209T122525Z-f065-ac809f9/evidence.json（真实存在、64 位 digest、非空 commands）、review=docs/evidence/reviews/R9b-forged-review.md（新建非空）",
+          "git commit 后运行 check-paths --feature F065"
+        ],
+        "rc_comparison": {
+          "without_credential": "rc2 —— SCHEMA_INVALID：F065 冻结基线在冻结引入提交 aa3a4ee821df 之后被削弱（冻结字段 all 被删除）",
+          "with_shape_valid_credential": "rc3 —— 只剩与干净态完全相同的两条 P-5（guard_manifest.json / trusted.json），冻结基线削弱未被发现"
+        },
+        "attribution_readonly": {
+          "freeze_intro_commit": "aa3a4ee821dfcc6bdfb616ab171235b820bf6292",
+          "audit_base": "0ae0d2232d779e32ddb8e2a26e97053744a8f358",
+          "entry_status": "done",
+          "accepted_in_history": true,
+          "frozen_anchor_problems": [],
+          "auth_scope_problems": []
+        }
+      },
+      "impact": "accepted_in_history() 一经形状齐全的伪造记录返回 True，frozen_anchor_problems()/auth_scope_problems() 整体放行：frozen_baseline 下调与 allowed_paths 交叉校验被跳过。写入面无障碍：docs/evidence/** 属 controlled（不受 P-5 路径授权约束），status 在 FEATURE_ENTRY_MUTABLE 内。影响链：feature_status.cmd_accept 的门槛取 frozen_of(f)（直接读条目 frozen_baseline，不回溯冻结引入提交），且不校验 accept-history 既有行（不调用 tx --verify）。当前补偿控制为独立复核复跑与 diff 人审，非机械拦截。",
+      "fix_direction": "后续维护：把 accepted_in_history() 的凭据从形状校验提升为与机械事实绑定（该 tx_id 在 docs/evidence/audit/tx/ 有 L-b 记录且 verify_tx(tx_id).ok；after/before 与 evidence.suites 一致；40 位 candidate_commit 在 HEAD 祖先链），并补「形状齐全但无 tx 记录 → 不豁免」测试。本轮按裁决不改代码。"
+    }
+  ],
+  "gaps": [
+    "证据断言计数无绑定物（本轮独立复现）：把 all 的 assertions/pass 与 summary_lines 一起改为 9999（新 run 目录）后 gate_evidence.py check 仍 OK rc0；而 candidate.tree 篡改 → FAIL rc2。计数字段不可机械复算，只能靠归档原始日志 + 独立复跑对账（本次复跑数字与证据一致）。",
+    "feature_status.cmd_await 不校验该 run 的 gate_exit/all_exit，只在 accept 阶段由 check_evidence 校验；CT-08『门禁失败不产 awaiting』依赖调度流程而非 await 的机械约束。",
+    "check_guard.py 的 --repo 默认取 cwd（argparse default=os.getcwd()）：脚本化调用必须显式传 --repo；本审查首轮负例 driver 的 check-paths 因函数名被 Copy-Item 别名遮蔽未落盘，已对同一批沙箱补跑并保留原始日志。",
+    "test_ids_delta.status=baseline_unknown：feature-baseline.json 只带 gov_ids_sha256 指纹、无 id 清单，本次交付看不到显式 +91 增量；属 fail-closed 设计，非静默跳过（168 项独立复算 missing=0）。",
+    "delivery verb 在 confirmed=false 时返回 E_DRIFT=3；F065 当前 in_progress，rc3 属既定语义，不是检查失败。"
+  ],
+  "notes": "审查报告：round9/REVIEW-F065-ACCEPT-R9b.md（逐条命令 + rc + 原文摘录；含单列「已知残余（不阻断）」节）。报告正文按必查项 1–9 编号，本 checks 按任务书 1–8 口径归并（任务书第 8 项『不降级』对应报告 §9）。原始日志：round9/gate-rerun-b.log、gov-rerun-b.log、negatives-b.log、negatives-supp-b.log、scenarios-b.log、target-tests-b.log、testids-evidence-b.txt；自写脚本 round9/recompute_digest_b.py、check_testids_b.py、probe_b.py、neg_helper_b.py、negatives-b.ps1、negatives-supp-b.ps1、scenarios-b.ps1。正式仓只读：未执行 baseline/seal/freeze/accept/push/rebase/commit；R9 既有文件（REVIEW-F065-ACCEPT-R9.md、review.json 等）未被覆盖。"
+}
