@@ -1188,7 +1188,10 @@ def schema_guard(repo, fid):
 
 
 def _git_out(repo, *args):
-    p = subprocess.run(["git"] + list(args), cwd=repo,
+    # R5-08：`git replace` 能用一个伪造对象覆盖真实提交对象，锚点比对必须跳过覆盖层
+    env = dict(os.environ)
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"
+    p = subprocess.run(["git"] + list(args), cwd=repo, env=env,
                        capture_output=True, text=True, errors="replace")
     return (p.returncode, p.stdout)
 
@@ -1210,7 +1213,9 @@ def freeze_intro_commit(repo, fid, rel="docs/feature-list.json"):
     key = (os.path.abspath(repo), fid)
     if key in _FREEZE_INTRO_CACHE:
         return _FREEZE_INTRO_CACHE[key]
-    rc, out = _git_out(repo, "rev-list", "--reverse", "--max-count=400", "HEAD", "--", rel)
+    # R5-05：不设条数上限（上限会让冻结记录掉出窗口而静默跳过）
+    # R5-06：只走 first-parent，侧分支上的伪造提交（旧日期 + 廉价冻结）不能当引入提交
+    rc, out = _git_out(repo, "rev-list", "--reverse", "--first-parent", "HEAD", "--", rel)
     found = None
     if rc == 0:
         for sha in [l.strip() for l in out.splitlines() if l.strip()]:
@@ -1235,6 +1240,10 @@ def freeze_intro_commit(repo, fid, rel="docs/feature-list.json"):
 def frozen_anchor_problems(repo, fid, entry):
     """P1-05/P1-10：冻结数据一经引入即不可改（下调基线、前移基点、摘掉锚点）。"""
     problems = []
+    # R5-07：浅克隆必须先拒；否则「删条目」分支会先返回，把浅克隆的 fail-open 盖住
+    if _is_shallow(repo):
+        problems.append("SCHEMA_INVALID：仓库是浅克隆，无法校验 %s 的冻结锚（请 fetch 完整历史）" % fid)
+        return problems
     if not entry:
         # 条目被删除/改名：历史里若能找到冻结记录，说明锚点是被摘掉的
         if freeze_intro_commit(repo, fid):
@@ -1251,10 +1260,6 @@ def frozen_anchor_problems(repo, fid, entry):
         if entry.get("frozen_baseline") is not None:
             problems.append("SCHEMA_INVALID：无法在历史中定位 %s 的冻结引入提交"
                             "（历史不完整或锚点伪造，浅克隆需 fetch 完整历史）" % fid)
-        return problems
-    if _is_shallow(repo):
-        # P1-12：浅克隆里「引入提交」会被截成篡改提交，比对恒等 → 必须拒绝而不是放行
-        problems.append("SCHEMA_INVALID：仓库是浅克隆，无法校验 %s 的冻结锚（请 fetch 完整历史）" % fid)
         return problems
     rc, out = _git_out(repo, "show", "%s:docs/feature-list.json" % commit)
     if rc != 0:
@@ -1350,6 +1355,9 @@ def auth_scope_problems(repo, fid, auth):
     若允许它与合同各自声明，开发者只需改写自己的 auth.json 就能自我扩权
     （P1-01）。合同字段冻结后受 field_guard 保护，因此以合同为准做交叉校验。
     """
+    if _is_shallow(repo):
+        return ["SCHEMA_INVALID：仓库是浅克隆，无法核对 %s 的授权面与冻结基点（请 fetch 完整历史）" % fid]
+
     problems = []
     if not fid or auth is None:
         return problems

@@ -451,6 +451,19 @@ class FreezeAnchorTest(unittest.TestCase):
         self.assertNotEqual(rc, 0, out)
         self.assertIn("冻结基线", out)
 
+    def test_git_out_ignores_replace_refs(self):
+        """R5-08：把冻结引入提交 replace 成「还没有冻结数据」的那版，读取必须仍拿到真实内容。"""
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("cg_r5", str(CHECKER))
+        cg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cg)
+        f = Fixture()
+        # base 提交里的 feature-list 尚无 frozen_baseline；replace 生效则读到的是它
+        f.git("replace", "-f", f.freeze_commit, f.base)
+        rc, out = cg._git_out(str(f.root), "show", "%s:docs/feature-list.json" % f.freeze_commit)
+        self.assertEqual(rc, 0)
+        self.assertIn("frozen_baseline", out, "git replace 覆盖层被读到了：锚点可被伪造")
+
     def test_deleted_entry_keeps_anchor(self):
         """P1-05：整条条目删掉不能摘掉冻结锚（历史里有冻结记录就不许消失）。"""
         f = Fixture()
