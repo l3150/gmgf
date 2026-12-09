@@ -1612,6 +1612,549 @@ def cmd_compare(args):
     return 0
 
 
+# ---------------------------------------------------------------- B-L06 预算链与 journal_sha256
+# 来源：GI-04 V1.3 §4.1/§4.2（journal_sha256 定义与 verified 重算）、§7.2 D8、§8.3（事件模型
+# 与成对校验）、NT-33。断链/重算不一致一律 DRIFT（E_DRIFT），只读校验、不自动修复。
+BUDGETS_REL = os.path.join("docs", "evidence", "budgets")
+TX_REL = os.path.join("docs", "evidence", "audit", "tx")
+EVENT_TYPES = (
+    "claim_issued", "claim_void", "execution_started", "execution_reverted",
+    "failure_effective", "failure_env", "blocked", "released", "absorbed",
+)
+REVERT_IDEMPOTENCY = ("env", "env:unreported")
+
+
+def genesis_hash():
+    return "sha256:" + ("0" * 64)
+
+
+def canonical_json(obj):
+    """规范序列化：按键排序、UTF-8、无多余空白（§4.1）。"""
+    return json.dumps(obj, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def _hex_digest(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def event_payload(ev):
+    return dict((k, v) for k, v in ev.items() if k != "hash")
+
+
+def event_hash(ev):
+    return "sha256:" + _hex_digest(canonical_json(event_payload(ev)))
+
+
+def prepared_entry_hash(entry):
+    """journal_sha256：对 prepared 首条记录（tx_id/intent/before/plan）规范化后取 sha256。
+
+    只覆盖这四个键，因此后续 staged/committing/verified/finalized 的追加不会改变该值。
+    """
+    payload = dict((k, (entry or {}).get(k)) for k in ("tx_id", "intent", "before", "plan"))
+    return _hex_digest(canonical_json(payload))
+
+
+def budget_path(account):
+    return os.path.join(BUDGETS_REL, "%s.jsonl" % account)
+
+
+def load_budget(account):
+    path = budget_path(account)
+    events, problems = [], []
+    if not os.path.exists(path):
+        return events, problems
+    with io.open(path, encoding="utf-8") as fh:
+        for lineno, line in enumerate(fh, 1):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                ev = json.loads(line)
+            except ValueError:
+                problems.append("第 %d 行不是合法 JSON（预算流被截断或损坏）" % lineno)
+                continue
+            if not isinstance(ev, dict):
+                problems.append("第 %d 行不是对象" % lineno)
+                continue
+            events.append(ev)
+    return events, problems
+
+
+def verify_budget_chain(events):
+    """链自校验：seq 连续、prev_hash 衔接、hash 重算一致；再做成对校验（§8.3）。"""
+    problems = []
+    prev = genesis_hash()
+    for idx, ev in enumerate(events):
+        seq = ev.get("seq")
+        if seq != idx + 1:
+            problems.append("第 %d 条 seq=%r，应为 %d（序列断裂）" % (idx + 1, seq, idx + 1))
+        if ev.get("type") not in EVENT_TYPES:
+            problems.append("seq=%r 的 type=%r 不在事件闭集内" % (seq, ev.get("type")))
+        if ev.get("prev_hash") != prev:
+            problems.append("seq=%r 的 prev_hash 与上一条 hash 不衔接（断链）" % (seq,))
+        want = event_hash(ev)
+        if ev.get("hash") != want:
+            problems.append("seq=%r 的 hash 重算不一致（内容被改）" % (seq,))
+        prev = ev.get("hash")
+    problems.extend(verify_pairs(events))
+    head = events[-1].get("hash") if events else genesis_hash()
+    return problems, head
+
+
+def verify_pairs(events):
+    """成对校验：每个 execution_started(claim, attempt) 至多一条冲正，冲正不得无源。"""
+    problems = []
+    started, reverted = {}, {}
+    for ev in events:
+        key = (ev.get("claim_id"), ev.get("attempt_no"))
+        if ev.get("type") == "execution_started":
+            started[key] = started.get(key, 0) + 1
+        elif ev.get("type") == "execution_reverted":
+            kind = ev.get("idempotency") or ev.get("reason") or ""
+            if kind not in REVERT_IDEMPOTENCY:
+                problems.append("seq=%r 的冲正幂等键 %r 不在允许闭集 %s 内"
+                                % (ev.get("seq"), kind, list(REVERT_IDEMPOTENCY)))
+            reverted[key] = reverted.get(key, 0) + 1
+    for key, n in sorted(reverted.items(), key=lambda kv: str(kv[0])):
+        if n > 1:
+            problems.append("claim=%r attempt=%r 出现 %d 次冲正（同一 attempt 至多一条）" % (key[0], key[1], n))
+        if key not in started:
+            problems.append("claim=%r attempt=%r 的冲正没有对应的 execution_started" % key)
+    return problems
+
+
+def budget_append(account, etype, claim_id=None, attempt_no=None, run_id="", executor="",
+                  idempotency=None, at=None):
+    if etype not in EVENT_TYPES:
+        raise ValueError("type 必须是 %s 之一" % (EVENT_TYPES,))
+    events, problems = load_budget(account)
+    if problems:
+        raise ValueError("预算流已损坏，拒绝追加：" + "；".join(problems))
+    prev_problems, prev_head = verify_budget_chain(events)
+    if prev_problems:
+        raise ValueError("预算流自校验失败（DRIFT），拒绝追加：" + "；".join(prev_problems))
+    ev = {"seq": len(events) + 1, "type": etype,
+          "at": at or datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+          "attempt_id": ("at-%s-%s" % (claim_id, attempt_no)) if claim_id else None,
+          "claim_id": claim_id, "attempt_no": attempt_no,
+          "run_id": run_id, "executor": executor,
+          "prev_hash": prev_head}
+    if idempotency:
+        ev["idempotency"] = idempotency
+    ev["hash"] = event_hash(ev)
+    os.makedirs(BUDGETS_REL, exist_ok=True)
+    with io.open(budget_path(account), "a", encoding="utf-8", newline="\n") as fh:
+        fh.write(canonical_json(ev) + "\n")
+    return ev
+
+
+def load_tx(tx_id):
+    return load(os.path.join(TX_REL, "%s.json" % tx_id), None)
+
+
+def local_journal_prepared(tx_id):
+    """本地 L-a（.ul-tx/<tx_id>.jsonl）首条 prepared 记录；缺失返回 None。"""
+    path = os.path.join(".ul-tx", "%s.jsonl" % tx_id)
+    if not os.path.exists(path):
+        return None
+    with io.open(path, encoding="utf-8") as fh:
+        for line in fh:
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                doc = json.loads(line)
+            except ValueError:
+                return None
+            if (doc.get("phase") or doc.get("stage")) == "prepared":
+                return doc
+    return None
+
+
+def verify_tx(tx_id):
+    """verified 重算：prepared 条目哈希 == L-b 的 journal_sha256（§4.2，NT-33）。"""
+    report = {"tx_id": tx_id, "ok": False, "problems": [], "journal_sha256": None,
+              "recomputed": None, "source": None}
+    doc = load_tx(tx_id)
+    if not doc:
+        report["problems"].append("找不到 L-b 记录 %s/%s.json" % (TX_REL, tx_id))
+        return report
+    recorded = doc.get("journal_sha256")
+    report["journal_sha256"] = recorded
+    if not (isinstance(recorded, str) and _HEX64.match(recorded)):
+        report["problems"].append("L-b 的 journal_sha256 不是 64 位十六进制串")
+    prepared = local_journal_prepared(tx_id)
+    if prepared is not None:
+        recomputed = prepared_entry_hash(prepared)
+        report["source"] = "L-a"
+    else:
+        recomputed = prepared_entry_hash(doc)
+        report["source"] = "L-b"
+    report["recomputed"] = recomputed
+    if recorded != recomputed:
+        report["problems"].append("重算的 prepared 条目哈希与 L-b 记录不一致（DRIFT）")
+    report["chained_at"] = doc.get("chained_at")
+    report["ok"] = not report["problems"]
+    return report
+
+
+def cmd_budget(args):
+    account = args.account
+    if args.append:
+        try:
+            ev = budget_append(account, args.append, claim_id=args.claim, attempt_no=args.attempt,
+                               run_id=args.run_id or "", executor=args.executor or "",
+                               idempotency=args.idempotency)
+        except ValueError as exc:
+            print("BUDGET append 拒绝：%s" % exc)
+            return E_DRIFT
+        print("BUDGET append OK seq=%s hash=%s" % (ev["seq"], ev["hash"]))
+        return E_OK
+    events, problems = load_budget(account)
+    chain, head = verify_budget_chain(events)
+    problems.extend(chain)
+    if args.expect_head and args.expect_head != head:
+        problems.append("head 与登记值不一致：登记 %s，实测 %s（本地日志被替换或截断）"
+                        % (args.expect_head, head))
+    if args.json:
+        print(json.dumps({"account": account, "events": len(events), "head": head,
+                          "problems": problems, "ok": not problems},
+                         ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        print("BUDGET verify %s" % ("OK" if not problems else "FAIL"))
+        print("  账户 %s" % account)
+        print("  事件 %d 条，head=%s" % (len(events), head))
+        for p in problems[:12]:
+            print("  ! %s" % p)
+    return E_OK if not problems else E_DRIFT
+
+
+def cmd_tx(args):
+    report = verify_tx(args.verify)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        print("TX verify %s" % ("OK" if report["ok"] else "FAIL"))
+        print("  tx %s" % report["tx_id"])
+        print("  记录 %s / 重算 %s（来源 %s）"
+              % (report["journal_sha256"], report["recomputed"], report["source"]))
+        for p in report["problems"][:12]:
+            print("  ! %s" % p)
+    return E_OK if report["ok"] else E_DRIFT
+
+
+# ---------------------------------------------------------------- B-L07 delivery_status
+# 来源：GI-04 V1.3 §7.1 E1–E7、§7.2 D1–D9 与 P1/P2、§7.3 历史兼容（FIX-03）、§7.4 依赖释放；
+# GI-03 §4.14。只读谓词求值：缺记录 → 该谓词 false（不推断）；历史条目 → not_applicable，
+# 且 not_applicable 永不计为成立（NT-35/D7）。本 verb 不写任何文件。
+DELIVERY_IDS = ("D1", "D2", "D3", "D4", "D5", "D6", "D7", "D8", "D9")
+NA = "not_applicable"
+
+
+def _ok(*args):
+    """git 只问成功与否（不抛异常）。"""
+    rc, _txt = git(*args, check=False)
+    return rc == 0, _txt
+
+
+def _pred(value, why, basis="observed"):
+    return {"value": value, "why": why, "basis": basis}
+
+
+def delivery_protocol_basis(entry, tx_doc):
+    """protocol_basis 三分支（只读派生，不新增节点）。"""
+    declared = (entry or {}).get("protocol_basis")
+    if declared in ("new_protocol", "transitional", "historical_legacy"):
+        return declared
+    if (entry or {}).get("tx_id"):
+        return "new_protocol" if tx_doc else "transitional"
+    if (entry or {}).get("status") in ("done", "obsolete_done"):
+        return "historical_legacy"
+    return "new_protocol"
+
+
+def _subject_of(commit):
+    if not commit:
+        return ""
+    rc, txt = git("log", "-1", "--format=%s", commit, check=False)
+    return (txt or "").strip() if rc == 0 else ""
+
+
+def find_delivery_commit(tx_id):
+    """在历史里找 tx_id 对应的正式交付提交（主题含 tx_id，且不是 candidate(...) 提交）。"""
+    if not tx_id:
+        return None
+    rc, txt = git("log", "--format=%H%x09%s", check=False)
+    if rc != 0:
+        return None
+    for line in (txt or "").splitlines():
+        commit, _, subject = line.partition("\t")
+        if tx_id in subject and not subject.startswith("candidate("):
+            return commit.strip()
+    return None
+
+
+def git_fact_bundle(commit, path):
+    """交付提交的存在性/祖先关系/树干净/是否含指定文件。"""
+    facts = {"commit": commit, "exists": False, "is_ancestor": False,
+             "contains_lb": False, "subject": _subject_of(commit)}
+    if not commit:
+        return facts
+    ok, _ = _ok("rev-parse", "--verify", "--quiet", "%s^{commit}" % commit)
+    facts["exists"] = ok
+    if not ok:
+        return facts
+    anc, _ = _ok("merge-base", "--is-ancestor", commit, "HEAD")
+    facts["is_ancestor"] = anc
+    if path:
+        rc, txt = git("ls-tree", "-r", "--name-only", commit, check=False)
+        facts["contains_lb"] = rc == 0 and path.replace("\\", "/") in (txt or "").replace("\r", "").split("\n")
+    head_c, _ = _ok("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    facts["head"] = head_c
+    return facts
+
+
+def _impl(entry):
+    v = (entry or {}).get("implemented_by")
+    if isinstance(v, str):
+        return [v]
+    return list(v or [])
+
+
+def _independent(review, entry):
+    rv = review or {}
+    who = rv.get("reviewed_by") or ""
+    runner_ok = bool(rv.get("runner") == "independent"
+                     or who.lower().startswith("independent")
+                     or rv.get("independence"))
+    return bool(runner_ok and rv.get("verdict") == "pass"
+                and who and who not in _impl(entry))
+
+
+def _evidence_ok(ev):
+    """证据有效：门禁/导入/两套件退出码全为 0，且无 content_changed_during_run。"""
+    if not (ev and ev.get("schema")):
+        return False, "无 evidence.json"
+    exits = {"gate_exit": ev.get("gate_exit"), "import_exit": ev.get("import_exit"),
+             "all_exit": ev.get("all_exit"), "compat_exit": ev.get("compat_exit")}
+    ok = all(v == 0 for v in exits.values())
+    if ev.get("content_changed_during_run"):
+        return False, "运行期间内容变化"
+    return ok, "退出码 %s" % json.dumps(exits, sort_keys=True)
+
+
+def evaluate_delivery(entry, contract, rec, ev, review, tx_doc, l_a, git_facts, children=None,
+                      dirty=False, remote_receipt=None):
+    """D1–D9 + P1/P2 求值（纯函数）。三分支按 GI-04 §7.2（新协议）与 §7.3（过渡期/历史）求值。"""
+    entry = entry or {}
+    basis = delivery_protocol_basis(entry, tx_doc)
+    legacy = basis == "historical_legacy"
+    transitional = basis == "transitional"
+    tx_id = entry.get("tx_id") or (rec or {}).get("tx_id")
+    facts = git_facts or {}
+    commit = facts.get("commit")
+    g_exists = bool(commit) and bool(facts.get("exists")) and bool(facts.get("is_ancestor"))
+    rec_ok = bool(rec)
+
+    out = {"feature": entry.get("id"), "protocol_basis": basis, "predicates": {},
+           "missing": [], "basis_flags": {"authorization": "frozen" if basis != "unknown" else "observed"}}
+
+    def put(pid, pred):
+        out["predicates"][pid] = pred
+        if pred["value"] is False:
+            out["missing"].append(pid)
+
+    done = entry.get("status") in ("done", "obsolete_done")
+    put("D1", _pred(done, "status=%r" % entry.get("status")))
+
+    if legacy:
+        for pid, why in (("D2", "历史条目无授权凭证"), ("D3", "历史条目无合同绑定"),
+                         ("D4", "历史条目无证据链"), ("D5", "历史条目无独立审核"),
+                         ("D6", "历史条目无正式交付提交记录"), ("D7", "历史条目无 L-b"),
+                         ("D8", "历史条目无事务记录"), ("D9", "历史条目无 push 策略记录")):
+            put(pid, _pred(NA, why + "（GI-04 §7.3：D2–D9 记 not_applicable，不得声称成立）", "legacy"))
+    elif transitional:
+        # §7.3 过渡期判法：accept-history 的 evidence/review/policy_version 即凭证
+        put("D2", _pred(bool((rec or {}).get("policy_version")),
+                        "policy_version=%r（验收时点快照）" % (rec or {}).get("policy_version"), "frozen"))
+        put("D3", _pred(rec_ok and bool((rec or {}).get("evidence")),
+                        "合同以 accept-history 的 evidence 记录为凭证", "frozen"))
+        put("D4", _pred(rec_ok and bool((rec or {}).get("evidence")) and os.path.exists((rec or {}).get("evidence", "")),
+                        "evidence=%r 存在=%r" % ((rec or {}).get("evidence"),
+                                                   os.path.exists((rec or {}).get("evidence", ""))), "frozen"))
+        put("D5", _pred(rec_ok and bool((rec or {}).get("review")) and os.path.exists((rec or {}).get("review", ""))
+                        and (review or {}).get("verdict") == "pass",
+                        "review=%r verdict=%r" % ((rec or {}).get("review"), (review or {}).get("verdict")), "frozen"))
+        put("D6", _pred(g_exists, "交付提交 %s 存在=%r 是祖先=%r（按 feat(...): 验收通过主题判定，不用候选提交）"
+                        % (str(commit)[:10] or "无", facts.get("exists"), facts.get("is_ancestor"))))
+        put("D7", _pred(NA, "有 tx_id 无 L-b（§7.3 明确不成立，不得声称成立）", "legacy"))
+        no_tx_dir = not os.path.isdir(TX_REL)
+        intent_left = os.path.exists(os.path.join("docs", "evidence", "audit", "intent.json"))
+        put("D8", _pred((not intent_left) and (no_tx_dir or bool(tx_doc)) and g_exists,
+                        "无残留 intent=%r，历史 tx 目录不存在=%r" % (not intent_left, no_tx_dir)))
+        policy = entry.get("push_policy") or (rec or {}).get("push_policy") or "local_only"
+        put("D9", _pred(policy == "local_only" or bool(remote_receipt),
+                        "push_policy=%r" % policy))
+    else:
+        snap = (ev or {}).get("task_auth") or {}
+        put("D2", _pred(bool(rec and ((rec or {}).get("policy_version") or snap)),
+                        "验收时点授权快照（policy_version=%r，task_auth=%r）"
+                        % ((rec or {}).get("policy_version"), bool(snap)), "frozen"))
+        cand = (ev or {}).get("candidate") or {}
+        want = (contract or {}).get("contract_version") or (rec or {}).get("contract_version")
+        got = cand.get("contract_version") or (rec or {}).get("contract")
+        put("D3", _pred(bool(want) and want == got, "候选合同 %r vs 交付合同 %r" % (got, want)))
+        ev_ok, why4 = _evidence_ok(ev)
+        bound = bool(cand.get("commit")) and cand.get("commit") == (rec or {}).get("candidate_commit")
+        digest_ok = (not (rec or {}).get("candidate_content_digest")
+                     or cand.get("content_digest") == (rec or {}).get("candidate_content_digest")
+                     or cand.get("content_digest") is None)
+        put("D4", _pred(ev_ok and bound and digest_ok,
+                        "%s；候选绑定=%r（%r vs %r）"
+                        % (why4, bound, cand.get("commit"), (rec or {}).get("candidate_commit"))))
+        put("D5", _pred(_independent(review, entry),
+                        "verdict=%r reviewed_by=%r implemented_by=%r"
+                        % ((review or {}).get("verdict"), (review or {}).get("reviewed_by"),
+                           _impl(entry))))
+        put("D6", _pred(g_exists and not dirty,
+                        "交付提交 %s 存在=%r 是祖先=%r，树干净=%r"
+                        % (str(commit)[:10] or "无", facts.get("exists"), facts.get("is_ancestor"),
+                           not dirty)))
+        if not tx_doc:
+            put("D7", _pred(False, "新协议缺 L-b 记录"))
+        else:
+            same = bool(tx_id) and tx_id in (facts.get("subject") or "")
+            put("D7", _pred(bool(facts.get("contains_lb")) and same,
+                            "提交含 L-b=%r，tx_id 与提交主题一致=%r"
+                            % (facts.get("contains_lb"), same)))
+        intent_left = os.path.exists(os.path.join("docs", "evidence", "audit", "intent.json"))
+        chain_ok = True
+        why8 = "无残留 intent=%r" % (not intent_left)
+        if l_a is not None:
+            chain_ok = prepared_entry_hash(l_a) == (tx_doc or {}).get("journal_sha256")
+            why8 += "，L-a prepared 哈希与 L-b 一致=%r" % chain_ok
+        elif tx_doc:
+            why8 += "，本地无 L-a，以 L-b 为准"
+        put("D8", _pred((not intent_left) and chain_ok and bool(tx_doc) and g_exists, why8))
+        policy = entry.get("push_policy") or (rec or {}).get("push_policy") or "local_only"
+        put("D9", _pred(policy == "local_only" or bool(remote_receipt), "push_policy=%r" % policy))
+
+    values = [p["value"] for p in out["predicates"].values()]
+    out["confirmed"] = all(v is True for v in values)
+    out["dependency_eligible"] = out["confirmed"] or (legacy and out["predicates"]["D1"]["value"] is True)
+
+    kids = children or []
+    if kids:
+        all_ok = all(k.get("dependency_eligible") for k in kids)
+        out["predicates"]["P1"] = _pred(all_ok, "子 Feature %d 个，全部可依赖=%r" % (len(kids), all_ok))
+        p2 = all(((k.get("evidence") or {}).get("gate_exit") == 0) for k in kids)
+        out["predicates"]["P2"] = _pred(p2, "父集成门禁（子证据 gate_exit 全 0）")
+        if not all_ok:
+            out["missing"].append("P1")
+        if not p2:
+            out["missing"].append("P2")
+    else:
+        out["predicates"]["P1"] = _pred(NA, "无子 Feature（非父级节点）")
+        out["predicates"]["P2"] = _pred(NA, "无子 Feature（非父级节点）")
+    return out
+
+
+def _load_optional(path):
+    if path and os.path.exists(path):
+        try:
+            return load(path, None)
+        except Exception:
+            return None
+    return None
+
+
+def gather_delivery(fid):
+    flist = load(os.path.join("docs", "feature-list.json"), {"features": []})
+    features = flist.get("features") or []
+    entry = None
+    for f in features:
+        if f.get("id") == fid:
+            entry = f
+            break
+    if entry is None:
+        return {"feature": fid, "error": "feature-list 里没有 %s" % fid, "predicates": {},
+                "confirmed": False, "dependency_eligible": False, "missing": []}
+    contract = _load_optional(os.path.join("docs", "features", "%s.json" % fid))
+    hist = load(os.path.join("docs", "evidence", "accept-history.json"), {}) or {}
+    rec = None
+    for item in reversed(hist.get("revisions") or []):
+        if item.get("feature") == fid:
+            rec = item
+            break
+    ev = _load_optional((rec or {}).get("evidence"))
+    review = _load_optional((rec or {}).get("review"))
+    tx_id = entry.get("tx_id") or (rec or {}).get("tx_id")
+    tx_doc = _load_optional(os.path.join(TX_REL, "%s.json" % tx_id)) if tx_id else None
+    l_a = local_journal_prepared(tx_id) if tx_id else None
+    commit = None
+    if tx_doc is not None:
+        commit = (tx_doc or {}).get("delivery_commit")
+    if not commit:
+        commit = find_delivery_commit(tx_id) or (rec or {}).get("delivery_commit")
+    facts = git_fact_bundle(commit, os.path.join(TX_REL, "%s.json" % tx_id) if tx_doc else None)
+    try:
+        dirty = bool(_dirty_paths(tracked_only=True))
+    except Exception:
+        dirty = True
+    kids = []
+    for f in features:
+        if f.get("parent") == fid and f.get("id") != fid:
+            kids.append(gather_delivery_light(f))
+    return evaluate_delivery(entry, contract, rec, ev, review, tx_doc, l_a, facts,
+                             children=kids, dirty=dirty,
+                             remote_receipt=entry.get("remote_receipt") or (rec or {}).get("remote_receipt"))
+
+
+def gather_delivery_light(entry):
+    """子 Feature 的轻量求值：只取依赖判定需要的 D1/confirmed（不做递归）。"""
+    fid = entry.get("id")
+    hist = load(os.path.join("docs", "evidence", "accept-history.json"), {}) or {}
+    rec = None
+    for item in reversed(hist.get("revisions") or []):
+        if item.get("feature") == fid:
+            rec = item
+            break
+    tx_id = entry.get("tx_id") or (rec or {}).get("tx_id")
+    tx_doc = _load_optional(os.path.join(TX_REL, "%s.json" % tx_id)) if tx_id else None
+    out = {"id": fid, "evidence": _load_optional((rec or {}).get("evidence")),
+           "protocol_basis": delivery_protocol_basis(entry, tx_doc)}
+    out["delivery_confirmed"] = bool((entry.get("status") in ("done", "obsolete_done"))
+                                     and out["protocol_basis"] == "new_protocol"
+                                     and (out["evidence"] or {}).get("ok") is True)
+    out["dependency_eligible"] = out["delivery_confirmed"] or (
+        entry.get("status") in ("done", "obsolete_done")
+        and out["protocol_basis"] == "historical_legacy")
+    return out
+
+
+def cmd_delivery(args):
+    report = gather_delivery(args.feature)
+    if args.json:
+        print(json.dumps(report, ensure_ascii=False, indent=2, sort_keys=True))
+    else:
+        if report.get("error"):
+            print("DELIVERY %s" % report["error"])
+            return E_USAGE
+        print("DELIVERY %s  basis=%s  confirmed=%r  dependency_eligible=%r"
+              % (report["feature"], report["protocol_basis"], report["confirmed"],
+                 report["dependency_eligible"]))
+        for pid in DELIVERY_IDS + ("P1", "P2"):
+            p = report["predicates"].get(pid)
+            if not p:
+                continue
+            val = p["value"]
+            mark = {True: "ok  ", False: "FAIL", NA: "n/a "}.get(val, str(val))
+            print("  [%s] %-3s %s —— %s" % (mark, pid, p["basis"], p["why"]))
+        if report["missing"]:
+            print("  缺失/不成立：%s" % ", ".join(report["missing"]))
+    return E_OK if report.get("dependency_eligible") else E_DRIFT
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1638,6 +2181,25 @@ def main():
     kc = sub.add_parser("check-ci")
     kc.add_argument("--evidence", required=True)
 
+    b = sub.add_parser("budget")
+    b.add_argument("--account", required=True)
+    b.add_argument("--append", choices=EVENT_TYPES)
+    b.add_argument("--claim")
+    b.add_argument("--attempt", type=int)
+    b.add_argument("--run-id")
+    b.add_argument("--executor")
+    b.add_argument("--idempotency")
+    b.add_argument("--expect-head")
+    b.add_argument("--json", action="store_true")
+
+    dv = sub.add_parser("delivery")
+    dv.add_argument("--feature", required=True)
+    dv.add_argument("--json", action="store_true")
+
+    tx = sub.add_parser("tx")
+    tx.add_argument("--verify", required=True)
+    tx.add_argument("--json", action="store_true")
+
     a = ap.parse_args()
     if a.cmd == "produce":
         if a.scope == "feature" and not a.run_id and isinstance(a.feature, str):
@@ -1649,6 +2211,12 @@ def main():
         sys.exit(cmd_check(a))
     if a.cmd == "check-ci":
         sys.exit(cmd_check_ci(a))
+    if a.cmd == "budget":
+        sys.exit(cmd_budget(a))
+    if a.cmd == "tx":
+        sys.exit(cmd_tx(a))
+    if a.cmd == "delivery":
+        sys.exit(cmd_delivery(a))
     if a.cmd == "query":
         sys.exit(cmd_query(a))
     sys.exit(cmd_compare(a))

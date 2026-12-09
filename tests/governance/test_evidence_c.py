@@ -1318,5 +1318,286 @@ class CiScopeTest(unittest.TestCase):
         self.assertIn("任务文件不存在", out)
 
 
+class BudgetChainTest(unittest.TestCase):
+    """F065 / B-L06：预算链哈希与 journal_sha256 重算（CT-22 / NT-12 / NT-33）。
+
+    指向真实 gate_evidence.py，在临时目录里跑真实命令；不 mock 哈希、不 mock 文件系统。
+    """
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="gmgf-budget-"))
+
+    def tearDown(self):
+        shutil.rmtree(str(self.dir), ignore_errors=True)
+
+    def run_tool(self, *args):
+        p = subprocess.run([sys.executable, str(EVIDENCE)] + list(args),
+                           cwd=str(self.dir), capture_output=True, text=True)
+        return p.returncode, p.stdout + p.stderr
+
+    def append(self, etype, **kw):
+        argv = ["budget", "--account", kw.pop("account", "ba-1"), "--append", etype]
+        for k, v in kw.items():
+            if v is None:
+                continue
+            argv += ["--" + k.replace("_", "-"), str(v)]
+        return self.run_tool(*argv)
+
+    def verify(self, *extra):
+        return self.run_tool("budget", "--account", "ba-1", *extra)
+
+    def log_path(self):
+        return self.dir / "docs" / "evidence" / "budgets" / "ba-1.jsonl"
+
+    def lines(self):
+        return [json.loads(x) for x in self.log_path().read_text(encoding="utf-8").splitlines() if x.strip()]
+
+    def three_events(self):
+        self.assertEqual(self.append("claim_issued", claim="c1", run_id="r1")[0], 0)
+        self.assertEqual(self.append("execution_started", claim="c1", attempt=1, run_id="r1")[0], 0)
+        self.assertEqual(self.append("execution_reverted", claim="c1", attempt=1,
+                                    idempotency="env", run_id="r1")[0], 0)
+
+    def test_chain_ok_and_head_is_last_hash(self):
+        self.three_events()
+        rc, out = self.verify("--json")
+        self.assertEqual(rc, 0, out)
+        doc = json.loads(out[out.index("{"):])
+        self.assertTrue(doc["ok"])
+        self.assertEqual(doc["events"], 3)
+        self.assertEqual(doc["head"], self.lines()[-1]["hash"])
+
+    def test_tampered_event_detected(self):
+        self.three_events()
+        data = self.log_path().read_text(encoding="utf-8")
+        self.log_path().write_text(data.replace('"executor":""', '"executor":"evil"', 1),
+                                   encoding="utf-8", newline="\n")
+        rc, out = self.verify()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("重算不一致", out)
+
+    def test_truncation_detected_against_registered_head(self):
+        self.three_events()
+        head = self.lines()[-1]["hash"]
+        keep = self.log_path().read_text(encoding="utf-8").splitlines()[:2]
+        self.log_path().write_text("\n".join(keep) + "\n", encoding="utf-8", newline="\n")
+        rc, out = self.verify("--expect-head", head)
+        self.assertEqual(rc, 3, out)
+        self.assertIn("head 与登记值不一致", out)
+
+    def test_double_revert_rejected(self):
+        self.three_events()
+        self.append("execution_reverted", claim="c1", attempt=1, idempotency="env:unreported")
+        rc, out = self.verify()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("次冲正", out)
+
+    def test_revert_without_start_rejected(self):
+        self.append("claim_issued", claim="c9", run_id="r1")
+        self.append("execution_reverted", claim="c9", attempt=1, idempotency="env")
+        rc, out = self.verify()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("没有对应的 execution_started", out)
+
+    def test_bad_idempotency_key_rejected(self):
+        self.append("execution_started", claim="c1", attempt=1)
+        self.append("execution_reverted", claim="c1", attempt=1, idempotency="env:dup")
+        rc, out = self.verify()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("幂等键", out)
+
+    def test_broken_prev_hash_rejected(self):
+        self.three_events()
+        rows = self.lines()
+        rows[2]["prev_hash"] = "sha256:" + "1" * 64
+        self.log_path().write_text("\n".join(json.dumps(r, sort_keys=True) for r in rows) + "\n",
+                                   encoding="utf-8", newline="\n")
+        rc, out = self.verify()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("断链", out)
+
+    def test_append_refuses_on_broken_chain(self):
+        self.three_events()
+        data = self.log_path().read_text(encoding="utf-8").replace('"seq":2', '"seq":9', 1)
+        self.log_path().write_text(data, encoding="utf-8", newline="\n")
+        rc, out = self.append("claim_void", claim="c1")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("拒绝追加", out)
+
+    def test_journal_sha256_stable_across_stage_appends(self):
+        tx = self.dir / "docs" / "evidence" / "audit" / "tx" / "tx-1.json"
+        tx.parent.mkdir(parents=True, exist_ok=True)
+        prepared = {"tx_id": "tx-1", "intent": "accept", "before": {"status": "running"},
+                    "plan": ["docs/feature-list.json"], "phase": "prepared"}
+        payload = json.dumps({k: prepared[k] for k in ("tx_id", "intent", "before", "plan")},
+                             sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        tx.write_text(json.dumps(dict(prepared, journal_sha256=digest), sort_keys=True),
+                      encoding="utf-8", newline="\n")
+        rc, out = self.run_tool("tx", "--verify", "tx-1")
+        self.assertEqual(rc, 0, out)
+        later = dict(prepared, phase="staged", journal_sha256=digest,
+                     staged=[{"path": "docs/feature-list.json", "phase": "staged"}],
+                     verified=True, finalized=True)
+        tx.write_text(json.dumps(later, sort_keys=True), encoding="utf-8", newline="\n")
+        rc, out = self.run_tool("tx", "--verify", "tx-1")
+        self.assertEqual(rc, 0, out)
+
+    def test_journal_sha256_mismatch_is_drift(self):
+        tx = self.dir / "docs" / "evidence" / "audit" / "tx" / "tx-2.json"
+        tx.parent.mkdir(parents=True, exist_ok=True)
+        tx.write_text(json.dumps({"tx_id": "tx-2", "intent": "accept",
+                                  "before": {"status": "running"}, "plan": [],
+                                  "journal_sha256": "0" * 64}, sort_keys=True),
+                      encoding="utf-8", newline="\n")
+        rc, out = self.run_tool("tx", "--verify", "tx-2")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("重算的 prepared 条目哈希与 L-b 记录不一致", out)
+
+    def test_missing_tx_record_rejected(self):
+        rc, out = self.run_tool("tx", "--verify", "tx-none")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("找不到 L-b 记录", out)
+
+
+def _ge():
+    """延迟导入 gate_evidence（gov 跑分器直接调用用例，不触发 setUpClass）。"""
+    if not hasattr(_ge, "_mod"):
+        sys.path.insert(0, str(REPO / "tools" / "governance"))
+        import gate_evidence
+        _ge._mod = gate_evidence
+    return _ge._mod
+
+
+class DeliveryStatusTest(unittest.TestCase):
+    """F065 / B-L07：D1–D9 + P1/P2 + basis 只读谓词（CT-01 / CT-08 / CT-16 / NT-22 / NT-23）。
+
+    谓词求值用纯函数直测；历史兼容与交付提交定位用真实仓库取证。
+    """
+
+    def entry(self, **kw):
+        base = {"id": "F900", "status": "done", "tx_id": "tx-F900-abc123",
+                "contract_version": "PLAN-1.1", "implemented_by": "hermes"}
+        base.update(kw)
+        return base
+
+    def evidence(self, **kw):
+        base = {"schema": "gmgf.evidence/1", "gate_exit": 0, "import_exit": 0,
+                "all_exit": 0, "compat_exit": 0, "run_id": "bl04-r1",
+                "policy_version": "G-001B/1", "task_auth": {"feature": "F900"},
+                "candidate": {"commit": "a" * 40, "contract_version": "PLAN-1.1",
+                              "content_digest": "d" * 64}}
+        base.update(kw)
+        return base
+
+    def review(self, **kw):
+        base = {"verdict": "pass", "reviewed_by": "independent-review-agent/x",
+                "run_id": "bl04-r1", "implemented_by": ["hermes"]}
+        base.update(kw)
+        return base
+
+    def facts(self, **kw):
+        base = {"commit": "a" * 40, "exists": True, "is_ancestor": True,
+                "contains_lb": True, "subject": "feat(F900): 验收通过（tx tx-F900-abc123）"}
+        base.update(kw)
+        return base
+
+    def rec(self, **kw):
+        base = {"feature": "F900", "policy_version": "G-001B/1",
+                "candidate_commit": "a" * 40, "candidate_content_digest": "d" * 64}
+        base.update(kw)
+        return base
+
+    def evaluate(self, **kw):
+        args = dict(entry=self.entry(), contract={"contract_version": "PLAN-1.1"},
+                    rec=self.rec(), ev=self.evidence(), review=self.review(),
+                    tx_doc={"tx_id": "tx-F900-abc123", "journal_sha256": "e" * 64,
+                            "delivery_commit": "a" * 40},
+                    l_a=None, git_facts=self.facts(), children=None, dirty=False)
+        args.update(kw)
+        return _ge().evaluate_delivery(**args)
+
+    def test_all_predicates_true_is_confirmed(self):
+        r = self.evaluate()
+        self.assertTrue(r["confirmed"], r)
+        self.assertTrue(r["dependency_eligible"])
+        self.assertEqual(r["protocol_basis"], "new_protocol")
+        self.assertEqual(r["missing"], [])
+
+    def test_missing_lb_downgrades_to_transitional_and_d7_never_true(self):
+        r = self.evaluate(tx_doc=None)
+        self.assertEqual(r["protocol_basis"], "transitional")
+        self.assertIs(r["predicates"]["D7"]["value"], _ge().NA)
+        self.assertFalse(r["confirmed"])
+        self.assertNotIn("D7", r["missing"])
+
+    def test_dirty_tree_breaks_d6(self):
+        r = self.evaluate(dirty=True)
+        self.assertIs(r["predicates"]["D6"]["value"], False)
+
+    def test_self_review_rejected(self):
+        r = self.evaluate(review=self.review(reviewed_by="hermes"))
+        self.assertIs(r["predicates"]["D5"]["value"], False)
+
+    def test_non_independent_runner_rejected(self):
+        r = self.evaluate(review=self.review(reviewed_by="review-agent/x", independence=""))
+        self.assertIs(r["predicates"]["D5"]["value"], False)
+
+    def test_failed_gate_exit_not_valid_evidence(self):
+        r = self.evaluate(ev=self.evidence(compat_exit=1))
+        self.assertIs(r["predicates"]["D4"]["value"], False)
+
+    def test_content_changed_during_run_not_valid_evidence(self):
+        r = self.evaluate(ev=self.evidence(content_changed_during_run=True))
+        self.assertIs(r["predicates"]["D4"]["value"], False)
+
+    def test_candidate_binding_required(self):
+        r = self.evaluate(rec=self.rec(candidate_commit="b" * 40))
+        self.assertIs(r["predicates"]["D4"]["value"], False)
+
+    def test_contract_mismatch_breaks_d3(self):
+        r = self.evaluate(contract={"contract_version": "PLAN-1.0"})
+        self.assertIs(r["predicates"]["D3"]["value"], False)
+
+    def test_legacy_not_applicable_is_not_true(self):
+        r = self.evaluate(entry=self.entry(tx_id=None), tx_doc=None, l_a=None,
+                          git_facts=self.facts(commit=None, exists=False, is_ancestor=False, contains_lb=False))
+        self.assertEqual(r["protocol_basis"], "historical_legacy")
+        self.assertIs(r["predicates"]["D7"]["value"], _ge().NA)
+        self.assertFalse(r["confirmed"])
+        self.assertTrue(r["dependency_eligible"])
+
+    def test_legacy_without_all_done_is_not_eligible(self):
+        r = self.evaluate(entry=self.entry(tx_id=None, status="in_progress"), tx_doc=None,
+                          git_facts=self.facts(commit=None, exists=False, is_ancestor=False))
+        self.assertFalse(r["dependency_eligible"])
+
+    def test_protocol_basis_three_branches(self):
+        self.assertEqual(_ge().delivery_protocol_basis({"tx_id": "t", "status": "done"}, {"x": 1}), "new_protocol")
+        self.assertEqual(_ge().delivery_protocol_basis({"tx_id": "t", "status": "done"}, None), "transitional")
+        self.assertEqual(_ge().delivery_protocol_basis({"status": "done"}, None), "historical_legacy")
+        self.assertEqual(_ge().delivery_protocol_basis({"status": "todo"}, None), "new_protocol")
+
+    def test_parent_predicates_require_all_children(self):
+        kids = [{"id": "F901", "dependency_eligible": True, "evidence": {"gate_exit": 0}},
+                {"id": "F902", "dependency_eligible": False, "evidence": {"gate_exit": 1}}]
+        r = self.evaluate(children=kids)
+        self.assertIs(r["predicates"]["P1"]["value"], False)
+        self.assertIs(r["predicates"]["P2"]["value"], False)
+
+    def test_real_repo_f064_is_transitional_with_na_d7(self):
+        r = _ge().gather_delivery("F064")
+        self.assertEqual(r["protocol_basis"], "transitional")
+        self.assertIs(r["predicates"]["D1"]["value"], True)
+        self.assertIs(r["predicates"]["D7"]["value"], _ge().NA)
+        self.assertFalse(r["confirmed"])
+
+    def test_real_repo_f063_uses_delivery_commit_not_candidate(self):
+        r = _ge().gather_delivery("F063")
+        facts_commit = _ge().find_delivery_commit("tx-F063-6c1d2707763e")
+        self.assertTrue(str(facts_commit).startswith("cbe774f"), facts_commit)
+        self.assertIs(r["predicates"]["D6"]["value"], True)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
