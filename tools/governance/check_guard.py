@@ -1196,6 +1196,11 @@ def _git_out(repo, *args):
     return (p.returncode, p.stdout)
 
 
+# P1-R6-01：`git replace` 能覆盖任意提交对象，`run()`（git diff）同样会被骗。
+# 进程级关掉覆盖层，所有 git 调用（含子进程）一并生效。
+os.environ["GIT_NO_REPLACE_OBJECTS"] = "1"
+
+
 _FREEZE_INTRO_CACHE = {}
 
 
@@ -1237,27 +1242,94 @@ def freeze_intro_commit(repo, fid, rel="docs/feature-list.json"):
     return found
 
 
+def _entry_in_doc(doc, fid):
+    for f in ((doc or {}).get("features") or []):
+        if isinstance(f, dict) and f.get("id") == fid:
+            return f
+    return {}
+
+
+def _dirty(repo, rel):
+    rc, out = _git_out(repo, "status", "--porcelain", "--", rel)
+    return rc == 0 and bool(out.strip())
+
+
+def _changed_in_commit(repo, sha, rel):
+    rc, out = _git_out(repo, "diff-tree", "--no-commit-id", "--name-only", "-r", sha)
+    return rc == 0 and rel in out.splitlines()
+
+
+_VALUE_AUTH_CACHE = {}
+
+
+def freeze_value_authorized(repo, fid, entry, key):
+    """现值是否来自「经授权的重新冻结」：改写冻结值的提交必须同时改授权记录。
+
+    - `freeze --refresh` / 重新 `start` / 冻结值纠正 = 授权记录与 feature-list 同一提交刷新；
+    - 只在 feature-list 上偷偷改 = 本函数返回 False，由调用方判 SCHEMA_INVALID。
+    工作区尚未提交的形态（刚 start、首个提交前）要求授权文件同样处于未提交改动状态。
+    """
+    rel = "docs/feature-list.json"
+    auth_rel = "docs/evidence/guard/%s-auth.json" % fid
+    ck = (os.path.abspath(repo), fid, key)
+    if ck in _VALUE_AUTH_CACHE:
+        return _VALUE_AUTH_CACHE[ck]
+    ok = False
+    rc, head_blob = _git_out(repo, "show", "HEAD:%s" % rel)
+    if rc == 0:
+        try:
+            head_entry = _entry_in_doc(json.loads(head_blob), fid)
+        except ValueError:
+            head_entry = {}
+        if head_entry.get(key) != entry.get(key):
+            # 未提交的冻结数据变更：授权记录必须同时是脏的，且基点一致
+            auth = load_json(os.path.join(repo, auth_rel)) or {}
+            ok = (_dirty(repo, auth_rel)
+                  and auth.get("base_commit") == entry.get("base_commit"))
+            _VALUE_AUTH_CACHE[ck] = ok
+            return ok
+    # 已提交：找「把当前值写进来」的那个提交，要求它同时改了授权记录
+    rc, out = _git_out(repo, "rev-list", "--first-parent", "HEAD", "--", rel)
+    prev = None
+    for sha in [l.strip() for l in out.splitlines() if l.strip()]:
+        rc2, blob = _git_out(repo, "show", "%s:%s" % (sha, rel))
+        if rc2 != 0:
+            prev = None
+            continue
+        try:
+            cur = _entry_in_doc(json.loads(blob), fid)
+        except ValueError:
+            prev = None
+            continue
+        if cur.get(key) == entry.get(key) and (prev is None or prev.get(key) != entry.get(key)):
+            ok = _changed_in_commit(repo, sha, auth_rel)
+            break
+        prev = cur
+    _VALUE_AUTH_CACHE[ck] = ok
+    return ok
+
+
 def frozen_anchor_problems(repo, fid, entry):
-    """P1-05/P1-10：冻结数据一经引入即不可改（下调基线、前移基点、摘掉锚点）。"""
+    """P1-05/P1-10：冻结数据一经引入即不可改——除非改动带着授权记录一起刷新。"""
     problems = []
-    # R5-07：浅克隆必须先拒；否则「删条目」分支会先返回，把浅克隆的 fail-open 盖住
     if _is_shallow(repo):
         problems.append("SCHEMA_INVALID：仓库是浅克隆，无法校验 %s 的冻结锚（请 fetch 完整历史）" % fid)
         return problems
     if not entry:
-        # 条目被删除/改名：历史里若能找到冻结记录，说明锚点是被摘掉的
         if freeze_intro_commit(repo, fid):
             problems.append("SCHEMA_INVALID：%s 的 feature-list 条目缺失，而历史中存在冻结记录"
                             "（冻结锚点不可通过删除条目摘除）" % fid)
         return problems
-    # 已验收的历史条目只保留原门槛（PA-001：不得改写历史验收条件），
-    # 且必须是**真有验收记录**的 done，不能靠改 status 逃逸。
     if (entry.get("status") in ("done", "obsolete_done")
             and accepted_in_history(repo, fid)):
         return problems
     commit = freeze_intro_commit(repo, fid)
     if not commit:
         if entry.get("frozen_baseline") is not None:
+            auth = load_json(os.path.join(repo, "docs", "evidence", "guard",
+                                          "%s-auth.json" % fid)) or {}
+            if auth.get("base_commit") == entry.get("base_commit"):
+                return problems
             problems.append("SCHEMA_INVALID：无法在历史中定位 %s 的冻结引入提交"
                             "（历史不完整或锚点伪造，浅克隆需 fetch 完整历史）" % fid)
         return problems
@@ -1265,21 +1337,21 @@ def frozen_anchor_problems(repo, fid, entry):
     if rc != 0:
         return problems
     try:
-        doc = json.loads(out)
+        old = _entry_in_doc(json.loads(out), fid)
     except ValueError:
         return problems
-    old = {}
-    for f in (doc.get("features") or []):
-        if isinstance(f, dict) and f.get("id") == fid:
-            old = f
-            break
     for key, label in (("frozen_baseline", "冻结基线"), ("base_commit", "冻结基点")):
-        if key in old and old.get(key) != entry.get(key):
-            problems.append("SCHEMA_INVALID：%s %s 在冻结引入提交 %s 之后被改动（冻结数据不得下调或前移）"
-                            % (label, key, commit[:12]))
-    for key in ("frozen_baseline", "base_commit"):
-        if key in old and key not in entry:
+        if key not in old:
+            continue
+        if key not in entry:
             problems.append("SCHEMA_INVALID：%s 的 %s 被摘除（冻结锚点不可移除）" % (fid, key))
+            continue
+        if old.get(key) == entry.get(key):
+            continue
+        if freeze_value_authorized(repo, fid, entry, key):
+            continue
+        problems.append("SCHEMA_INVALID：%s %s 在冻结引入提交 %s 之后被改动，"
+                        "且没有与授权记录同步刷新" % (label, key, commit[:12]))
     return problems
 
 
