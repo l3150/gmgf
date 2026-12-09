@@ -123,6 +123,16 @@
       ],
       "removed": [],
       "renumbered": []
+    },
+    {
+      "revision": 8,
+      "at": "2026-12-09T16:10:00Z",
+      "reason": "G-11（冻结阈值可被伪造验收凭据下调）由负责人批准以 F066 单叶修复；登记 F066 pending，实施需另授权",
+      "added": [
+        "F066"
+      ],
+      "removed": [],
+      "renumbered": []
     }
   ]
 }

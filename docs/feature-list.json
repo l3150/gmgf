@@ -1702,6 +1702,22 @@
       "task": "docs/features/F065.json",
       "title": "护栏白名单与交付状态证据（FTR-B2，G-002B 叶 B-L05～B-L08）",
       "tx_id": "tx-F065-0c10ff4de3cc"
+    },
+    {
+      "id": "F066",
+      "title": "G-11 最小修复：验收锚快照闸门（历史快照 + 新 Feature 原锚）",
+      "status": "pending",
+      "depends_on": [
+        "F065"
+      ],
+      "contract_version": "PLAN-1.1",
+      "acceptance_profile": "gov_tooling",
+      "priority": "high",
+      "task": "docs/features/F066.json",
+      "leaves": [
+        "G11-L01"
+      ],
+      "blocked_by": "F065 交付"
     }
   ],
   "meta": {
@@ -1714,6 +1730,6 @@
     ],
     "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。 F064/F065 为 G-002B 承载 Feature（2026-12-07 负责人指定，登记为 pending，未实施）。",
     "revisions_file": "docs/feature-list-revisions.json",
-    "total_features": 65
+    "total_features": 66
   }
 }

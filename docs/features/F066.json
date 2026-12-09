@@ -1,0 +1,31 @@
+{
+  "id": "F066",
+  "title": "G-11 最小修复：验收锚快照闸门（历史快照 + 新 Feature 原锚）",
+  "status": "pending",
+  "depends_on": [
+    "F065"
+  ],
+  "contract_version": "PLAN-1.1",
+  "source": "负责人 2026-12-09《F066 修复与 Roguelike 卡牌 Demo》裁决 + 仓外调查 31/34/35 号文（D3-PRECONDITIONS）",
+  "leaves": [
+    "G11-L01"
+  ],
+  "scenarios": [
+    "NT-23"
+  ],
+  "allowed_paths": [
+    "tools/governance/check_guard.py",
+    "tools/governance/accepted-anchors.json",
+    "tests/governance/test_g11_anchors.py",
+    "docs/features/F066.json"
+  ],
+  "acceptance_criteria": [
+    "历史锚：F001～F065 冻结基线与 base_commit 以 accepted-anchors.json 快照为锚；F061～F065 锚检查无问题，任一条目 frozen_baseline 被下调或 base_commit 偏离快照即判 SCHEMA_INVALID（35 号文 A 组 5 例）。",
+    "新锚：不在快照中的 Feature（含 F066 之后新增并验收者）由 freeze_intro_commit() 提供冻结锚，冻结后下调或前移基点即判 SCHEMA_INVALID；伪造验收条目不得使其豁免；实现中不存在第三种「无锚」状态（B 组 7 例）。",
+    "fail-closed 与快照完整性：正式仓（存在 guard_manifest.json）快照缺失或结构非法即 SCHEMA_INVALID；测试夹具仓行为不变；快照 65 条与修复前 feature-list 现状逐条相等（C 组 5 例 + 生成校验）。",
+    "载体与封印：gov 通过用例 ≥ 冻结值+20 且 0 fail，EXECASSERTS 同步增长，all 不回归，compat 全绿；封印最终 sealed/18 且 tools/governance 树摘要已包含快照文件；35 号文 22 例全部落实（D 组 5 例）。"
+  ],
+  "notes": "scenarios 复核记录：34 号文原拟 5 条中 GT-19（.ul-tx 推送范围）、CT-11（路径越界后旧证据失效）、CT-13（禁止路径命中）、NT-12（L-a 核验前删除）语义均非冻结锚，冻结前删除；仅保留 NT-23（过渡期不失效且不回填）覆盖「历史不被改写」。G-11 属 R9 红队发现的验收完整性缺口，G-002 C 矩阵 94 条中无对应场景，其余语义由本 Feature 四条验收准则与 22 例用例承载，不得据此声称矩阵已覆盖。L2（证据/审查的 Git 绑定）不纳入本次；G-11b（auth_scope 的 done_hist 豁免）不修，登记残余风险；重封印后 P-5 两条（guard_manifest.json / trusted.json 不在授权面）按 G-10 预期存在。",
+  "priority": "high",
+  "acceptance_profile": "gov_tooling"
+}
