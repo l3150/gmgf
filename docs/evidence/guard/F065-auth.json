@@ -1,0 +1,100 @@
+{
+  "allowed_paths": [
+    "tools/governance/check_guard.py",
+    "tools/governance/gate_evidence.py",
+    "tests/governance/test_guard_a.py",
+    "tests/governance/test_path_guard.py",
+    "docs/features/F065.json",
+    "tests/governance/test_evidence_c.py"
+  ],
+  "allowed_paths_provenance": [
+    {
+      "basis": "PA-001",
+      "external_record": {
+        "bytes_at_signing": 5569,
+        "doc": "A-L04-PROTECTED-AUTH-REGISTRY.md",
+        "entry": "PA-001",
+        "sha256": "4918a70617c1d4d810169b8be0d6796ea95ffaf6f259caf48e3954c973f65241"
+      },
+      "path": "tools/governance/check_guard.py"
+    },
+    {
+      "basis": "PA-001",
+      "external_record": {
+        "bytes_at_signing": 5569,
+        "doc": "A-L04-PROTECTED-AUTH-REGISTRY.md",
+        "entry": "PA-001",
+        "sha256": "4918a70617c1d4d810169b8be0d6796ea95ffaf6f259caf48e3954c973f65241"
+      },
+      "path": "tools/governance/gate_evidence.py"
+    },
+    {
+      "basis": "A-L05 §13 登记（2026-12-09T01:22Z）",
+      "external_record": {
+        "anchor": "§13",
+        "doc": "A-L05-COMMAND-LEDGER-R4.md",
+        "sha256": "dd956998083dedbbc927fbdd5307ebc8407ec629b742b78f3442a58e7d641c82"
+      },
+      "path": "tests/governance/test_path_guard.py"
+    },
+    {
+      "basis": "D1：合同冻结前补充 acceptance_profile/allowed_paths/scenarios",
+      "external_record": {
+        "anchor": "§二",
+        "doc": "29-F065-START-APPLICATION.md",
+        "sha256": "a42675fd235d2426b86561fc8b79e52499984d30afc27eb7dd28a5e110a662c1"
+      },
+      "path": "docs/features/F065.json"
+    },
+    {
+      "basis": "D5：B-L06 专项测试路径",
+      "external_record": {
+        "anchor": "§二",
+        "doc": "29-F065-START-APPLICATION.md",
+        "sha256": "a42675fd235d2426b86561fc8b79e52499984d30afc27eb7dd28a5e110a662c1"
+      },
+      "path": "tests/governance/test_evidence_c.py"
+    },
+    {
+      "basis": "既有保护面测试的增量用例",
+      "external_record": {
+        "anchor": "§二",
+        "doc": "29-F065-START-APPLICATION.md",
+        "sha256": "a42675fd235d2426b86561fc8b79e52499984d30afc27eb7dd28a5e110a662c1"
+      },
+      "path": "tests/governance/test_guard_a.py"
+    }
+  ],
+  "authorization_chain": [
+    {
+      "kind": "package-start",
+      "ref": "29-F065-START-APPLICATION.md §二",
+      "scope": "F065 B-L05→B-L08，fixture，2026-12-09→2026-12-16，不自动延期",
+      "sha256": "a42675fd235d2426b86561fc8b79e52499984d30afc27eb7dd28a5e110a662c1"
+    },
+    {
+      "kind": "protected-file-auth",
+      "ref": "A-L04 PA-001",
+      "scope": "check_guard.py / gate_evidence.py 的 B-L05～B-L07 新增能力；不含 baseline/seal 执行",
+      "sha256": "4918a70617c1d4d810169b8be0d6796ea95ffaf6f259caf48e3954c973f65241"
+    }
+  ],
+  "authorization_note": "该署名仅用于流程留痕，不构成数字签名",
+  "authorized_by": "GMGF-Project-Owner / G-002-B-F065 / 2026-12-09",
+  "base_commit": "0ae0d2232d779e32ddb8e2a26e97053744a8f358",
+  "feature": "F065",
+  "frozen_at": "2026-12-09T03:09:42Z",
+  "frozen_by": "hermes",
+  "guard_manifest_sha256": "3a8357a2e54ec2055c3629a68d8ddc15f9ab7daeffda3aa2cf132a239e27546f",
+  "rule_version": "G-001A/2",
+  "schema": "gmgf.task-authorization/1",
+  "spec_digest": "31593c49eae6fe42346f408d21956ea05fa495d55eb49ff44c91054ac68e4790",
+  "spec_files": [
+    "docs/features/F065.json"
+  ],
+  "supplement": {
+    "added_at": "2026-12-09T03:11Z",
+    "by": "hermes",
+    "why": "start 生成后补记授权来源（不改 allowed_paths / frozen_at，非重封印）；PA-001 要求后续记录引用签署后摘要"
+  }
+}
