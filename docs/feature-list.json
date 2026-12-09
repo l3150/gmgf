@@ -1705,13 +1705,13 @@
     },
     {
       "acceptance_profile": "gov_tooling",
-      "await_at": "2026-12-09T17:40:09Z",
+      "await_at": "2026-12-09T19:26:36Z",
       "awaiting_review": true,
       "base_commit": "8bc9e24dfdceeda4a6eac44ce438d2d3344848f0",
       "blocked_by": "F065 交付",
       "candidate_base_digest": "46787ffc100fb7e5c6bffb43bf07a34c577dffbbdd201b8007a93ceb0d517b6d",
-      "candidate_commit": "4ece76632de8365c947da4fc53230c410689235b",
-      "candidate_content_digest": "36ed2e6f3d116b75a003df9442d1a2cfa93fb8cc54ba69c7eadb1681cdeeba37",
+      "candidate_commit": "49328fb5d3602de9fad3613155bf6da4f197da32",
+      "candidate_content_digest": "27b46d8b0c5d02178170bb599e5a2bf1e29392348820c046b81763bda4ea8cf4",
       "contract_version": "PLAN-1.1",
       "depends_on": [
         "F065"
@@ -1992,7 +1992,7 @@
         "G11-L01"
       ],
       "priority": "high",
-      "run_id": "20261209T172536Z-f066-c6ca20a",
+      "run_id": "20261209T191229Z-f066-49328fb",
       "started_at": "2026-12-09T16:24:01Z",
       "status": "in_progress",
       "task": "docs/features/F066.json",
