@@ -1,0 +1,325 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""F065 / B-L05 正向与负向测试：四项路径检查 + 正向白名单 + 字段级 + 内容级。
+
+运行：python tests/governance/test_path_guard.py
+每个用例都在临时 Git 仓库里跑真实 git 命令，不 mock。
+规则来源：GI-03 V1.3 §8.1–§8.4、G-002-GATE-POLICY §4（内置常量，见 check_guard.py）。
+"""
+
+import json
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+CHECKER = REPO / "tools" / "governance" / "check_guard.py"
+
+ALLOWED = [
+    "docs/features/F001.json",
+    "tests/unit/**",
+    "addons/gmgf/core/**",
+]
+
+FEATURE_LIST = {
+    "schema": "gmgf.feature-list/1",
+    "features": [{
+        "id": "F001",
+        "title": "fixture",
+        "status": "todo",
+        "allowed_paths": ALLOWED,
+    }],
+}
+
+CONTRACT = {
+    "id": "F001",
+    "title": "fixture",
+    "status": "todo",
+    "allowed_paths": ALLOWED,
+    "scenarios": ["CT-01"],
+}
+
+FILES = {
+    "tools/gate.sh": "#!/usr/bin/env bash\necho gate\n",
+    "tests/unit/a.gd": "extends RefCounted\n",
+    "addons/gmgf/core/x.gd": "extends RefCounted\n",
+    "docs/features/F001.json": json.dumps(CONTRACT, ensure_ascii=False, indent=2) + "\n",
+    "docs/feature-list.json": json.dumps(FEATURE_LIST, ensure_ascii=False, indent=2) + "\n",
+    "docs/evidence/gates/G-000/legacy/gate.log": "legacy evidence log\n",
+    ".gitignore": ".godot/\n*.tmp\n",
+}
+
+AUTH = {
+    "schema": "gmgf.task-authorization/1",
+    "feature": "F001",
+    "base_commit": "",
+    "allowed_paths": ALLOWED,
+    "rule_version": "G-001A/2",
+}
+
+
+class Fixture(object):
+    def __init__(self):
+        self.root = Path(tempfile.mkdtemp(prefix="gmgf-path-"))
+        (self.root / "tools" / "governance").mkdir(parents=True)
+        shutil.copy2(CHECKER, self.root / "tools" / "governance" / "check_guard.py")
+        for rel, text in FILES.items():
+            self.write(rel, text)
+        self.git("init", "-q", "-b", "main")
+        self.git("config", "core.autocrlf", "false")
+        self.git("config", "user.name", "fixture")
+        self.git("config", "user.email", "fixture@local")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "init")
+        self.base = self.head()
+        self.git("update-ref", "refs/remotes/origin/main", self.base)
+        auth = dict(AUTH)
+        auth["base_commit"] = self.base
+        self.write("docs/evidence/guard/F001-auth.json",
+                   json.dumps(auth, ensure_ascii=False, indent=2) + "\n")
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", "authorization")
+
+    def git(self, *args):
+        p = subprocess.run(["git"] + list(args), cwd=str(self.root),
+                           capture_output=True, text=True)
+        if p.returncode != 0:
+            raise AssertionError("git %s 失败：%s" % (" ".join(args), p.stderr))
+        return p.stdout
+
+    def try_git(self, *args):
+        return subprocess.run(["git"] + list(args), cwd=str(self.root),
+                              capture_output=True, text=True).returncode
+
+    def guard(self, *args):
+        p = subprocess.run([sys.executable, str(self.root / "tools/governance/check_guard.py"),
+                            args[0], "--repo", str(self.root)] + list(args[1:]),
+                           cwd=str(self.root), capture_output=True, text=True)
+        return p.returncode, p.stdout + p.stderr
+
+    def check(self, *extra):
+        return self.guard("check-paths", "--feature", "F001", "--base", self.base, *extra)
+
+    def write(self, rel, text):
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8", newline="\n")
+
+    def write_bytes(self, rel, data):
+        p = self.root / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(data)
+
+    def commit(self, msg="change"):
+        self.git("add", "-A")
+        self.git("commit", "-q", "-m", msg)
+        return self.head()
+
+    def head(self):
+        return self.git("rev-parse", "HEAD").strip()
+
+    def cleanup(self):
+        shutil.rmtree(str(self.root), ignore_errors=True)
+
+
+class FourPathTest(unittest.TestCase):
+    def setUp(self):
+        self.f = Fixture()
+
+    def tearDown(self):
+        self.f.cleanup()
+
+    def test_clean_baseline_ok(self):
+        rc, out = self.f.check()
+        self.assertEqual(rc, 0, out)
+        self.assertIn("GUARD check-paths OK", out)
+
+    def test_json_report_has_four_paths(self):
+        rc, out = self.f.guard("check-paths", "--feature", "F001", "--base", self.f.base, "--json")
+        self.assertEqual(rc, 0, out)
+        doc = json.loads(out[out.index("{"):])
+        self.assertEqual(sorted(doc["four_paths"].keys()), ["P-1", "P-2", "P-3", "P-4"])
+        self.assertEqual(doc["rule"], "GI03/8.1-8.4+POLICY/4")
+
+    def test_staged_whitelisted_change_ok(self):
+        self.f.write("tests/unit/a.gd", "extends RefCounted\n# edit\n")
+        self.f.git("add", "-A")
+        rc, out = self.f.check("--json")
+        self.assertEqual(rc, 0, out)
+        doc = json.loads(out[out.index("{"):])
+        self.assertEqual(doc["four_paths"]["P-1"]["paths"], 1)
+
+    def test_staged_outside_path_rejected(self):
+        self.f.write("src/app.js", "hidden\n")
+        self.f.git("add", "-A")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("P-5", out)
+
+    def test_committed_outside_path_rejected(self):
+        self.f.write("src/app.js", "hidden\n")
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("src/app.js", out)
+
+    def test_committed_whitelisted_change_ok(self):
+        self.f.write("tests/unit/a.gd", "extends RefCounted\n# ok\n")
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 0, out)
+
+    def test_deleted_whitelisted_file_ok(self):
+        self.f.git("rm", "-q", "tests/unit/a.gd")
+        self.f.git("commit", "-q", "-m", "delete")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 0, out)
+
+    def test_forbidden_log_new_file_rejected(self):
+        self.f.write("tests/unit/run.log", "noise\n")
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("禁止路径", out)
+
+    def test_legacy_tracked_log_not_reported(self):
+        # 基线里已存在的 docs/evidence/**/gate.log 属历史遗留，不追溯
+        rc, out = self.f.check("--json")
+        self.assertEqual(rc, 0, out)
+        doc = json.loads(out[out.index("{"):])
+        self.assertEqual(doc["four_paths"]["P-3"]["paths"], 0)
+
+    def test_new_tracked_attempt_file_rejected_by_p3(self):
+        self.f.write("notes/attempt1.md", "draft\n")
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("P-3", out)
+
+    def test_missing_remote_fails_closed(self):
+        self.f.try_git("update-ref", "-d", "refs/remotes/origin/main")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("无法判定待推送范围", out)
+
+    def test_unknown_base_fails_closed(self):
+        rc, out = self.f.guard("check-paths", "--feature", "F001",
+                               "--base", "0" * 40)
+        self.assertEqual(rc, 2, out)
+
+    def test_missing_authorization_rejected(self):
+        rc, out = self.f.guard("check-paths", "--feature", "F999")
+        self.assertEqual(rc, 8, out)
+
+
+class ContentRuleTest(unittest.TestCase):
+    def setUp(self):
+        self.f = Fixture()
+
+    def tearDown(self):
+        self.f.cleanup()
+
+    def test_credential_assignment_rejected(self):
+        value = "a1" * 12  # 24 字符，形态上像令牌；拼装写出，避免本文件自身含字面凭据
+        self.f.write("tests/unit/b.gd", 'var cfg = {"' + "api" + '_key": "' + value + '"}\n')
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("CRED_ASSIGN", out)
+
+    def test_private_key_block_rejected(self):
+        self.f.write("tests/unit/key.txt", "-----BEGIN RSA PRIVATE KEY-----\nMIIE\n")
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("CRED_PRIVATE_KEY", out)
+
+    def test_absolute_home_path_rejected(self):
+        self.f.write("tests/unit/c.gd", "# 路径 C:\\Users\\someone\\project\n")
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("PATH_ABS_HOME", out)
+
+    def test_machine_name_rejected(self):
+        self.f.write("tests/unit/d.gd", "# host FIXTUREHOST-01\n")
+        self.f.commit()
+        rc, out = self.f.check("--hostname", "FIXTUREHOST-01")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("MACHINE_NAME", out)
+
+    def test_binary_not_scanned(self):
+        blob = b"\x89PNG\r\n\x1a\n\x00" + b"api" + b"_key: " + b"z" * 24
+        self.f.write_bytes("tests/unit/tex.bin", blob)
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 0, out)
+
+    def test_oversized_text_rejected(self):
+        self.f.write("tests/unit/big.txt", "x" * (1024 * 1024 + 10))
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("超过", out)
+
+    def test_clean_whitelisted_text_ok(self):
+        self.f.write("tests/unit/e.gd", "extends RefCounted\n# 普通注释\n")
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 0, out)
+
+
+class FieldRuleTest(unittest.TestCase):
+    def setUp(self):
+        self.f = Fixture()
+
+    def tearDown(self):
+        self.f.cleanup()
+
+    def _mutate_entry(self, **kw):
+        doc = json.loads(self.f.root.joinpath("docs/feature-list.json").read_text(encoding="utf-8"))
+        doc["features"][0].update(kw)
+        self.f.write("docs/feature-list.json", json.dumps(doc, ensure_ascii=False, indent=2) + "\n")
+        self.f.commit()
+
+    def test_status_change_allowed(self):
+        self._mutate_entry(status="running")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 0, out)
+
+    def test_allowed_paths_change_rejected(self):
+        self._mutate_entry(allowed_paths=ALLOWED + ["src/**"])
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("allowed_paths", out)
+
+    def test_unknown_field_rejected(self):
+        self._mutate_entry(sneaky="x")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("不在可变白名单内", out)
+
+    def test_contract_scenarios_change_rejected(self):
+        self.f.write("docs/features/F001.json",
+                     json.dumps(dict(CONTRACT, scenarios=["CT-01", "CT-02"]),
+                                ensure_ascii=False, indent=2) + "\n")
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("scenarios", out)
+
+    def test_entry_deletion_rejected(self):
+        self.f.write("docs/feature-list.json",
+                     json.dumps({"schema": "gmgf.feature-list/1", "features": []},
+                                ensure_ascii=False, indent=2) + "\n")
+        self.f.commit()
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("被删除", out)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

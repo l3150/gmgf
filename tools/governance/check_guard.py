@@ -16,6 +16,7 @@
   python tools/governance/check_guard.py seal --by hermes
   python tools/governance/check_guard.py freeze --feature F061 --by scheduler
   python tools/governance/check_guard.py history
+  python tools/governance/check_guard.py check-paths --feature F065 --base <commit>   # 只读：四项路径/白名单/字段/内容
 
 退出码：0 合规；2 保护文件被改/哈希漂移/清单被篡改；3 超出允许路径；
         4 未封印或可信状态不可用；5 检查器自校验失败；6 Git 状态异常；
@@ -29,6 +30,7 @@ import json
 import os
 import posixpath
 import re
+import socket
 import subprocess
 import sys
 import datetime
@@ -859,11 +861,345 @@ def cmd_history(repo, args, report):
     return 0
 
 
+# ---------------------------------------------------------------- paths（F065 / B-L05）
+# 规则来源（D2 裁决）：GI-03 V1.3 §8.1–§8.4（四项路径 + P-5 正向白名单 + 字段级/内容级）
+# 与 G-002-GATE-POLICY §4（拒绝条件）。规则内置为常量：本轮不改 policy.json，不改既有 verb 语义。
+# 退出码：0 合规；3 命中拒绝条件；2 无法判定（前置缺失或检查器异常，fail-closed）。
+PATH_RULES_VERSION = "GI03/8.1-8.4+POLICY/4"
+
+FORBIDDEN_GLOBS = (
+    ".universal-loop/**",
+    ".ul-tx/**",
+    ".godot/**",
+    "**/*.brief.md",
+    "**/attempt*",
+    "**/*.log",
+    "*.tmp",
+    "**/*.tmp",
+)
+
+POSITIVE_PREFIXES = (
+    "docs/features/**",
+    "docs/evidence/**",
+    "docs/progress.md",
+    "docs/contracts/**",
+    "docs/specs/**",
+    "tests/**",
+)
+
+# 字段级白名单：状态机可写的键（其余键一律视为越权）
+FEATURE_ENTRY_MUTABLE = (
+    "status", "candidate", "review_ref", "budget_ref", "updated_at",
+    "awaiting_review", "await_at", "accepted_by", "implemented_by",
+    "tx_id", "completed_at",
+)
+# 只读键：冻结后任何写入都是越权（含合同文件）
+FEATURE_ENTRY_READONLY = (
+    "allowed_paths", "dependencies", "depends_on", "scenarios",
+    "acceptance_criteria", "level", "parent", "id", "contract_version",
+)
+
+CONTENT_MAX_BYTES = 1024 * 1024
+CONTENT_BINARY_SNIFF = 8192
+CONTENT_RULES = (
+    ("CRED_ASSIGN",
+     re.compile(r"(?i)\b(?:api[_-]?key|secret[_-]?key|access[_-]?token|auth[_-]?token|client[_-]?secret|password|passwd|passphrase)\b[\"']?\s*[:=]\s*[\"']?[A-Za-z0-9/+_.-]{12,}"),
+     "疑似凭据赋值"),
+    ("CRED_PRIVATE_KEY",
+     re.compile(r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----"),
+     "私钥块"),
+    ("CRED_TOKEN_SHAPE",
+     re.compile(r"\b(?:gh[pousr]_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,}|AKIA[0-9A-Z]{16})\b"),
+     "疑似访问令牌"),
+    ("PATH_ABS_HOME",
+     re.compile(r"(?:[A-Za-z]:\\+Users\\+[A-Za-z0-9._-]+|/home/[A-Za-z0-9._-]+|/Users/[A-Za-z0-9._-]+)"),
+     "绝对家目录路径"),
+)
+
+
+CONTROLLED_BUILTIN = (
+    "docs/feature-list.json",
+    "docs/feature-list-revisions.json",
+    "docs/PROJECT_STATUS.md",
+    "docs/progress.md",
+    "docs/evidence/**",
+)
+
+
+def controlled_patterns(manifest):
+    """受控写入面：manifest 声明 + 状态机内置写手文件。目录补 /** 才算子树。"""
+    pats = list(CONTROLLED_BUILTIN)
+    for entry in (manifest or {}).get("controlled") or []:
+        p = (entry or {}).get("path") or ""
+        if not p:
+            continue
+        pats.append(p)
+        pats.append(p.rstrip("/") + "/**")
+    return pats
+
+
+def _git_paths(repo, argv):
+    """返回 (paths, error)；失败时 paths 为 None。"""
+    rc, txt, err = run(["git"] + list(argv), repo)
+    if rc != 0:
+        return None, (err or txt or "").strip() or "git %s 失败" % " ".join(argv)
+    out = []
+    for line in txt.replace("\r", "").split("\n"):
+        line = line.strip()
+        if line:
+            out.append(norm_rel(line))
+    return out, ""
+
+
+def four_path_checks(repo, candidate="HEAD", base=None, remote="origin/main"):
+    """GI-03 §8.1 的四项路径检查（只读）。
+
+    P-1 暂存区：`git diff --cached`
+    P-2 候选提交树：`git ls-tree -r`
+    P-3 已跟踪禁止路径：`git ls-files` 中**基线之后新出现**的禁止路径（历史遗留不追溯）
+    P-4 待推送范围：`git log <remote>..HEAD`
+    """
+    res = {}
+
+    paths, err = _git_paths(repo, ["diff", "--cached", "--name-only"])
+    res["P-1"] = {"name": "暂存区", "paths": paths, "error": err}
+
+    paths, err = _git_paths(repo, ["ls-tree", "-r", "--name-only", candidate])
+    res["P-2"] = {"name": "候选提交树", "paths": paths, "error": err}
+
+    now, err_now = _git_paths(repo, ["ls-files"])
+    if now is None:
+        res["P-3"] = {"name": "已跟踪禁止路径", "paths": None, "error": err_now}
+    else:
+        old = None
+        if base:
+            old, _err_old = _git_paths(repo, ["ls-tree", "-r", "--name-only", base])
+        pool = now if old is None else [p for p in now if p not in set(old)]
+        res["P-3"] = {"name": "已跟踪禁止路径", "paths": [p for p in pool if any_glob(p, FORBIDDEN_GLOBS)],
+                      "error": "", "scanned": len(now)}
+
+    ok, _ = git_ok(repo, "rev-parse", "--verify", "--quiet", "%s^{commit}" % remote)
+    if not ok:
+        res["P-4"] = {"name": "待推送提交范围", "paths": None,
+                      "error": "找不到 %s，无法判定待推送范围" % remote}
+    else:
+        paths, err = _git_paths(repo, ["log", "--name-only", "--pretty=format:", "%s..HEAD" % remote])
+        res["P-4"] = {"name": "待推送提交范围", "paths": paths, "error": err}
+    return res
+
+
+def delta_paths(repo, base, candidate="HEAD"):
+    """变更集（内容级扫描与 P-5 的判定对象）：base..candidate 的改动 + 暂存区。"""
+    paths = []
+    if base:
+        got, err = _git_paths(repo, ["diff", "--name-only", "-M", "%s..%s" % (base, candidate)])
+        if got is None:
+            return None, err
+        paths.extend(got)
+    staged, err = _git_paths(repo, ["diff", "--cached", "--name-only"])
+    if staged is None:
+        return None, err
+    paths.extend(staged)
+    seen, out = set(), []
+    for p in paths:
+        if p not in seen:
+            seen.add(p)
+            out.append(p)
+    return out, ""
+
+
+def path_guard_violations(paths, allowed_paths, controlled_globs):
+    """P-5：变更路径必须 ∈ 正向白名单，且（受控状态文件之外）∈ 合同 allowed_paths。"""
+    viol = []
+    for p in sorted(set(paths or [])):
+        if any_glob(p, FORBIDDEN_GLOBS):
+            viol.append({"check": "P-5", "path": p, "why": "命中禁止路径（GI-03 §8.3）"})
+            continue
+        if any_glob(p, controlled_globs):
+            continue
+        if not any_glob(p, POSITIVE_PREFIXES):
+            viol.append({"check": "P-5", "path": p, "why": "不在正向白名单（GI-03 §8.1：不在白名单 = 拒绝）"})
+            continue
+        if allowed_paths and not any_glob(p, allowed_paths):
+            viol.append({"check": "P-5", "path": p, "why": "不在合同 allowed_paths 内"})
+    return viol
+
+
+def _json_at(repo, rev, rel):
+    rc, txt, _ = run(["git", "show", "%s:%s" % (rev, rel)], repo)
+    if rc != 0:
+        return None
+    try:
+        return json.loads(txt)
+    except ValueError:
+        return None
+
+
+def _same(a, b):
+    return json.dumps(a, sort_keys=True, ensure_ascii=False) == json.dumps(b, sort_keys=True, ensure_ascii=False)
+
+
+def field_guard_violations(repo, base, fid):
+    """GI-03 §8.2 字段级白名单：状态键可写，其余键与合同只读键一律越权。"""
+    viol = []
+    if not fid:
+        return viol
+    if not base:
+        return [{"check": "field", "path": "docs/feature-list.json",
+                 "why": "缺少 base 提交，无法判定字段级白名单（fail-closed）"}]
+    old = _json_at(repo, base, "docs/feature-list.json")
+    new = load_json(os.path.join(repo, "docs/feature-list.json"))
+    if old is None or new is None:
+        return [{"check": "field", "path": "docs/feature-list.json",
+                 "why": "无法读取基线或当前 feature-list（fail-closed）"}]
+
+    def pick(doc):
+        for f in (doc.get("features") or []):
+            if f.get("id") == fid:
+                return f
+        return None
+
+    a, b = pick(old), pick(new)
+    if a is None and b is not None:
+        viol.append({"check": "field", "path": "docs/feature-list.json",
+                     "why": "基线上没有 %s 条目（新增条目须先经合同冻结）" % fid})
+    elif a is not None and b is None:
+        viol.append({"check": "field", "path": "docs/feature-list.json", "why": "%s 条目被删除" % fid})
+    elif a is not None and b is not None:
+        for key in FEATURE_ENTRY_READONLY:
+            if not _same(a.get(key), b.get(key)):
+                viol.append({"check": "field", "path": "docs/feature-list.json",
+                             "why": "禁止改字段 %s（GI-03 §8.2）" % key})
+        for key in sorted(set(a) | set(b)):
+            if key in FEATURE_ENTRY_MUTABLE or key in FEATURE_ENTRY_READONLY:
+                continue
+            if not _same(a.get(key), b.get(key)):
+                viol.append({"check": "field", "path": "docs/feature-list.json",
+                             "why": "字段 %s 不在可变白名单内" % key})
+
+    rel = "docs/features/%s.json" % fid
+    ca = _json_at(repo, base, rel)
+    cb = load_json(os.path.join(repo, rel))
+    if ca and cb:
+        for key in FEATURE_ENTRY_READONLY:
+            if key == "id" or _same(ca.get(key), cb.get(key)):
+                continue
+            viol.append({"check": "field", "path": rel, "why": "冻结后禁止改合同字段 %s" % key})
+        for key in sorted(set(ca) | set(cb)):
+            if key in FEATURE_ENTRY_READONLY:
+                continue
+            if not _same(ca.get(key), cb.get(key)):
+                viol.append({"check": "field", "path": rel, "why": "合同字段 %s 冻结后被改" % key})
+    return viol
+
+
+def content_guard_violations(repo, paths, hostnames=None):
+    """GI-03 §8.2 内容级规则：凭据 / 私钥 / 令牌 / 绝对家目录 / 机器名 / 大文件。
+
+    只扫变更集里的文本文件；二进制（前 8KB 含 NUL）跳过；命中不回显原文。
+    """
+    rules = list(CONTENT_RULES)
+    hosts = hostnames if hostnames is not None else [socket.gethostname()]
+    for h in hosts or []:
+        h = (h or "").strip()
+        if len(h) >= 4:
+            rules.append(("MACHINE_NAME",
+                          re.compile(r"(?i)(?<![A-Za-z0-9_-])%s(?![A-Za-z0-9_-])" % re.escape(h)),
+                          "疑似机器名"))
+    viol = []
+    for rel in sorted(set(paths or [])):
+        full = os.path.join(repo, rel)
+        if not os.path.isfile(full) or os.path.islink(full):
+            continue
+        try:
+            size = os.path.getsize(full)
+            if size > CONTENT_MAX_BYTES:
+                viol.append({"check": "content", "path": rel,
+                             "why": "超过 %d 字节，不得作为文本改动入选（GI-03 §8.2）" % CONTENT_MAX_BYTES})
+                continue
+            data = open(full, "rb").read()
+        except OSError as exc:
+            viol.append({"check": "content", "path": rel, "why": "读取失败（fail-closed）：%s" % exc})
+            continue
+        if b"\x00" in data[:CONTENT_BINARY_SNIFF]:
+            continue
+        text = data.decode("utf-8", "replace")
+        for code, rx, why in rules:
+            m = rx.search(text)
+            if m:
+                line = text.count("\n", 0, m.start()) + 1
+                viol.append({"check": "content", "path": rel, "why": "%s（%s）第 %d 行" % (why, code, line)})
+    return viol
+
+
+def cmd_check_paths(repo, args, report):
+    try:
+        fid = args.feature
+        auth, state = (None, "skipped")
+        if fid:
+            auth, state = load_authorization(repo, fid, args.allow_live_spec)
+            report["authorization"] = state
+            if auth is None:
+                report["verdict"] = "fail"
+                report["reasons"].append("任务授权未冻结：缺少 %s/%s-auth.json" % (AUTH_DIR, fid))
+                return 8
+        allowed = (auth or {}).get("allowed_paths") or []
+        base = args.base or (auth or {}).get("base_commit")
+        candidate = args.candidate or "HEAD"
+        man = load_json(os.path.join(repo, MANIFEST_REL)) or {}
+        controlled = controlled_patterns(man)
+        report.update({"rule": PATH_RULES_VERSION, "candidate": candidate, "base": base,
+                       "allowed_paths": len(allowed)})
+
+        four = four_path_checks(repo, candidate, base, args.remote)
+        report["four_paths"] = {}
+        unavailable = []
+        for name in ("P-1", "P-2", "P-3", "P-4"):
+            item = four[name]
+            report["four_paths"][name] = {"name": item["name"],
+                                          "paths": len(item["paths"] or []),
+                                          "error": item["error"]}
+            if item["paths"] is None:
+                unavailable.append("%s %s 无法判定：%s" % (name, item["name"], item["error"]))
+
+        viol = []
+        for p in four["P-3"]["paths"] or []:
+            viol.append({"check": "P-3", "path": p, "why": "新出现的已跟踪文件命中禁止路径（GI-03 §8.3）"})
+        for p in four["P-2"]["paths"] or []:
+            if any_glob(p, FORBIDDEN_GLOBS) and not any_glob(p, controlled):
+                viol.append({"check": "P-2", "path": p, "why": "候选树含禁止路径（GI-03 §8.3）"})
+
+        delta, derr = delta_paths(repo, base, candidate)
+        if delta is None:
+            unavailable.append("变更集无法计算：%s" % derr)
+            delta = []
+        viol.extend(path_guard_violations(delta, allowed, controlled))
+        viol.extend(field_guard_violations(repo, base, fid))
+        scan = [p for p in delta if not any_glob(p, controlled) and not any_glob(p, FORBIDDEN_GLOBS)]
+        viol.extend(content_guard_violations(repo, scan, args.hostname))
+
+        report["violations"] = viol
+        report["scanned"] = {"delta": len(delta), "content": len(scan)}
+        if unavailable:
+            report["reasons"].extend(unavailable)
+            report["verdict"] = "fail"
+            return 2
+        if viol:
+            report["verdict"] = "fail"
+            return 3
+        report["verdict"] = "ok"
+        return 0
+    except Exception as exc:  # fail-closed：检查器自身出错一律拒绝
+        report["verdict"] = "fail"
+        report["reasons"].append("检查器异常（fail-closed）：%s: %s" % (type(exc).__name__, exc))
+        return 2
+
+
 # ---------------------------------------------------------------- main
 def main(argv):
     ap = argparse.ArgumentParser(description="GMGF 保护范围与修改完整性检查器（G-001A）")
     ap.add_argument("command", choices=["verify", "scope", "status", "all", "baseline",
-                                        "seal", "freeze", "history"])
+                                        "seal", "freeze", "history", "check-paths"])
     ap.add_argument("--repo", default=os.getcwd())
     ap.add_argument("--feature")
     ap.add_argument("--base")
@@ -874,6 +1210,9 @@ def main(argv):
     ap.add_argument("--allow-live-spec", action="store_true")
     ap.add_argument("--require-sealed", action="store_true")
     ap.add_argument("--allowed-untracked", nargs="*", default=None)
+    ap.add_argument("--candidate", default="")
+    ap.add_argument("--remote", default="origin/main")
+    ap.add_argument("--hostname", nargs="*", default=None)
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args(argv)
 
@@ -884,7 +1223,7 @@ def main(argv):
     handlers = {
         "verify": cmd_verify, "scope": cmd_scope, "status": cmd_status,
         "baseline": cmd_baseline, "seal": cmd_seal, "freeze": cmd_freeze,
-        "history": cmd_history,
+        "history": cmd_history, "check-paths": cmd_check_paths,
     }
     if args.command == "all":
         code = 0
@@ -915,7 +1254,7 @@ def main(argv):
         if report.get("controlled"):
             print("  受控写入 %d 处（状态机/证据，不在路径授权范围）" % len(report["controlled"]))
         for v in (report.get("violations") or [])[:12]:
-            print("  ! [%s] %s —— %s" % (v.get("status", "?"), v.get("path", "?"), v.get("why", "")))
+            print("  ! [%s] %s —— %s" % (v.get("check") or v.get("status", "?"), v.get("path", "?"), v.get("why", "")))
         for pl in (report.get("protected_problems") or [])[:12]:
             print("  ! %s" % pl)
         for line in (report.get("history") or [])[:12]:
