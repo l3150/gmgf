@@ -1,8 +1,8 @@
 {
-  "manifest_sha256": "3d505379c7559ae56ab7aa7aee38c41da785077aa24e4adb631c00404257bc68",
+  "manifest_sha256": "364433e8daec3458fddd4c55f7b45c0c8a5ef349c6e9284b731bf36c0d1994bd",
   "note": "封印（seal）前不得作为可信依据",
   "schema": "gmgf.guard-trusted/1",
-  "sealed_at": "2026-12-09T12:08:09Z",
-  "sealed_by": "GMGF-Project-Owner / G-002-B-F065 / 2026-12-09",
-  "trusted_governance_commit": "850facb36bd619faa068138887371dec27988cd6"
+  "sealed_at": null,
+  "sealed_by": null,
+  "trusted_governance_commit": null
 }
