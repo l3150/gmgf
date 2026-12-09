@@ -1272,6 +1272,7 @@ def _changed_in_commit(repo, sha, rel):
 
 
 _VALUE_AUTH_CACHE = {}
+_SNAP_TRACKED_CACHE = {}
 
 
 def freeze_value_authorized(repo, fid, entry, key):
@@ -1387,18 +1388,32 @@ def _anchor_weakened(old_val, new_val):
     return None
 
 
+def _snapshot_was_tracked(repo):
+    """快照是否曾被提交过（用于区分「历史从未有快照」与「快照被删除」）。"""
+    key = os.path.abspath(repo)
+    if key in _SNAP_TRACKED_CACHE:
+        return _SNAP_TRACKED_CACHE[key]
+    proc = subprocess.run(["git", "-C", repo, "log", "--all", "--format=%H", "--",
+                           ACCEPTED_ANCHORS_REL], capture_output=True, text=True)
+    tracked = bool((proc.stdout or "").strip())
+    _SNAP_TRACKED_CACHE[key] = tracked
+    return tracked
+
+
 def _accepted_anchors(repo, problems):
     """读取验收锚快照。返回 None 表示停检（fail-closed），否则返回 {fid: anchor}。
 
-    正式仓（存在 guard_manifest.json）要求快照必须存在且结构合法，缺失/损坏一律
-    SCHEMA_INVALID；测试夹具仓没有 guard_manifest.json，按空快照处理，行为与修复前一致。
+    缺失或损坏有两种处境，判据不同：
+      * 文件存在但结构非法 —— 一律 SCHEMA_INVALID（没人能合法写成非字典）；
+      * 文件不存在但历史上提交过 —— 同样 SCHEMA_INVALID（删除快照不能换来豁免）。
+    从未有过快照的仓库（F066 之前的夹具/孤儿仓）按空快照处理，与修复前行为一致。
     """
     path = os.path.join(repo, ACCEPTED_ANCHORS_REL)
     doc = load_json(path)
     anchors = doc.get("anchors") if isinstance(doc, dict) else None
     if isinstance(anchors, dict):
         return anchors
-    if os.path.exists(os.path.join(repo, MANIFEST_REL)):
+    if os.path.exists(path) or _snapshot_was_tracked(repo):
         problems.append("SCHEMA_INVALID：%s 缺失或结构非法（fail-closed）" % ACCEPTED_ANCHORS_REL)
         return None
     return {}

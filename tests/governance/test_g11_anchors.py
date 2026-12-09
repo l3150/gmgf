@@ -131,6 +131,7 @@ class Repo(object):
     def problems(self, fid="F001"):
         cg._FREEZE_INTRO_CACHE.clear()
         cg._VALUE_AUTH_CACHE.clear()
+        cg._SNAP_TRACKED_CACHE.clear()
         return cg.frozen_anchor_problems(str(self.root), fid, self.entry(fid))
 
     def cleanup(self):
@@ -258,9 +259,12 @@ class TestNewFeatureAnchor(G11AnchorBase):
 
 # ---------------------------------------------------------------- C 组：fail-closed
 class TestSnapshotFailClosed(G11AnchorBase):
-    def test_c13_missing_snapshot_official_repo_fails_closed(self):
-        r = self.make(snapshot=None, manifest=True)
-        r.freeze_commit = r.commit("manifest")
+    def test_c13_deleted_snapshot_official_repo_fails_closed(self):
+        # 先有快照（提交过），再删除：删除不能换来豁免。
+        r = self.make(manifest=True)
+        r.commit("manifest + snapshot")
+        (r.root / "tools" / "governance" / "accepted-anchors.json").unlink()
+        r.commit("delete snapshot")
         p = r.problems()
         self.assertTrue(p)
         self.assertIn("fail-closed", p[0])
