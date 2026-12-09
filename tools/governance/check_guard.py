@@ -1236,6 +1236,10 @@ def frozen_anchor_problems(repo, fid, entry):
     """P1-05/P1-10：冻结数据一经引入即不可改（下调基线、前移基点、摘掉锚点）。"""
     problems = []
     if not entry:
+        # 条目被删除/改名：历史里若能找到冻结记录，说明锚点是被摘掉的
+        if freeze_intro_commit(repo, fid):
+            problems.append("SCHEMA_INVALID：%s 的 feature-list 条目缺失，而历史中存在冻结记录"
+                            "（冻结锚点不可通过删除条目摘除）" % fid)
         return problems
     # 已验收的历史条目只保留原门槛（PA-001：不得改写历史验收条件），
     # 且必须是**真有验收记录**的 done，不能靠改 status 逃逸。
@@ -1244,9 +1248,13 @@ def frozen_anchor_problems(repo, fid, entry):
         return problems
     commit = freeze_intro_commit(repo, fid)
     if not commit:
-        # 历史里找不到冻结记录：浅克隆无法判定（部署约束），非浅克隆则视为锚点伪造
-        if entry.get("frozen_baseline") is not None and not _is_shallow(repo):
-            problems.append("SCHEMA_INVALID：无法在历史中定位 %s 的冻结引入提交（锚点来源不可信）" % fid)
+        if entry.get("frozen_baseline") is not None:
+            problems.append("SCHEMA_INVALID：无法在历史中定位 %s 的冻结引入提交"
+                            "（历史不完整或锚点伪造，浅克隆需 fetch 完整历史）" % fid)
+        return problems
+    if _is_shallow(repo):
+        # P1-12：浅克隆里「引入提交」会被截成篡改提交，比对恒等 → 必须拒绝而不是放行
+        problems.append("SCHEMA_INVALID：仓库是浅克隆，无法校验 %s 的冻结锚（请 fetch 完整历史）" % fid)
         return problems
     rc, out = _git_out(repo, "show", "%s:docs/feature-list.json" % commit)
     if rc != 0:
@@ -1279,28 +1287,59 @@ def feature_entry(repo, fid):
     return {}
 
 
-def accepted_in_history(repo, fid):
-    """该 Feature 是否在 accept-history 中有真实验收记录（不是只看 status 字段）。
+_HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
 
-    P1-05 硬化：把 status 改成 done 就能豁免授权面等式校验，是新的自我扩权通道，
-    因此豁免必须由「有验收记录」背书。
+
+def _evidence_looks_real(repo, fid, rel):
+    """证据必须长得像 produce 的真产物：路径形状、运行时间戳、内容摘要、命令记录。"""
+    rel = str(rel or "").replace("\\", "/")
+    pat = r"^docs/evidence/gates/%s/\d{8}T\d{6}Z-[0-9A-Za-z.-]+/evidence\.json$" % re.escape(fid)
+    if not re.match(pat, rel):
+        return False
+    full = os.path.join(repo, rel)
+    if not os.path.isfile(full):
+        return False
+    doc = load_json(full)
+    if not isinstance(doc, dict):
+        return False
+    if not _HEX64_RE.match(str(doc.get("candidate_content_digest") or "")):
+        return False
+    if not (isinstance(doc.get("commands"), list) and doc["commands"]):
+        return False
+    if doc.get("feature") not in (None, fid):
+        return False
+    return True
+
+
+def _review_looks_real(repo, rel):
+    rel = str(rel or "").replace("\\", "/")
+    if not rel.startswith("docs/") or not rel.endswith((".md", ".json")):
+        return False
+    full = os.path.join(repo, rel)
+    try:
+        return os.path.isfile(full) and os.path.getsize(full) > 0
+    except OSError:
+        return False
+
+
+def accepted_in_history(repo, fid):
+    """该 Feature 是否在 accept-history 中有可核对的验收记录（不是只看 status 字段）。
+
+    P1-09：只有 feature 名的记录、或自建一个空 JSON 就能激活豁免，改用产物形状校验：
+    tx_id 形状 + 证据路径形状与内容（64 位摘要、命令列表）+ 审查文件存在且非空。
     """
     doc = load_json(os.path.join(repo, "docs", "evidence", "accept-history.json")) or {}
+    tx_re = re.compile(r"^tx-%s-[0-9a-f]{12}$" % re.escape(fid))
     for rev in (doc.get("revisions") or []):
         if not isinstance(rev, dict) or rev.get("feature") != fid:
             continue
-        # P1-09：光有 feature 名的记录不算验收凭据，必须有证据、审查与事务号，
-        # 且被引用的证据/审查文件真实存在（否则手写一行即可激活豁免）。
-        if not (rev.get("tx_id") and rev.get("evidence") and rev.get("review")):
+        if not tx_re.match(str(rev.get("tx_id") or "")):
             continue
-        ok = True
-        for rel in (rev.get("evidence"), rev.get("review")):
-            rel = str(rel).replace("\\", "/")
-            if rel.startswith("/") or ".." in rel.split("/") or not os.path.isfile(os.path.join(repo, rel)):
-                ok = False
-                break
-        if ok:
-            return True
+        if not _evidence_looks_real(repo, fid, rev.get("evidence")):
+            continue
+        if not _review_looks_real(repo, rev.get("review")):
+            continue
+        return True
     return False
 
 
@@ -1325,6 +1364,8 @@ def auth_scope_problems(repo, fid, auth):
     entry = feature_entry(repo, fid)
     # P1-05：base_commit 也是授权来源（字段级检查的基线），不能由 auth 自证
     frozen_base = entry.get("base_commit")
+    if not entry and freeze_intro_commit(repo, fid):
+        problems.append("SCHEMA_INVALID：%s 缺 feature-list 条目，无法核对授权面与冻结基点" % fid)
     if entry and "frozen_baseline" in entry and not frozen_base:
         # 条目存在却缺 base_commit → 锚点被摘掉；条目整体缺失由 field_guard 按「被删除」拒绝
         problems.append("SCHEMA_INVALID：feature-list 中 %s 缺 base_commit（授权锚点不可缺省）" % fid)

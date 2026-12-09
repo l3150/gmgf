@@ -2076,7 +2076,8 @@ def evaluate_delivery(entry, contract, rec, ev, review, tx_doc, l_a, git_facts, 
         # 无记录 = not_applicable，永不计成立；显式 local_only 或非本地策略+回执才成立。
         policy = entry.get("push_policy") or (rec or {}).get("push_policy")
         if not policy:
-            put("D9", {"value": None, "state": NA, "why": "无 push_policy 记录（not_applicable，不推断）"})
+            put("D9", {"value": None, "state": NA, "basis": NA,
+                       "why": "无 push_policy 记录（not_applicable，不推断）"})
         else:
             put("D9", _pred(policy == "local_only" or bool(remote_receipt), "push_policy=%r" % policy))
 

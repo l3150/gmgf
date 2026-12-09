@@ -1617,6 +1617,13 @@ class DeliveryStatusTest(unittest.TestCase):
         r = self.evaluate(contract={"contract_version": "PLAN-1.0"})
         self.assertIs(r["predicates"]["D3"]["value"], False)
 
+    def test_d9_not_applicable_carries_basis_and_why(self):
+        """P1-13：n/a 谓词必须同时带 basis 与 why，否则人类可读输出会 KeyError。"""
+        r = self.evaluate(rec=self.rec(push_policy=None))
+        d9 = r["predicates"]["D9"]
+        self.assertEqual(d9["basis"], "not_applicable")
+        self.assertIn("push_policy", d9["why"])
+
     def test_d9_without_push_policy_is_not_applicable(self):
         """P1-11：没有 push_policy 记录时不得默认成立（此前缺省即 True）。"""
         r = self.evaluate(rec=self.rec(push_policy=None))

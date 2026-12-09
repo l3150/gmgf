@@ -328,8 +328,10 @@ class FieldRuleTest(unittest.TestCase):
                                 ensure_ascii=False, indent=2) + "\n")
         self.f.commit()
         rc, out = self.f.check()
-        self.assertEqual(rc, 3, out)
-        self.assertIn("被删除", out)
+        # 删除后现在由冻结锚先拒（rc2 SCHEMA_INVALID），此前是字段级 rc3；两者都属拒绝，
+        # 断言改为「必须拒绝且明确指出条目缺失」，不给删除留任何 rc0 空间。
+        self.assertNotEqual(rc, 0, out)
+        self.assertTrue(("被删除" in out) or ("条目缺失" in out), out)
 
 
 class AuthAnchorTest(unittest.TestCase):
@@ -383,14 +385,30 @@ class AuthAnchorTest(unittest.TestCase):
         self.write("docs/feature-list.json", {"features": [{
             "id": "F001", "status": "done", "base_commit": "a" * 40,
             "frozen_baseline": {"gov": 1}}]})
-        self.write("docs/evidence/gates/F001/run/evidence.json", {"schema": "gmgf.evidence/1"})
+        self.write("docs/evidence/gates/F001/20260101T000000Z-f001-abcdef0/evidence.json",
+                   {"feature": "F001", "candidate_content_digest": "d" * 64,
+                    "commands": [{"cmd": "gate.sh all", "rc": 0}]})
         self.write("docs/evidence/reviews/F001.json", {"verdict": "pass"})
         self.write("docs/evidence/accept-history.json", {"revisions": [{
             "feature": "F001", "tx_id": "tx-F001-aaaaaaaaaaaa",
-            "evidence": "docs/evidence/gates/F001/run/evidence.json",
+            "evidence": "docs/evidence/gates/F001/20260101T000000Z-f001-abcdef0/evidence.json",
             "review": "docs/evidence/reviews/F001.json"}]})
         probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
         self.assertEqual(probs, [])
+
+    def test_fake_evidence_path_is_not_exempt(self):
+        """P1-09：凭据指向一个形状不对的自建 JSON，不能激活 done 豁免。"""
+        self.write("docs/feature-list.json", {"features": [{
+            "id": "F001", "status": "done", "base_commit": "a" * 40,
+            "frozen_baseline": {"gov": 1}}]})
+        self.write("docs/evidence/fake.json", {"candidate_content_digest": "d" * 64})
+        self.write("docs/evidence/reviews/F001.json", {"verdict": "pass"})
+        self.write("docs/evidence/accept-history.json", {"revisions": [{
+            "feature": "F001", "tx_id": "tx-F001-aaaaaaaaaaaa",
+            "evidence": "docs/evidence/fake.json",
+            "review": "docs/evidence/reviews/F001.json"}]})
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
+        self.assertTrue(probs, probs)
 
     def test_bare_accept_history_row_is_not_exempt(self):
         """P1-09：只写一个 {"feature": "F001"} 不能激活 done 豁免。"""
@@ -432,6 +450,17 @@ class FreezeAnchorTest(unittest.TestCase):
         rc, out = f.check()
         self.assertNotEqual(rc, 0, out)
         self.assertIn("冻结基线", out)
+
+    def test_deleted_entry_keeps_anchor(self):
+        """P1-05：整条条目删掉不能摘掉冻结锚（历史里有冻结记录就不许消失）。"""
+        f = Fixture()
+        f.write("docs/feature-list.json",
+                json.dumps({"schema": "gmgf.feature-list/1", "features": []},
+                           ensure_ascii=False, indent=2) + "\n")
+        f.commit()
+        rc, out = f.check()
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("条目缺失", out)
 
     def test_id_rename_does_not_reset_anchor(self):
         """把 F001 改名成 F999 再新建一个不带冻结记录的 F001，不能借此清掉锚。"""
