@@ -321,5 +321,89 @@ class FieldRuleTest(unittest.TestCase):
         self.assertIn("被删除", out)
 
 
+class ScenarioCoverageTest(unittest.TestCase):
+    """18 项主责场景中的 B-L05 侧口径（CT-11 / CT-14 / CT-18 / CT-31 / GT-19）。"""
+
+    def setUp(self):
+        self.f = Fixture()
+
+    def tearDown(self):
+        self.f.cleanup()
+
+    def contract(self, **kw):
+        doc = dict(CONTRACT)
+        doc.update(kw)
+        return doc
+
+    def test_ct14_path_rules_version_mismatch_is_schema_invalid(self):
+        self.f.write("docs/features/F001.json",
+                     json.dumps(self.contract(path_rules_version="GI03/0.1"), ensure_ascii=False) + "\n")
+        self.f.commit("contract declares unsupported rules version")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("SCHEMA_INVALID", out)
+        self.assertIn("path_rules_version", out)
+
+    def test_ct14_supported_version_not_schema_invalid(self):
+        """支持的版本不被 SCHEMA_INVALID 拦；仍会因「冻结后改合同字段」被字段级白名单拒。"""
+        self.f.write("docs/features/F001.json",
+                     json.dumps(self.contract(path_rules_version="GI03/8.1-8.4+POLICY/4"),
+                                ensure_ascii=False) + "\n")
+        self.f.commit("contract declares supported rules version")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertNotIn("SCHEMA_INVALID", out)
+        self.assertIn("path_rules_version 冻结后被改", out)
+
+    def test_ct14_allowed_paths_must_be_string_list(self):
+        self.f.write("docs/features/F001.json",
+                     json.dumps(self.contract(allowed_paths={"a": 1}), ensure_ascii=False) + "\n")
+        self.f.commit("broken allowed_paths")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("allowed_paths 必须是字符串数组", out)
+
+    def test_ct31_depends_on_change_rejected(self):
+        doc = json.loads(json.dumps(FEATURE_LIST))
+        doc["features"][0]["depends_on"] = ["F000"]
+        self.f.write("docs/feature-list.json", json.dumps(doc, ensure_ascii=False) + "\n")
+        self.f.commit("edit depends_on after delivery")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("depends_on", out)
+
+    def test_ct18_four_ledgers_pass_whitelist(self):
+        doc = json.loads(json.dumps(FEATURE_LIST))
+        doc["features"][0]["status"] = "running"
+        self.f.write("docs/feature-list.json", json.dumps(doc, ensure_ascii=False) + "\n")
+        self.f.write("docs/feature-list-revisions.json",
+                     json.dumps({"schema": "gmgf.revisions/1", "revisions": []}, ensure_ascii=False) + "\n")
+        self.f.write("docs/progress.md", "# progress\n\n- F001 running\n")
+        self.f.write("docs/PROJECT_STATUS.md", "# status\n")
+        self.f.commit("four ledgers update")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 0, out)
+
+    def test_gt19_repo_tx_dir_in_push_range_rejected(self):
+        self.f.write(".ul-tx/tx-1.json", "{}\n")
+        self.f.commit("add tx dir")
+        self.f.git("rm", "-q", "-r", ".ul-tx")
+        self.f.git("commit", "-q", "-m", "drop tx dir")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("[P-4]", out)
+        self.assertIn(".ul-tx/", out)
+
+    def test_ct11_boundary_violation_cannot_reuse_earlier_clean_candidate(self):
+        good = self.f.head()
+        rc, out = self.f.check("--candidate", good)
+        self.assertEqual(rc, 0, out)
+        self.f.write("tools/other.sh", "#!/bin/sh\n")
+        self.f.commit("out of whitelist change")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 3, out)
+        self.assertIn("tools/other.sh", out)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

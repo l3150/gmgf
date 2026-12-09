@@ -1132,6 +1132,38 @@ def content_guard_violations(repo, paths, hostnames=None):
     return viol
 
 
+SUPPORTED_PATH_RULES = (PATH_RULES_VERSION,)
+
+
+def schema_guard(repo, fid):
+    """合同/协议版本校验（GI-03 §5.1 SCHEMA_INVALID，退出码 2）。
+
+    规则：合同若声明 `path_rules_version`，必须等于本工具的规则版本；`allowed_paths`
+    必须是字符串数组；Feature 编号必须是 F### 形态。缺声明不报错（沿用冻结合同）。
+    """
+    problems = []
+    if fid and not re.match(r"^F\d{3}$", fid):
+        problems.append("SCHEMA_INVALID：Feature 编号必须是 F### 形态，收到 %r" % fid)
+        return problems
+    path = os.path.join(repo, "docs", "features", "%s.json" % fid)
+    if not os.path.exists(path):
+        return problems
+    try:
+        with open(path, encoding="utf-8") as fh:
+            contract = json.load(fh)
+    except ValueError as exc:
+        return ["SCHEMA_INVALID：合同不是合法 JSON（%s）" % exc]
+    declared = contract.get("path_rules_version")
+    if declared is not None and declared not in SUPPORTED_PATH_RULES:
+        problems.append("SCHEMA_INVALID：合同声明 path_rules_version=%r，本工具仅支持 %s"
+                        % (declared, list(SUPPORTED_PATH_RULES)))
+    allowed = contract.get("allowed_paths")
+    if allowed is not None and (not isinstance(allowed, list)
+                                or any(not isinstance(x, str) for x in allowed)):
+        problems.append("SCHEMA_INVALID：allowed_paths 必须是字符串数组")
+    return problems
+
+
 def cmd_check_paths(repo, args, report):
     try:
         fid = args.feature
@@ -1151,6 +1183,12 @@ def cmd_check_paths(repo, args, report):
         report.update({"rule": PATH_RULES_VERSION, "candidate": candidate, "base": base,
                        "allowed_paths": len(allowed)})
 
+        schema_problems = schema_guard(repo, fid)
+        if schema_problems:
+            report["verdict"] = "SCHEMA_INVALID"
+            report["reasons"].extend(schema_problems)
+            return 2
+
         four = four_path_checks(repo, candidate, base, args.remote)
         report["four_paths"] = {}
         unavailable = []
@@ -1165,6 +1203,11 @@ def cmd_check_paths(repo, args, report):
         viol = []
         for p in four["P-3"]["paths"] or []:
             viol.append({"check": "P-3", "path": p, "why": "新出现的已跟踪文件命中禁止路径（GI-03 §8.3）"})
+        for name, label in (("P-1", "暂存区"), ("P-4", "待推送提交范围")):
+            for p in four[name]["paths"] or []:
+                if any_glob(p, FORBIDDEN_GLOBS) and not any_glob(p, controlled):
+                    viol.append({"check": name, "path": p,
+                                 "why": "%s出现禁止路径（GI-03 §8.3；GT-19）" % label})
         for p in four["P-2"]["paths"] or []:
             if any_glob(p, FORBIDDEN_GLOBS) and not any_glob(p, controlled):
                 viol.append({"check": "P-2", "path": p, "why": "候选树含禁止路径（GI-03 §8.3）"})
