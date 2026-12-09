@@ -1454,6 +1454,18 @@ class BudgetChainTest(unittest.TestCase):
         self.assertEqual(rc, 3, out)
         self.assertIn("重算的 prepared 条目哈希与 L-b 记录不一致", out)
 
+    def test_nt12_la_deleted_before_verification_is_drift(self):
+        tx = self.dir / "docs" / "evidence" / "audit" / "tx" / "tx-3.json"
+        tx.parent.mkdir(parents=True, exist_ok=True)
+        prepared = {"tx_id": "tx-3", "intent": "accept", "before": {"status": "running"}, "plan": []}
+        payload = json.dumps(prepared, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()
+        tx.write_text(json.dumps(dict(prepared, journal_sha256=digest, journal_source="L-a"),
+                                 sort_keys=True), encoding="utf-8", newline="\n")
+        rc, out = self.run_tool("tx", "--verify", "tx-3")
+        self.assertEqual(rc, 3, out)
+        self.assertIn("L-a 在核验前缺失", out)
+
     def test_missing_tx_record_rejected(self):
         rc, out = self.run_tool("tx", "--verify", "tx-none")
         self.assertEqual(rc, 3, out)

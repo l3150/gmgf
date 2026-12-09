@@ -1784,6 +1784,8 @@ def verify_tx(tx_id):
     if not (isinstance(recorded, str) and _HEX64.match(recorded)):
         report["problems"].append("L-b 的 journal_sha256 不是 64 位十六进制串")
     prepared = local_journal_prepared(tx_id)
+    if prepared is None and (doc or {}).get("journal_source") == "L-a":
+        report["problems"].append("L-a 在核验前缺失：L-b 记录 source=L-a（NT-12 判 DRIFT）")
     if prepared is not None:
         recomputed = prepared_entry_hash(prepared)
         report["source"] = "L-a"
