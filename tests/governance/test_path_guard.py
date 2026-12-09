@@ -396,6 +396,28 @@ class ScenarioCoverageTest(unittest.TestCase):
         self.assertIn("[P-4]", out)
         self.assertIn(".ul-tx/", out)
 
+    def test_auth_scope_escalation_is_schema_invalid(self):
+        """P1-01：授权面（auth.json）自行扩权必须被合同交叉校验挡住。"""
+        auth = dict(AUTH)
+        auth["base_commit"] = self.f.base
+        auth["allowed_paths"] = list(ALLOWED) + ["tools/helper.py"]
+        self.f.write("docs/evidence/guard/F001-auth.json",
+                     json.dumps(auth, ensure_ascii=False, indent=2) + "\n")
+        self.f.write("tools/helper.py", "print('x')\n")
+        self.f.commit("self-escalation")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("SCHEMA_INVALID", out)
+        self.assertIn("自我扩权", out)
+
+    def test_missing_contract_is_schema_invalid(self):
+        """P2-01：合同被删除时不得整体跳过字段级检查。"""
+        (self.f.root / "docs" / "features" / "F001.json").unlink()
+        self.f.commit("delete contract")
+        rc, out = self.f.check()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("合同缺失", out)
+
     def test_p5_contract_scope_and_prefix_fallback(self):
         """P-5 纯函数：有合同 allowed_paths 时以合同为唯一授权面；无合同才退化为正向前缀。"""
         import importlib.util

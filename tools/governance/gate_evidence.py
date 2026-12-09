@@ -1923,22 +1923,47 @@ def _impl(entry):
     return list(v or [])
 
 
+INDEPENDENT_TRUE = ("true", "yes", "y", "1", "independent", "独立", "独立审查", "独立审查方")
+
+
+def _is_true_flag(v):
+    """显式真值判定：字符串 'false'/'no'/'self'/'0'/'' 与 0/None 均为假（P1-04）。"""
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)):
+        return v == 1
+    if isinstance(v, str):
+        return v.strip().lower() in INDEPENDENT_TRUE
+    return False
+
+
 def _independent(review, entry):
     rv = review or {}
     who = rv.get("reviewed_by") or ""
-    runner_ok = bool(rv.get("runner") == "independent"
-                     or who.lower().startswith("independent")
-                     or rv.get("independence"))
+    low = who.strip().lower()
+    own = {x.strip().lower() for x in _impl(entry)}
+    runner_ok = (_is_true_flag(rv.get("independence"))
+                 or rv.get("runner") == "independent"
+                 or low.startswith("independent"))
+    self_declared = low in ("self", "implementer", "author") or "implementer" in low
     return bool(runner_ok and rv.get("verdict") == "pass"
-                and who and who not in _impl(entry))
+                and who and who not in (entry or {}).get("implemented_by", [])
+                and low not in own and not self_declared)
 
 
 def _evidence_ok(ev):
-    """证据有效：门禁/导入/两套件退出码全为 0，且无 content_changed_during_run。"""
+    """证据有效：门禁/导入/两套件退出码全为 0，且无 content_changed_during_run。
+
+    gov 载体（`acceptance_profile == "gov_tooling"`）额外要求 `gov_exit == 0`；
+    缺该键即判不成立（P1-03：此前 gov 门槛失败仍能算出成立）。
+    """
     if not (ev and ev.get("schema")):
         return False, "无 evidence.json"
     exits = {"gate_exit": ev.get("gate_exit"), "import_exit": ev.get("import_exit"),
              "all_exit": ev.get("all_exit"), "compat_exit": ev.get("compat_exit")}
+    profile = ev.get("acceptance_profile")
+    if profile == "gov_tooling" or "gov_exit" in ev:
+        exits["gov_exit"] = ev.get("gov_exit")
     ok = all(v == 0 for v in exits.values())
     if ev.get("content_changed_during_run"):
         return False, "运行期间内容变化"
@@ -2008,9 +2033,10 @@ def evaluate_delivery(entry, contract, rec, ev, review, tx_doc, l_a, git_facts, 
         put("D3", _pred(bool(want) and want == got, "候选合同 %r vs 交付合同 %r" % (got, want)))
         ev_ok, why4 = _evidence_ok(ev)
         bound = bool(cand.get("commit")) and cand.get("commit") == (rec or {}).get("candidate_commit")
-        digest_ok = (not (rec or {}).get("candidate_content_digest")
-                     or cand.get("content_digest") == (rec or {}).get("candidate_content_digest")
-                     or cand.get("content_digest") is None)
+        # P1-02：内容摘要必须两侧都存在且相等；缺失一律不成立（此前缺失被当成「成立」）
+        rec_digest = (rec or {}).get("candidate_content_digest")
+        cand_digest = cand.get("content_digest")
+        digest_ok = bool(rec_digest) and bool(cand_digest) and rec_digest == cand_digest
         put("D4", _pred(ev_ok and bound and digest_ok,
                         "%s；候选绑定=%r（%r vs %r）"
                         % (why4, bound, cand.get("commit"), (rec or {}).get("candidate_commit"))))

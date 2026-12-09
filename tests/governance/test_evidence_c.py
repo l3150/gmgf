@@ -1563,6 +1563,37 @@ class DeliveryStatusTest(unittest.TestCase):
         r = self.evaluate(ev=self.evidence(content_changed_during_run=True))
         self.assertIs(r["predicates"]["D4"]["value"], False)
 
+    def test_d4_missing_candidate_content_digest_is_false(self):
+        """P1-02：证据缺内容摘要时必须不成立（此前缺失被当成成立）。"""
+        ev = self.evidence()
+        ev["candidate"] = {"commit": "a" * 40, "contract_version": "PLAN-1.1"}
+        r = self.evaluate(ev=ev)
+        self.assertIs(r["predicates"]["D4"]["value"], False)
+        self.assertFalse(r["confirmed"])
+
+    def test_d4_missing_record_content_digest_is_false(self):
+        r = self.evaluate(rec=self.rec(candidate_content_digest=None))
+        self.assertIs(r["predicates"]["D4"]["value"], False)
+
+    def test_d4_gov_exit_nonzero_breaks_d4(self):
+        """P1-03：gov 载体门槛失败不得算出成立。"""
+        r = self.evaluate(ev=self.evidence(acceptance_profile="gov_tooling", gov_exit=1))
+        self.assertIs(r["predicates"]["D4"]["value"], False)
+
+    def test_d4_gov_profile_requires_gov_exit_key(self):
+        r = self.evaluate(ev=self.evidence(acceptance_profile="gov_tooling"))
+        self.assertIs(r["predicates"]["D4"]["value"], False)
+
+    def test_d5_false_tokens_are_not_independent(self):
+        """P1-04：'false'/'no'/'self'/'0'/False 都不是独立。"""
+        for tok in ("false", "no", "self", "0", 0, False):
+            r = self.evaluate(review=self.review(reviewed_by="review-agent/x", independence=tok))
+            self.assertIs(r["predicates"]["D5"]["value"], False, tok)
+
+    def test_d5_explicit_true_token_is_independent(self):
+        r = self.evaluate(review=self.review(reviewed_by="review-agent/x", independence="true"))
+        self.assertIs(r["predicates"]["D5"]["value"], True)
+
     def test_candidate_binding_required(self):
         r = self.evaluate(rec=self.rec(candidate_commit="b" * 40))
         self.assertIs(r["predicates"]["D4"]["value"], False)

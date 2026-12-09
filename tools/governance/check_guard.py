@@ -1159,6 +1159,8 @@ def schema_guard(repo, fid):
         return problems
     path = os.path.join(repo, "docs", "features", "%s.json" % fid)
     if not os.path.exists(path):
+        # 合同是授权面的唯一来源，缺失不可能是合法状态（P2-01：此前整体跳过字段级检查）。
+        problems.append("SCHEMA_INVALID：合同缺失 docs/features/%s.json" % fid)
         return problems
     try:
         with open(path, encoding="utf-8") as fh:
@@ -1173,6 +1175,36 @@ def schema_guard(repo, fid):
     if allowed is not None and (not isinstance(allowed, list)
                                 or any(not isinstance(x, str) for x in allowed)):
         problems.append("SCHEMA_INVALID：allowed_paths 必须是字符串数组")
+    return problems
+
+
+def auth_scope_problems(repo, fid, auth):
+    """授权面（<FID>-auth.json 的 allowed_paths）必须与合同声明逐条一致。
+
+    授权面位于 `docs/evidence/**`（受控写手面），本身不被 check-paths 拦截；
+    若允许它与合同各自声明，开发者只需改写自己的 auth.json 就能自我扩权
+    （P1-01）。合同字段冻结后受 field_guard 保护，因此以合同为准做交叉校验。
+    """
+    problems = []
+    if not fid or auth is None:
+        return problems
+    path = os.path.join(repo, "docs", "features", "%s.json" % fid)
+    if not os.path.exists(path):
+        return problems  # 缺失已由 schema_guard 报出
+    try:
+        with open(path, encoding="utf-8") as fh:
+            contract = json.load(fh)
+    except ValueError:
+        return problems  # 同上
+    want = contract.get("allowed_paths")
+    got = auth.get("allowed_paths")
+    if want is None:
+        return problems
+    if not isinstance(got, list) or [x for x in got] != [x for x in want]:
+        extra = sorted(set(got or []) - set(want or []))
+        lack = sorted(set(want or []) - set(got or []))
+        problems.append("SCHEMA_INVALID：授权面 allowed_paths 与合同不一致（疑似自我扩权；多出 %r，缺少 %r）"
+                        % (extra, lack))
     return problems
 
 
@@ -1196,6 +1228,7 @@ def cmd_check_paths(repo, args, report):
                        "allowed_paths": len(allowed)})
 
         schema_problems = schema_guard(repo, fid)
+        schema_problems += auth_scope_problems(repo, fid, auth)
         if schema_problems:
             report["verdict"] = "SCHEMA_INVALID"
             report["reasons"].extend(schema_problems)
