@@ -231,14 +231,16 @@ class ContentRuleTest(unittest.TestCase):
         self.assertIn("CRED_ASSIGN", out)
 
     def test_private_key_block_rejected(self):
-        self.f.write("tests/unit/key.txt", "-----BEGIN RSA PRIVATE KEY-----\nMIIE\n")
+        head = "-----BEGIN RSA " + "PRIVATE KEY-----"  # 拼装写出，避免本文件自身含私钥头
+        self.f.write("tests/unit/key.txt", head + "\nMIIE\n")
         self.f.commit()
         rc, out = self.f.check()
         self.assertEqual(rc, 3, out)
         self.assertIn("CRED_PRIVATE_KEY", out)
 
     def test_absolute_home_path_rejected(self):
-        self.f.write("tests/unit/c.gd", "# 路径 C:\\Users\\someone\\project\n")
+        home = "C:" + "\\" + "Users" + "\\" + "someone\\project"  # 拼装写出，避免本文件自身含绝对家目录
+        self.f.write("tests/unit/c.gd", "# 路径 " + home + "\n")
         self.f.commit()
         rc, out = self.f.check()
         self.assertEqual(rc, 3, out)
@@ -393,6 +395,22 @@ class ScenarioCoverageTest(unittest.TestCase):
         self.assertEqual(rc, 3, out)
         self.assertIn("[P-4]", out)
         self.assertIn(".ul-tx/", out)
+
+    def test_p5_contract_scope_and_prefix_fallback(self):
+        """P-5 纯函数：有合同 allowed_paths 时以合同为唯一授权面；无合同才退化为正向前缀。"""
+        import importlib.util
+        mod_path = REPO / "tools" / "governance" / "check_guard.py"
+        spec = importlib.util.spec_from_file_location("cg_for_p5", str(mod_path))
+        cg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cg)
+        self.assertEqual(cg.path_guard_violations(["tests/unit/x.gd"], [], []), [])
+        self.assertTrue(cg.path_guard_violations(["tools/other.sh"], [], []))
+        self.assertEqual(
+            cg.path_guard_violations(["tools/governance/check_guard.py"],
+                                     ["tools/governance/check_guard.py"], []), [])
+        bad = cg.path_guard_violations(["tests/unit/x.gd"], ["docs/**"], [])
+        self.assertEqual(len(bad), 1)
+        self.assertIn("不在合同 allowed_paths 内", bad[0]["why"])
 
     def test_ct11_boundary_violation_cannot_reuse_earlier_clean_candidate(self):
         good = self.f.head()

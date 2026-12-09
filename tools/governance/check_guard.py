@@ -893,6 +893,15 @@ FEATURE_ENTRY_MUTABLE = (
     "awaiting_review", "await_at", "accepted_by", "implemented_by",
     "tx_id", "completed_at",
 )
+# start / accept / block 状态机写手字段：只由 start、accept、block 写入，人工不得改。
+# 这些键在 `start`（base→now 的差分区间内）本就会出现；把它们判成越权会让任何真实
+# feature-list 在 start 之后一律误报（D2：不许任意扩大扫描误报）。
+FEATURE_ENTRY_STATE_MACHINE = (
+    "acceptance_profile", "frozen_profile", "frozen_at", "frozen_baseline",
+    "base_commit", "candidate_base_digest", "candidate_commit",
+    "candidate_content_digest", "run_id", "started_at", "spec", "task",
+    "leaves", "blocked_by",
+)
 # 只读键：冻结后任何写入都是越权（含合同文件）
 FEATURE_ENTRY_READONLY = (
     "allowed_paths", "dependencies", "depends_on", "scenarios",
@@ -1017,11 +1026,13 @@ def path_guard_violations(paths, allowed_paths, controlled_globs):
             continue
         if any_glob(p, controlled_globs):
             continue
+        # 合同声明 allowed_paths 时以合同为准（唯一授权面）；未声明（无合同的试验仓）才用通用前缀。
+        if allowed_paths:
+            if not any_glob(p, allowed_paths):
+                viol.append({"check": "P-5", "path": p, "why": "不在合同 allowed_paths 内（GI-03 §8.1）"})
+            continue
         if not any_glob(p, POSITIVE_PREFIXES):
             viol.append({"check": "P-5", "path": p, "why": "不在正向白名单（GI-03 §8.1：不在白名单 = 拒绝）"})
-            continue
-        if allowed_paths and not any_glob(p, allowed_paths):
-            viol.append({"check": "P-5", "path": p, "why": "不在合同 allowed_paths 内"})
     return viol
 
 
@@ -1071,7 +1082,8 @@ def field_guard_violations(repo, base, fid):
                 viol.append({"check": "field", "path": "docs/feature-list.json",
                              "why": "禁止改字段 %s（GI-03 §8.2）" % key})
         for key in sorted(set(a) | set(b)):
-            if key in FEATURE_ENTRY_MUTABLE or key in FEATURE_ENTRY_READONLY:
+            if (key in FEATURE_ENTRY_MUTABLE or key in FEATURE_ENTRY_READONLY
+                    or key in FEATURE_ENTRY_STATE_MACHINE):
                 continue
             if not _same(a.get(key), b.get(key)):
                 viol.append({"check": "field", "path": "docs/feature-list.json",
