@@ -1942,16 +1942,18 @@ def _independent(review, entry):
     who = rv.get("reviewed_by") or ""
     low = who.strip().lower()
     own = {x.strip().lower() for x in _impl(entry)}
-    runner_ok = (_is_true_flag(rv.get("independence"))
-                 or rv.get("runner") == "independent"
-                 or low.startswith("independent"))
+    if "independence" in rv:
+        # P1-07：显式字段优先，'false'/'no'/False 不得被 runner 或名字前缀翻成独立
+        runner_ok = _is_true_flag(rv.get("independence"))
+    else:
+        runner_ok = (rv.get("runner") == "independent" or low.startswith("independent"))
     self_declared = low in ("self", "implementer", "author") or "implementer" in low
     return bool(runner_ok and rv.get("verdict") == "pass"
                 and who and who not in (entry or {}).get("implemented_by", [])
                 and low not in own and not self_declared)
 
 
-def _evidence_ok(ev):
+def _evidence_ok(ev, profile=None):
     """证据有效：门禁/导入/两套件退出码全为 0，且无 content_changed_during_run。
 
     gov 载体（`acceptance_profile == "gov_tooling"`）额外要求 `gov_exit == 0`；
@@ -1961,8 +1963,9 @@ def _evidence_ok(ev):
         return False, "无 evidence.json"
     exits = {"gate_exit": ev.get("gate_exit"), "import_exit": ev.get("import_exit"),
              "all_exit": ev.get("all_exit"), "compat_exit": ev.get("compat_exit")}
-    profile = ev.get("acceptance_profile")
-    if profile == "gov_tooling" or "gov_exit" in ev:
+    # P1-06：载体由 profile 决定，不看「键是否存在」（真实产物里 gov_exit 键恒在，
+    # 非 gov 载体为 None，按键存在判定会误杀）
+    if (profile or ev.get("acceptance_profile")) == "gov_tooling":
         exits["gov_exit"] = ev.get("gov_exit")
     ok = all(v == 0 for v in exits.values())
     if ev.get("content_changed_during_run"):
@@ -1971,7 +1974,7 @@ def _evidence_ok(ev):
 
 
 def evaluate_delivery(entry, contract, rec, ev, review, tx_doc, l_a, git_facts, children=None,
-                      dirty=False, remote_receipt=None):
+                      dirty=False, remote_receipt=None, digest_now=None):
     """D1–D9 + P1/P2 求值（纯函数）。三分支按 GI-04 §7.2（新协议）与 §7.3（过渡期/历史）求值。"""
     entry = entry or {}
     basis = delivery_protocol_basis(entry, tx_doc)
@@ -1982,6 +1985,8 @@ def evaluate_delivery(entry, contract, rec, ev, review, tx_doc, l_a, git_facts, 
     commit = facts.get("commit")
     g_exists = bool(commit) and bool(facts.get("exists")) and bool(facts.get("is_ancestor"))
     rec_ok = bool(rec)
+    profile = ((contract or {}).get("acceptance_profile")
+               or entry.get("acceptance_profile") or (rec or {}).get("acceptance_profile"))
 
     out = {"feature": entry.get("id"), "protocol_basis": basis, "predicates": {},
            "missing": [], "basis_flags": {"authorization": "frozen" if basis != "unknown" else "observed"}}
@@ -2031,15 +2036,18 @@ def evaluate_delivery(entry, contract, rec, ev, review, tx_doc, l_a, git_facts, 
         want = (contract or {}).get("contract_version") or (rec or {}).get("contract_version")
         got = cand.get("contract_version") or (rec or {}).get("contract")
         put("D3", _pred(bool(want) and want == got, "候选合同 %r vs 交付合同 %r" % (got, want)))
-        ev_ok, why4 = _evidence_ok(ev)
+        ev_ok, why4 = _evidence_ok(ev, profile)
         bound = bool(cand.get("commit")) and cand.get("commit") == (rec or {}).get("candidate_commit")
-        # P1-02：内容摘要必须两侧都存在且相等；缺失一律不成立（此前缺失被当成「成立」）
-        rec_digest = (rec or {}).get("candidate_content_digest")
-        cand_digest = cand.get("content_digest")
-        digest_ok = bool(rec_digest) and bool(cand_digest) and rec_digest == cand_digest
+        # P1-02/P1-06：摘要必须存在并与「现在的仓库内容摘要」重算一致。
+        # 生产端真正写出的是 evidence 顶层 candidate_content_digest
+        # （candidate.content_digest 从不产出），故以它为绑定并在验收时现场重算。
+        want_digest = (ev or {}).get("candidate_content_digest")
+        now_digest = content_digest() if digest_now is None else digest_now
+        digest_ok = bool(want_digest) and want_digest == now_digest
         put("D4", _pred(ev_ok and bound and digest_ok,
-                        "%s；候选绑定=%r（%r vs %r）"
-                        % (why4, bound, cand.get("commit"), (rec or {}).get("candidate_commit"))))
+                        "%s；候选绑定=%r（%r vs %r）；内容摘要一致=%r"
+                        % (why4, bound, cand.get("commit"), (rec or {}).get("candidate_commit"),
+                           digest_ok)))
         put("D5", _pred(_independent(review, entry),
                         "verdict=%r reviewed_by=%r implemented_by=%r"
                         % ((review or {}).get("verdict"), (review or {}).get("reviewed_by"),

@@ -640,6 +640,14 @@ def cmd_scope(repo, args, report):
     report["allowed_paths"] = auth.get("allowed_paths") or []
 
     if state == "frozen":
+        # P1-05/P1-08：授权面与基线必须锚在冻结数据（合同 + feature-list）上，
+        # 不能由 auth 自证；不一致即拒绝，不给 scope 留自我扩权通道。
+        anchor = auth_scope_problems(repo, fid, auth)
+        if anchor:
+            report["verdict"] = "fail"
+            report["reasons"].extend(anchor)
+            return 8
+
         digest_parts = []
         for rel in auth.get("spec_files") or []:
             full = os.path.join(repo, rel)
@@ -1178,6 +1186,28 @@ def schema_guard(repo, fid):
     return problems
 
 
+def feature_entry(repo, fid):
+    """返回 docs/feature-list.json 中该 Feature 的条目（缺失返回 {}）。"""
+    doc = load_json(os.path.join(repo, "docs", "feature-list.json")) or {}
+    for f in (doc.get("features") or []):
+        if isinstance(f, dict) and f.get("id") == fid:
+            return f
+    return {}
+
+
+def accepted_in_history(repo, fid):
+    """该 Feature 是否在 accept-history 中有真实验收记录（不是只看 status 字段）。
+
+    P1-05 硬化：把 status 改成 done 就能豁免授权面等式校验，是新的自我扩权通道，
+    因此豁免必须由「有验收记录」背书。
+    """
+    doc = load_json(os.path.join(repo, "docs", "evidence", "accept-history.json")) or {}
+    for rev in (doc.get("revisions") or []):
+        if isinstance(rev, dict) and rev.get("feature") == fid:
+            return True
+    return False
+
+
 def auth_scope_problems(repo, fid, auth):
     """授权面（<FID>-auth.json 的 allowed_paths）必须与合同声明逐条一致。
 
@@ -1196,15 +1226,37 @@ def auth_scope_problems(repo, fid, auth):
             contract = json.load(fh)
     except ValueError:
         return problems  # 同上
+    entry = feature_entry(repo, fid)
+    # P1-05：base_commit 也是授权来源（字段级检查的基线），不能由 auth 自证
+    frozen_base = entry.get("base_commit")
+    if frozen_base and auth.get("base_commit") != frozen_base:
+        problems.append("SCHEMA_INVALID：授权 base_commit %r 与 feature-list 冻结值 %r 不一致（疑似自我扩权）"
+                        % (auth.get("base_commit"), frozen_base))
+    # P1-05：spec_files 不覆盖合同 → 无法证明合同未被改（spec_digest 会被一起伪造）
+    spec_rel = "docs/features/%s.json" % fid
+    if spec_rel not in (auth.get("spec_files") or []):
+        problems.append("SCHEMA_INVALID：授权 spec_files 未覆盖合同 %s（合同完整性不可证）" % spec_rel)
+
     want = contract.get("allowed_paths")
     got = auth.get("allowed_paths")
-    if want is None:
+    # P1-08：新协议（有 frozen_baseline）必须由合同声明非空授权面，
+    # 否则 P-5 会退化到可写的 auth，形成自我扩权通道。
+    # 仅对「仍在开工中」的新协议 Feature 施加等式校验：已验收历史的门槛不得被改写
+    # （F064 等 done 条目 auth 面历史性地宽于合同，保持原样）。
+    done_hist = (entry.get("status") in ("done", "obsolete_done")
+                 and accepted_in_history(repo, fid))
+    if entry.get("frozen_baseline") is not None and not done_hist:
+        if not isinstance(want, list) or not want:
+            problems.append("SCHEMA_INVALID：新协议合同必须声明非空 allowed_paths（%s）" % spec_rel)
+        elif not isinstance(got, list) or sorted(got) != sorted(want):
+            problems.append("SCHEMA_INVALID：授权面 allowed_paths 与合同不一致（疑似自我扩权；多出 %r，缺少 %r）"
+                            % (sorted(set(got or []) - set(want)), sorted(set(want) - set(got or []))))
         return problems
-    if not isinstance(got, list) or [x for x in got] != [x for x in want]:
-        extra = sorted(set(got or []) - set(want or []))
-        lack = sorted(set(want or []) - set(got or []))
-        problems.append("SCHEMA_INVALID：授权面 allowed_paths 与合同不一致（疑似自我扩权；多出 %r，缺少 %r）"
-                        % (extra, lack))
+    # 历史/过渡期 Feature：已 done 的保持既有行为（F064 等，不能改写历史门槛）；
+    # 仍未完成的仍禁止「auth 给出合同没有的路径」（超集=扩权）。
+    if (not done_hist and isinstance(got, list) and set(got) - set(want or [])):
+        problems.append("SCHEMA_INVALID：授权面 allowed_paths 超出合同（疑似自我扩权；多出 %r）"
+                        % sorted(set(got) - set(want or [])))
     return problems
 
 

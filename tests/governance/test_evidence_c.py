@@ -1497,8 +1497,9 @@ class DeliveryStatusTest(unittest.TestCase):
         base = {"schema": "gmgf.evidence/1", "gate_exit": 0, "import_exit": 0,
                 "all_exit": 0, "compat_exit": 0, "run_id": "bl04-r1",
                 "policy_version": "G-001B/1", "task_auth": {"feature": "F900"},
-                "candidate": {"commit": "a" * 40, "contract_version": "PLAN-1.1",
-                              "content_digest": "d" * 64}}
+                # 真实 produce 把内容摘要写在顶层（P1-06）
+                "candidate_content_digest": "d" * 64,
+                "candidate": {"commit": "a" * 40, "contract_version": "PLAN-1.1"}}
         base.update(kw)
         return base
 
@@ -1527,6 +1528,10 @@ class DeliveryStatusTest(unittest.TestCase):
                             "delivery_commit": "a" * 40},
                     l_a=None, git_facts=self.facts(), children=None, dirty=False)
         args.update(kw)
+        if "digest_now" not in kw:
+            # 默认把「现场内容摘要」钉成证据里的 candidate_content_digest（内容未变）；
+            # 需要制造「produce 之后内容被改」时要显式覆盖 digest_now。
+            args["digest_now"] = (args.get("ev") or {}).get("candidate_content_digest")
         return _ge().evaluate_delivery(**args)
 
     def test_all_predicates_true_is_confirmed(self):
@@ -1563,17 +1568,13 @@ class DeliveryStatusTest(unittest.TestCase):
         r = self.evaluate(ev=self.evidence(content_changed_during_run=True))
         self.assertIs(r["predicates"]["D4"]["value"], False)
 
-    def test_d4_missing_candidate_content_digest_is_false(self):
-        """P1-02：证据缺内容摘要时必须不成立（此前缺失被当成成立）。"""
+    def test_d4_missing_evidence_digest_is_false(self):
+        """P1-02/P1-06：证据缺顶层内容摘要时必须不成立（此前缺失被当成成立）。"""
         ev = self.evidence()
-        ev["candidate"] = {"commit": "a" * 40, "contract_version": "PLAN-1.1"}
+        ev.pop("candidate_content_digest", None)
         r = self.evaluate(ev=ev)
         self.assertIs(r["predicates"]["D4"]["value"], False)
         self.assertFalse(r["confirmed"])
-
-    def test_d4_missing_record_content_digest_is_false(self):
-        r = self.evaluate(rec=self.rec(candidate_content_digest=None))
-        self.assertIs(r["predicates"]["D4"]["value"], False)
 
     def test_d4_gov_exit_nonzero_breaks_d4(self):
         """P1-03：gov 载体门槛失败不得算出成立。"""
@@ -1583,6 +1584,19 @@ class DeliveryStatusTest(unittest.TestCase):
     def test_d4_gov_profile_requires_gov_exit_key(self):
         r = self.evaluate(ev=self.evidence(acceptance_profile="gov_tooling"))
         self.assertIs(r["predicates"]["D4"]["value"], False)
+
+    def test_d4_content_changed_after_produce_is_false(self):
+        """P1-06：验收时现场内容摘要必须与 produce 时一致。"""
+        r = self.evaluate(ev=self.evidence(candidate_content_digest="d" * 64),
+                          digest_now="e" * 64)
+        self.assertIs(r["predicates"]["D4"]["value"], False)
+
+    def test_d4_digest_binding_uses_evidence_top_level_key(self):
+        """P1-06：真实产物把摘要写在 evidence 顶层，candidate 里没有该键。"""
+        ev = self.evidence(candidate_content_digest="d" * 64)
+        ev["candidate"].pop("content_digest", None)
+        r = self.evaluate(ev=ev, digest_now="d" * 64)
+        self.assertIs(r["predicates"]["D4"]["value"], True, r)
 
     def test_d5_false_tokens_are_not_independent(self):
         """P1-04：'false'/'no'/'self'/'0'/False 都不是独立。"""

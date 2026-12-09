@@ -8,6 +8,7 @@
 """
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -57,6 +58,7 @@ AUTH = {
     "feature": "F001",
     "base_commit": "",
     "allowed_paths": ALLOWED,
+    "spec_files": ["docs/features/F001.json"],
     "rule_version": "G-001A/2",
 }
 
@@ -321,6 +323,70 @@ class FieldRuleTest(unittest.TestCase):
         rc, out = self.f.check()
         self.assertEqual(rc, 3, out)
         self.assertIn("被删除", out)
+
+
+class AuthAnchorTest(unittest.TestCase):
+    """P1-05 / P1-08：授权面与基线必须锚在冻结数据上，不能由 auth 自证。"""
+
+    def setUp(self):
+        import importlib.util
+        import tempfile
+        self.tmp = tempfile.mkdtemp(prefix="gmgf-authanchor-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        os.makedirs(os.path.join(self.tmp, "docs", "features"))
+        self.write("docs/features/F001.json", {"id": "F001", "allowed_paths": ["tools/**"]})
+        self.write("docs/feature-list.json", {"features": [{
+            "id": "F001", "status": "in_progress", "base_commit": "a" * 40,
+            "frozen_baseline": {"gov": 1}}]})
+        mod_path = str(CHECKER)
+        spec = importlib.util.spec_from_file_location("cg_for_authanchor", str(mod_path))
+        self.cg = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.cg)
+
+    def write(self, rel, obj):
+        full = os.path.join(self.tmp, rel)
+        os.makedirs(os.path.dirname(full), exist_ok=True)
+        with open(full, "w", encoding="utf-8") as fh:
+            json.dump(obj, fh, ensure_ascii=False)
+
+    def auth(self, **kw):
+        base = {"feature": "F001", "base_commit": "a" * 40,
+                "allowed_paths": ["tools/**"], "spec_files": ["docs/features/F001.json"]}
+        base.update(kw)
+        return base
+
+    def test_base_commit_mismatch_rejected(self):
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(base_commit="b" * 40))
+        self.assertTrue(any("base_commit" in p for p in probs), probs)
+
+    def test_spec_files_without_contract_rejected(self):
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(spec_files=["docs/policy.md"]))
+        self.assertTrue(any("spec_files" in p for p in probs), probs)
+
+    def test_new_protocol_contract_requires_allowed_paths(self):
+        self.write("docs/features/F001.json", {"id": "F001"})
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth())
+        self.assertTrue(any("必须声明非空 allowed_paths" in p for p in probs), probs)
+
+    def test_allowed_paths_mismatch_rejected_while_open(self):
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
+        self.assertTrue(any("与合同不一致" in p for p in probs), probs)
+
+    def test_done_feature_with_accept_record_keeps_historical_scope(self):
+        self.write("docs/feature-list.json", {"features": [{
+            "id": "F001", "status": "done", "base_commit": "a" * 40,
+            "frozen_baseline": {"gov": 1}}]})
+        self.write("docs/evidence/accept-history.json", {"revisions": [{"feature": "F001"}]})
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
+        self.assertEqual(probs, [])
+
+    def test_done_status_without_accept_record_is_not_exempt(self):
+        """把 status 改成 done 不能豁免授权面校验（必须真有验收记录）。"""
+        self.write("docs/feature-list.json", {"features": [{
+            "id": "F001", "status": "done", "base_commit": "a" * 40,
+            "frozen_baseline": {"gov": 1}}]})
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
+        self.assertTrue(any("与合同不一致" in p for p in probs), probs)
 
 
 class ScenarioCoverageTest(unittest.TestCase):
