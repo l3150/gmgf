@@ -43,6 +43,8 @@ RULE_VERSION = "G-001A/2"
 
 MANIFEST_REL = "tools/governance/guard_manifest.json"
 TRUSTED_REL = "tools/governance/trusted.json"
+# G-11 / F066：封印时确认的验收锚快照（历史 Feature 的 frozen_baseline / base_commit）
+ACCEPTED_ANCHORS_REL = "tools/governance/accepted-anchors.json"
 AUTH_DIR = "docs/evidence/guard"
 BASELINE_LOG = "docs/evidence/guard/baseline-log.jsonl"
 CHECKER_REL = "tools/governance/check_guard.py"
@@ -1385,6 +1387,34 @@ def _anchor_weakened(old_val, new_val):
     return None
 
 
+def _accepted_anchors(repo, problems):
+    """读取验收锚快照。返回 None 表示停检（fail-closed），否则返回 {fid: anchor}。
+
+    正式仓（存在 guard_manifest.json）要求快照必须存在且结构合法，缺失/损坏一律
+    SCHEMA_INVALID；测试夹具仓没有 guard_manifest.json，按空快照处理，行为与修复前一致。
+    """
+    path = os.path.join(repo, ACCEPTED_ANCHORS_REL)
+    doc = load_json(path)
+    anchors = doc.get("anchors") if isinstance(doc, dict) else None
+    if isinstance(anchors, dict):
+        return anchors
+    if os.path.exists(os.path.join(repo, MANIFEST_REL)):
+        problems.append("SCHEMA_INVALID：%s 缺失或结构非法（fail-closed）" % ACCEPTED_ANCHORS_REL)
+        return None
+    return {}
+
+
+def _anchor_snapshot_problems(fid, snap, entry, problems):
+    """历史 Feature 与封印快照逐字段比对：基线只许抬高，基点不得偏离。"""
+    weakened = _anchor_weakened(snap.get("frozen_baseline"), entry.get("frozen_baseline"))
+    if weakened:
+        problems.append("SCHEMA_INVALID：%s 的冻结基线低于验收快照（%s）" % (fid, weakened))
+    if snap.get("base_commit") != entry.get("base_commit"):
+        problems.append("SCHEMA_INVALID：%s 的 base_commit 偏离验收快照（%s→%s）"
+                        % (fid, str(snap.get("base_commit"))[:12],
+                           str(entry.get("base_commit"))[:12]))
+
+
 def frozen_anchor_problems(repo, fid, entry):
     """P1-05/P1-10：冻结数据一经引入即不可改——除非改动带着授权记录一起刷新。"""
     problems = []
@@ -1396,8 +1426,14 @@ def frozen_anchor_problems(repo, fid, entry):
             problems.append("SCHEMA_INVALID：%s 的 feature-list 条目缺失，而历史中存在冻结记录"
                             "（冻结锚点不可通过删除条目摘除）" % fid)
         return problems
-    if (entry.get("status") in ("done", "obsolete_done")
-            and accepted_in_history(repo, fid)):
+    # G-11 / F066：验收记录不再等于免检。历史 Feature 以封印快照为锚（只许抬高），
+    # 不在快照中的 Feature（含 F066 之后新增并验收者）落回下方「冻结引入提交」比对，
+    # 保证任何 Feature 在 done 之后都仍有一根可复算的锚，不存在「无锚即豁免」的第三种状态。
+    snap = _accepted_anchors(repo, problems)
+    if snap is None:
+        return problems
+    if fid in snap:
+        _anchor_snapshot_problems(fid, snap.get(fid) or {}, entry, problems)
         return problems
     commit = freeze_intro_commit(repo, fid)
     if not commit:

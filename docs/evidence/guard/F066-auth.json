@@ -1,0 +1,19 @@
+{
+  "allowed_paths": [
+    "tools/governance/check_guard.py",
+    "tools/governance/accepted-anchors.json",
+    "tests/governance/test_g11_anchors.py",
+    "docs/features/F066.json"
+  ],
+  "base_commit": "8bc9e24dfdceeda4a6eac44ce438d2d3344848f0",
+  "feature": "F066",
+  "frozen_at": "2026-12-09T16:24:01Z",
+  "frozen_by": "GMGF-Project-Owner / F066 / 2026-12-09",
+  "guard_manifest_sha256": "3d505379c7559ae56ab7aa7aee38c41da785077aa24e4adb631c00404257bc68",
+  "rule_version": "G-001A/2",
+  "schema": "gmgf.task-authorization/1",
+  "spec_digest": "34da89b5ae570fc8142d1df901840aa552a7188ee32654d68c0b0ed76c29158e",
+  "spec_files": [
+    "docs/features/F066.json"
+  ]
+}
