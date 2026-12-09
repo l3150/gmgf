@@ -1193,29 +1193,60 @@ def _git_out(repo, *args):
     return (p.returncode, p.stdout)
 
 
-def introduced_commit(repo, rel, needle):
-    """返回该文件中首次引入 needle 的提交（--reverse 取最早一条）。"""
-    rc, out = _git_out(repo, "log", "--format=%H", "--reverse", "-S", needle, "--", rel)
-    if rc != 0:
-        return None
-    for line in out.splitlines():
-        if line.strip():
-            return line.strip()
-    return None
+_FREEZE_INTRO_CACHE = {}
+
+
+def _is_shallow(repo):
+    rc, out = _git_out(repo, "rev-parse", "--is-shallow-repository")
+    return rc == 0 and out.strip() == "true"
+
+
+def freeze_intro_commit(repo, fid, rel="docs/feature-list.json"):
+    """定位「该 Feature 首次带着 frozen_baseline/base_commit 出现的提交」。
+
+    不用 `-S` 搜字面量：条目被改名、键被改名、删除后重建都能绕过字面量搜索，
+    改为逐提交扫描 feature-list，找最早一个「id 相同且已冻结」的版本。
+    """
+    key = (os.path.abspath(repo), fid)
+    if key in _FREEZE_INTRO_CACHE:
+        return _FREEZE_INTRO_CACHE[key]
+    rc, out = _git_out(repo, "rev-list", "--reverse", "--max-count=400", "HEAD", "--", rel)
+    found = None
+    if rc == 0:
+        for sha in [l.strip() for l in out.splitlines() if l.strip()]:
+            rc2, blob = _git_out(repo, "show", "%s:%s" % (sha, rel.replace(os.sep, "/")))
+            if rc2 != 0:
+                continue
+            try:
+                doc = json.loads(blob)
+            except ValueError:
+                continue
+            for f in (doc.get("features") or []):
+                if (isinstance(f, dict) and f.get("id") == fid
+                        and (f.get("frozen_baseline") is not None or f.get("base_commit"))):
+                    found = sha
+                    break
+            if found:
+                break
+    _FREEZE_INTRO_CACHE[key] = found
+    return found
 
 
 def frozen_anchor_problems(repo, fid, entry):
-    """P1-10：`frozen_baseline` / `base_commit` 属于冻结数据，不得在下调。
-
-    `FEATURE_ENTRY_STATE_MACHINE` 允许状态机写这些键，field_guard 因此不报；
-    这里改用不可变锚：与「首次引入 frozen_baseline 的提交」里的值比对，任何后续
-    改动（下调验收基线、把 base_commit 前移以隐藏越界改动）都判违规。
-    """
+    """P1-05/P1-10：冻结数据一经引入即不可改（下调基线、前移基点、摘掉锚点）。"""
     problems = []
     if not entry:
         return problems
-    commit = introduced_commit(repo, "docs/feature-list.json", '"frozen_baseline"')
+    # 已验收的历史条目只保留原门槛（PA-001：不得改写历史验收条件），
+    # 且必须是**真有验收记录**的 done，不能靠改 status 逃逸。
+    if (entry.get("status") in ("done", "obsolete_done")
+            and accepted_in_history(repo, fid)):
+        return problems
+    commit = freeze_intro_commit(repo, fid)
     if not commit:
+        # 历史里找不到冻结记录：浅克隆无法判定（部署约束），非浅克隆则视为锚点伪造
+        if entry.get("frozen_baseline") is not None and not _is_shallow(repo):
+            problems.append("SCHEMA_INVALID：无法在历史中定位 %s 的冻结引入提交（锚点来源不可信）" % fid)
         return problems
     rc, out = _git_out(repo, "show", "%s:docs/feature-list.json" % commit)
     if rc != 0:
@@ -1233,6 +1264,9 @@ def frozen_anchor_problems(repo, fid, entry):
         if key in old and old.get(key) != entry.get(key):
             problems.append("SCHEMA_INVALID：%s %s 在冻结引入提交 %s 之后被改动（冻结数据不得下调或前移）"
                             % (label, key, commit[:12]))
+    for key in ("frozen_baseline", "base_commit"):
+        if key in old and key not in entry:
+            problems.append("SCHEMA_INVALID：%s 的 %s 被摘除（冻结锚点不可移除）" % (fid, key))
     return problems
 
 

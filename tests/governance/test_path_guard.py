@@ -422,6 +422,29 @@ class FreezeAnchorTest(unittest.TestCase):
         self.assertNotEqual(rc, 0, out)
         self.assertIn("冻结基线", out)
 
+    def test_done_without_record_does_not_escape_anchor(self):
+        """把 status 改成 done（没有验收记录）不能豁免冻结锚。"""
+        f = Fixture()
+        fl = json.loads((f.root / "docs/feature-list.json").read_text(encoding="utf-8"))
+        fl["features"][0]["status"] = "done"
+        fl["features"][0]["frozen_baseline"]["gov"] = 0
+        f.write("docs/feature-list.json", json.dumps(fl, ensure_ascii=False, indent=2) + "\n")
+        rc, out = f.check()
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("冻结基线", out)
+
+    def test_id_rename_does_not_reset_anchor(self):
+        """把 F001 改名成 F999 再新建一个不带冻结记录的 F001，不能借此清掉锚。"""
+        f = Fixture()
+        fl = json.loads((f.root / "docs/feature-list.json").read_text(encoding="utf-8"))
+        fl["features"][0]["id"] = "F999"
+        fl["features"].append({"id": "F001", "title": "renamed", "status": "in_progress",
+                               "spec_files": ["docs/features/F001.json"], "depends_on": []})
+        f.write("docs/feature-list.json", json.dumps(fl, ensure_ascii=False, indent=2) + "\n")
+        rc, out = f.check()
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("冻结", out)
+
     def test_base_commit_moved_detected(self):
         f = Fixture()
         fl = json.loads((f.root / "docs/feature-list.json").read_text(encoding="utf-8"))
