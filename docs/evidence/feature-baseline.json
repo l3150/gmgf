@@ -1,11 +1,11 @@
 {
   "acceptance_profile": "gov_tooling",
   "all": 4301,
-  "at": "2026-12-09T13:42:18Z",
+  "at": "2026-12-09T20:02:56Z",
   "compat": 10,
-  "feature": "F065",
-  "gov": 259,
-  "gov_asserts": 1135,
-  "gov_ids_sha256": "5e4044aafaf07857870195ca357838f0cc2014f9d46f226277b423c3f7e24a4b",
-  "tx_id": "tx-F065-0c10ff4de3cc"
+  "feature": "F066",
+  "gov": 283,
+  "gov_asserts": 1205,
+  "gov_ids_sha256": "ea20c08cc8a1f192df87e321bcf4532ea7c365d5c2f84a036cfc65bb3ed7a906",
+  "tx_id": "tx-F066-3460fa8b1fe0"
 }
