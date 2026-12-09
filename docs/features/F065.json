@@ -13,12 +13,33 @@
     "B-L07",
     "B-L08"
   ],
-  "scenarios": [],
+  "scenarios": [
+    "CT-01",
+    "CT-08",
+    "CT-11",
+    "CT-13",
+    "CT-14",
+    "CT-16",
+    "CT-18",
+    "CT-22",
+    "CT-23",
+    "CT-24",
+    "CT-31",
+    "NT-12",
+    "NT-22",
+    "NT-23",
+    "NT-27",
+    "NT-28",
+    "NT-33",
+    "GT-19"
+  ],
   "allowed_paths": [
     "tools/governance/check_guard.py",
     "tools/governance/gate_evidence.py",
     "tests/governance/test_guard_a.py",
-    "tests/governance/test_path_guard.py"
+    "tests/governance/test_path_guard.py",
+    "docs/features/F065.json",
+    "tests/governance/test_evidence_c.py"
   ],
   "acceptance_criteria": [
     "B-L05: 路径检查四项（暂存区/候选树/已跟踪/待推送）+ 字段级/内容级白名单，误拒/漏放均有测试",
@@ -27,5 +48,6 @@
     "B-L08: 包级独立验收记录（仓库外文档），明写 fixture ≠ C 真实集成"
   ],
   "notes": "B-L08 的允许写入在仓库外（验收记录）；仓库内允许写入以上四条。",
-  "priority": "high"
+  "priority": "high",
+  "acceptance_profile": "gov_tooling"
 }
