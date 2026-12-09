@@ -37,7 +37,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-09T17:24:32Z",
+  "generated_at": "2026-12-09T19:12:02Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -170,7 +170,7 @@
       "files": 7,
       "kind": "tree",
       "path": "tools/governance",
-      "sha256": "b5f581bb2a0d4fc59f551f4a70d1af2decdd9c103dad7824ab2d8f731bbbb7bf"
+      "sha256": "d1698265c38d7890212f5b333f9ab98f6959d8a7ea7cb5b7384ff5666fa6b701"
     },
     {
       "arms": {
@@ -357,14 +357,14 @@
   ],
   "repo": {
     "branch": "main",
-    "head": "7dcfc82d9bf288aec3e29bdfac7c017119844101",
+    "head": "0a1612bbf18849d695de2e2be1b2a3b36f7bdcef",
     "remote": "https://github.com/l3150/gmgf.git"
   },
   "rule_version": "G-001A/2",
   "schema": "gmgf.guard-manifest/1",
   "self": {
     "path": "tools/governance/check_guard.py",
-    "sha256": "4ba2d41bbf8bdef931de5b734203b2e812b996f1e0259fe8b256830703000ff5"
+    "sha256": "e856a18a7ca3e7275fb616de0c1d75320c7e97e27183e82e128c89fdbb89135c"
   },
   "task_specs": {
     "class": "TASK_FROZEN",
