@@ -32,6 +32,7 @@ import posixpath
 import re
 import socket
 import subprocess
+import tempfile
 import sys
 import datetime
 
@@ -665,7 +666,7 @@ def cmd_scope(repo, args, report):
     else:
         report["warnings"].append("使用实时 Feature JSON 作为授权依据（未冻结），结果不作为验收证据")
 
-    changes, ignored = collect_changes(repo, auth["base_commit"])
+    changes, ignored = collect_changes(repo, audit_base(repo, fid, feature_entry(repo, fid)))
     report["changes"] = len(changes)
 
     allowed_patterns = auth["allowed_paths"]
@@ -1199,6 +1200,15 @@ def _git_out(repo, *args):
 # P1-R6-01：`git replace` 能覆盖任意提交对象，`run()`（git diff）同样会被骗。
 # 进程级关掉覆盖层，所有 git 调用（含子进程）一并生效。
 os.environ["GIT_NO_REPLACE_OBJECTS"] = "1"
+# R7-03：`git replace` 之外，`.git/info/grafts` 也能伪造祖先关系（让非后继基点通过）。
+# 指向一个空文件 → git 不再读取任何 graft。
+_GRAFT_SINK = os.path.join(tempfile.gettempdir(), "gmgf-empty-grafts-%d" % os.getpid())
+try:
+    with open(_GRAFT_SINK, "w") as _fh:
+        _fh.write("")
+    os.environ["GIT_GRAFT_FILE"] = _GRAFT_SINK
+except OSError:
+    pass
 
 
 _FREEZE_INTRO_CACHE = {}
@@ -1309,33 +1319,69 @@ def freeze_value_authorized(repo, fid, entry, key):
     return ok
 
 
+def audit_base(repo, fid, entry):
+    """审计窗口起点（R7-01）：取冻结引入提交里的 base_commit，而不是可写现值。
+
+    base..HEAD 是 P-5、字段级与内容扫描的唯一输入；让这个起点跟着可写字段前移，
+    等于允许把越界内容移出窗口。引入提交里的值一经写入即随历史固定。
+    """
+    commit = freeze_intro_commit(repo, fid)
+    if commit:
+        rc, out = _git_out(repo, "show", "%s:docs/feature-list.json" % commit)
+        if rc == 0:
+            try:
+                old = _entry_in_doc(json.loads(out), fid)
+            except ValueError:
+                old = {}
+            if re.match(r"^[0-9a-f]{40}$", str(old.get("base_commit") or "")):
+                return old["base_commit"]
+    return (entry or {}).get("base_commit")
+
+
+def _same_json(a, b):
+    """类型严格的相等：`True` 和 `1` 在 Python 里相等，但在冻结数据里是两回事。"""
+    try:
+        return json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)
+    except (TypeError, ValueError):
+        return False
+
+
 def _anchor_weakened(old_val, new_val):
-    """冻结阈值只许抬高：任何下调/删要求都是削弱，授权记录也救不回来。"""
-    if isinstance(old_val, dict) and isinstance(new_val, dict):
+    """冻结数据只许抬高：任何类型改写、字段删除、清单缺项、数值下调都是削弱。"""
+    if isinstance(old_val, dict):
+        if not isinstance(new_val, dict):
+            return "冻结结构被改成非结构（%r）" % (new_val,)
         for k, v in old_val.items():
-            nv = new_val.get(k)
-            if isinstance(v, bool) or isinstance(nv, bool):
-                continue
-            if isinstance(v, list) and not isinstance(nv, list):
-                return "冻结清单 %s 被改成非清单" % k
-            if isinstance(v, dict) and not isinstance(nv, dict):
-                return "冻结结构 %s 被改成非结构" % k
-            if isinstance(v, (int, float)) and not isinstance(nv, (int, float)):
+            if k not in new_val:
                 return "冻结字段 %s 被删除" % k
-            if isinstance(v, (int, float)) and isinstance(nv, (int, float)) and nv < v:
-                return "冻结阈值 %s 下调 %s→%s" % (k, v, nv)
-            if isinstance(v, str) or isinstance(nv, str):
-                if v != nv:
-                    return "冻结字段 %s 被改写 %s→%s" % (k, v, nv)
-                continue
-            if isinstance(v, list) and isinstance(nv, list):
-                missing = [x for x in v if x not in nv]
-                if missing:
-                    return "冻结清单 %s 少 %d 项（例：%s）" % (k, len(missing), str(missing[0])[:24])
-            if isinstance(v, dict):
-                sub = _anchor_weakened(v, nv)
-                if sub:
-                    return sub
+            sub = _anchor_weakened(v, new_val[k])
+            if sub:
+                return sub
+        return None
+    if isinstance(old_val, bool) or isinstance(new_val, bool):
+        # 168 -> true 会被 int() 读成 1，等于把门槛降到 1
+        if isinstance(new_val, bool) != isinstance(old_val, bool):
+            return "布尔与数值混淆 %r→%r" % (old_val, new_val)
+        return None
+    if isinstance(old_val, (int, float)):
+        if not isinstance(new_val, (int, float)):
+            return "冻结数值 %r 被改成 %r" % (old_val, new_val)
+        if new_val < old_val:
+            return "冻结阈值下调 %s→%s" % (old_val, new_val)
+        return None
+    if isinstance(old_val, str):
+        if not isinstance(new_val, str):
+            return "冻结字段被改成非字符串 %r" % (new_val,)
+        if new_val != old_val:
+            return "冻结字段 %r 被改写为 %r" % (old_val, new_val)
+        return None
+    if isinstance(old_val, list):
+        if not isinstance(new_val, list):
+            return "冻结清单被改成非清单"
+        missing = [x for x in old_val if x not in new_val]
+        if missing:
+            return "冻结清单少 %d 项（例：%s）" % (len(missing), str(missing[0])[:24])
+        return None
     return None
 
 
@@ -1376,10 +1422,17 @@ def frozen_anchor_problems(repo, fid, entry):
         if key not in entry:
             problems.append("SCHEMA_INVALID：%s 的 %s 被摘除（冻结锚点不可移除）" % (fid, key))
             continue
-        if old.get(key) == entry.get(key):
+        if _same_json(old.get(key), entry.get(key)):
             continue
-        # 只许抬高：下调阈值/删要求一律拒绝，改授权记录也不能豁免
-        weaken = _anchor_weakened(old.get(key), entry.get(key))
+        # 只许抬高：下调阈值/删要求/改类型一律拒绝，改授权记录也不能豁免。
+        # base_commit 是字符串，它的合法变化由下面的 40hex/祖先/同步 规则单独判定。
+        weaken = None
+        if key == "frozen_baseline":
+            weaken = _anchor_weakened(old.get(key), entry.get(key))
+            if not weaken and isinstance(old.get(key), dict):
+                o_ret, n_ret = old[key].get("gov_retired"), entry[key].get("gov_retired")
+                if isinstance(o_ret, list) and o_ret != n_ret:
+                    weaken = "gov_retired 变化（新增即授权删除测试）"
         if weaken:
             problems.append("SCHEMA_INVALID：%s %s在冻结引入提交 %s 之后被削弱（%s）"
                             % (fid, label, commit[:12], weaken))
@@ -1389,10 +1442,18 @@ def frozen_anchor_problems(repo, fid, entry):
                             "且没有与授权记录同步刷新" % (label, key, commit[:12]))
             continue
         if key == "base_commit":
-            rc2, _ = _git_out(repo, "merge-base", "--is-ancestor", str(old[key]), str(entry[key]))
-            if rc2 != 0:
-                problems.append("SCHEMA_INVALID：%s 冻结基点前移到了非后继提交 %s"
-                                % (fid, str(entry[key])[:12]))
+            cur = str(entry.get(key) or "")
+            if not re.match(r"^[0-9a-f]{40}$", cur):
+                problems.append("SCHEMA_INVALID：%s 的 base_commit %r 不是 40 位提交哈希"
+                                % (fid, cur))
+                continue
+            for ref, label in ((str(old[key]), "旧基点"), (cur, "当前基点")):
+                rc2, _ = _git_out(repo, "merge-base", "--is-ancestor", ref, "HEAD")
+                if rc2 != 0:
+                    problems.append("SCHEMA_INVALID：%s 的%s %s 不在 HEAD 历史中"
+                                    "（审计窗口可被前移或侧分支基点缩短，R7-01）"
+                                    % (fid, label, ref[:12]))
+                    break
     return problems
 
 
@@ -1533,7 +1594,7 @@ def cmd_check_paths(repo, args, report):
                 report["reasons"].append("任务授权未冻结：缺少 %s/%s-auth.json" % (AUTH_DIR, fid))
                 return 8
         allowed = (auth or {}).get("allowed_paths") or []
-        base = args.base or (auth or {}).get("base_commit")
+        base = args.base or audit_base(repo, fid, feature_entry(repo, fid))
         candidate = args.candidate or "HEAD"
         man = load_json(os.path.join(repo, MANIFEST_REL)) or {}
         controlled = controlled_patterns(man)

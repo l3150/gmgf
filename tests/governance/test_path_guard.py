@@ -440,6 +440,43 @@ class FreezeAnchorTest(unittest.TestCase):
         self.assertNotEqual(rc, 0, out)
         self.assertIn("冻结基线", out)
 
+    def _refreeze(self, f, mutate, touch_auth=True):
+        fl = json.loads((f.root / "docs/feature-list.json").read_text(encoding="utf-8"))
+        mutate(fl["features"][0])
+        f.write("docs/feature-list.json", json.dumps(fl, ensure_ascii=False, indent=2) + "\n")
+        if touch_auth:
+            auth = json.loads((f.root / "docs/evidence/guard/F001-auth.json").read_text(encoding="utf-8"))
+            auth["frozen_at"] = "2026-12-09T00:00:00Z"
+            auth["base_commit"] = fl["features"][0].get("base_commit", auth.get("base_commit"))
+            f.write("docs/evidence/guard/F001-auth.json",
+                    json.dumps(auth, ensure_ascii=False, indent=2) + "\n")
+        f.commit("refreeze")
+        return f.check()
+
+    def test_frozen_baseline_replaced_by_null_rejected(self):
+        """R7-02：整块冻结数据被换成 null（不是 dict）也是削弱。"""
+        f = Fixture()
+        rc, out = self._refreeze(f, lambda e: e.update({"frozen_baseline": None}))
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("非结构", out)
+
+    def test_bool_floor_rejected(self):
+        """R7-02：gov 168→true（int(True)=1）也是削弱。"""
+        f = Fixture()
+        rc, out = self._refreeze(
+            f, lambda e: e.update({"frozen_baseline": dict(e["frozen_baseline"], gov=True)}))
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("布尔", out)
+
+    def test_advancing_base_cannot_hide_out_of_scope_commit(self):
+        """R7-01：把 base_commit 前移到越界提交，审计窗口不能跟着缩小。"""
+        f = Fixture()
+        f.write("README.md", "越界\n")
+        f.commit("oob")
+        bad = f.git("rev-parse", "HEAD").strip()
+        rc, out = self._refreeze(f, lambda e: e.update({"base_commit": bad}))
+        self.assertNotEqual(rc, 0, out)
+
     def test_authorized_refreeze_in_one_commit_passes(self):
         """P1-R6-02/03/04：授权重封印（feature-list 与授权记录同一提交刷新）必须放行。"""
         f = Fixture()
