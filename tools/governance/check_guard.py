@@ -1309,6 +1309,36 @@ def freeze_value_authorized(repo, fid, entry, key):
     return ok
 
 
+def _anchor_weakened(old_val, new_val):
+    """冻结阈值只许抬高：任何下调/删要求都是削弱，授权记录也救不回来。"""
+    if isinstance(old_val, dict) and isinstance(new_val, dict):
+        for k, v in old_val.items():
+            nv = new_val.get(k)
+            if isinstance(v, bool) or isinstance(nv, bool):
+                continue
+            if isinstance(v, list) and not isinstance(nv, list):
+                return "冻结清单 %s 被改成非清单" % k
+            if isinstance(v, dict) and not isinstance(nv, dict):
+                return "冻结结构 %s 被改成非结构" % k
+            if isinstance(v, (int, float)) and not isinstance(nv, (int, float)):
+                return "冻结字段 %s 被删除" % k
+            if isinstance(v, (int, float)) and isinstance(nv, (int, float)) and nv < v:
+                return "冻结阈值 %s 下调 %s→%s" % (k, v, nv)
+            if isinstance(v, str) or isinstance(nv, str):
+                if v != nv:
+                    return "冻结字段 %s 被改写 %s→%s" % (k, v, nv)
+                continue
+            if isinstance(v, list) and isinstance(nv, list):
+                missing = [x for x in v if x not in nv]
+                if missing:
+                    return "冻结清单 %s 少 %d 项（例：%s）" % (k, len(missing), str(missing[0])[:24])
+            if isinstance(v, dict):
+                sub = _anchor_weakened(v, nv)
+                if sub:
+                    return sub
+    return None
+
+
 def frozen_anchor_problems(repo, fid, entry):
     """P1-05/P1-10：冻结数据一经引入即不可改——除非改动带着授权记录一起刷新。"""
     problems = []
@@ -1348,10 +1378,21 @@ def frozen_anchor_problems(repo, fid, entry):
             continue
         if old.get(key) == entry.get(key):
             continue
-        if freeze_value_authorized(repo, fid, entry, key):
+        # 只许抬高：下调阈值/删要求一律拒绝，改授权记录也不能豁免
+        weaken = _anchor_weakened(old.get(key), entry.get(key))
+        if weaken:
+            problems.append("SCHEMA_INVALID：%s %s在冻结引入提交 %s 之后被削弱（%s）"
+                            % (fid, label, commit[:12], weaken))
             continue
-        problems.append("SCHEMA_INVALID：%s %s 在冻结引入提交 %s 之后被改动，"
-                        "且没有与授权记录同步刷新" % (label, key, commit[:12]))
+        if not freeze_value_authorized(repo, fid, entry, key):
+            problems.append("SCHEMA_INVALID：%s %s 在冻结引入提交 %s 之后被改动，"
+                            "且没有与授权记录同步刷新" % (label, key, commit[:12]))
+            continue
+        if key == "base_commit":
+            rc2, _ = _git_out(repo, "merge-base", "--is-ancestor", str(old[key]), str(entry[key]))
+            if rc2 != 0:
+                problems.append("SCHEMA_INVALID：%s 冻结基点前移到了非后继提交 %s"
+                                % (fid, str(entry[key])[:12]))
     return problems
 
 

@@ -454,6 +454,21 @@ class FreezeAnchorTest(unittest.TestCase):
         rc, out = f.check()
         self.assertEqual(rc, 0, out)
 
+    def test_lowering_with_auth_sync_still_rejected(self):
+        """冻结阈值只许抬高：连授权记录一起改也不能下调。"""
+        f = Fixture()
+        fl = json.loads((f.root / "docs/feature-list.json").read_text(encoding="utf-8"))
+        fl["features"][0]["frozen_baseline"] = {"gov": 0, "gov_asserts": 0, "gov_ids": []}
+        f.write("docs/feature-list.json", json.dumps(fl, ensure_ascii=False, indent=2) + "\n")
+        auth = json.loads((f.root / "docs/evidence/guard/F001-auth.json").read_text(encoding="utf-8"))
+        auth["frozen_at"] = "2026-12-09T00:00:00Z"
+        f.write("docs/evidence/guard/F001-auth.json",
+                json.dumps(auth, ensure_ascii=False, indent=2) + "\n")
+        f.commit("lower-with-auth")
+        rc, out = f.check()
+        self.assertNotEqual(rc, 0, out)
+        self.assertIn("削弱", out)
+
     def test_refreeze_without_auth_sync_rejected(self):
         """只在 feature-list 上改冻结值（不刷授权记录）必须仍被拒。"""
         f = Fixture()
