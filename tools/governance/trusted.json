@@ -2,7 +2,7 @@
   "manifest_sha256": "8673eff308c4cdabaaca4ac58f82a969b4bf46bfd92cb79e3cf0e66fafb5a899",
   "note": "封印（seal）前不得作为可信依据",
   "schema": "gmgf.guard-trusted/1",
-  "sealed_at": null,
-  "sealed_by": null,
-  "trusted_governance_commit": null
+  "sealed_at": "2026-12-10T11:46:01Z",
+  "sealed_by": "G-015（Owner 批准 2026-12-10）",
+  "trusted_governance_commit": "9f4578c0c45ac6f98302678dc20d23b7ba2bf27b"
 }
