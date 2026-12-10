@@ -151,3 +151,56 @@ bash tools/gate.sh all
 `docs/features/F067.json` 行数 31→**46**；`tests/run.gd` 变更量 +2→**+3/−1**；
 §6 差异规模原写「10 文件 +1097/−1」，实为**27 文件 +2514/−2**。
 §3 提交链的 `<补记>` / `<L04>` 占位符一并替换为真实短哈希。
+
+## 11 独立复审（只读、另起上下文）与随之的两处修订
+
+复审由独立代理执行，只读、自带截图目录、自己跑命令，不采信本文件的自述。结论：
+
+```
+verdict        PASS-WITH-FINDINGS
+real_scene     true（自己做窗口捕获并逐屏目视六张图）
+repo_untouched true（结束时 git status 仍只有 4 个未跟踪 .gd.uid）
+findings       P0=0  P1=0  P2=5
+check          verify checks=55 fail=0 / roguedemo 59/0 / all 4360/0 / compat 10/0 /
+               gov 283 fail=0 / guard verify OK sealed 18 / check-paths OK /
+               addons 与 tools 相对 abe9d48 零差异
+```
+
+### 已修（提交 `0108690`）
+
+1. **A10 的计数原先只覆盖 headless 自检路径**：`OS.add_logger` 只在 `--verify` 分支安装，
+   窗口运行完全不计数；而窗口实跑确实会输出 13 条引擎 ERROR——
+   `Index (int)p_button = … out of bounds ((int)JoyButton::MAX = 128)`，
+   来自宿主虚拟手柄驱动（ToDesk/spacedesk 一类），与 Demo 代码无关。
+   修法：Logger 改为所有路径都安装，并按报错文本含 `JoyButton` 单列为环境噪声；
+   A10 断言 `script_errors() == 0` 并把两个数字都打出来；截图路径结尾新增
+   `[demo] capture engine_errors total=13 script=0 env_joy_button=13`。
+   修订后实测：窗口路径 `script=0`，headless `A10 PASS … 0 条（环境性 joy_button 0 条已单列）`。
+   **不再声称「整局无任何引擎 ERROR」，而是「零脚本错误 + 13 条环境噪声已具名单列」。**
+2. **`A6.double` 只断言二次结算被拒、未断言余额不变**（判据原文含「二次被拒且余额不变」）。
+   修订后：`A6.double PASS 重复结算被拒（…SETTLED），余额保持 25`。
+
+### 未修（按授权保持为残余风险）
+
+3. 工作区恒有 4 个未跟踪 `*.gd.uid`（Godot 每次导入重生成）；`.gitignore` 不在 12 条
+   `allowed_paths` 内，本 Feature 无法消除，需独立维护申请。
+4. 合同的设计来源草案 `37-F067-DEMO-CONTRACT-DRAFT.md` 原在会话临时目录（scratch），
+   现已被缓存清理，**无法再做「合同 vs 草案」逐条比对**；F067.json 的 `source` 仍指向它。
+   验收以 `docs/features/F067.json` 固化的 12 条路径 + A1～A10 为准。
+5. `gate.sh gov` 单次约 8～9 分钟，超过常见的 7 分钟包装超时；被外层掐断时会打印
+   `[gov] exit=0 没有 SUMMARY` 并 `GATE FAILED`，而 `run_gov.py` 实际是 `pass=283 fail=0`。
+   属工具/CI 超时风险（`tools/**` 不在本 Feature 范围），建议独立登记。
+
+### 修订后门禁复跑（`0108690` 树上）
+
+| 载体 | 结果 |
+|---|---|
+| `--verify --seed=931` | `checks=55 fail=0`、`OK` |
+| `--suite=roguedemo` | `pass=59 fail=0 skip=0` |
+| `gate.sh all` | `pass=4360 fail=0 skip=0`、`GATE OK` |
+| `gate.sh compat` | `pass=10 fail=0 skip=0`、`GATE OK` |
+| `gate.sh gov` | `CASES 283`、`ASSERTS 766`、`EXECASSERTS 1205`、`GATE OK` |
+| `check_guard verify --require-sealed` | `OK` / `sealed` / 保护条目 18 |
+| `check_guard check-paths --feature F067` | `OK` |
+
+`docs/evidence/roguedemo/*.png` 未重拍、未改动（本次窗口自检截图写在仓库外的临时目录）。
