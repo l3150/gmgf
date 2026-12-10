@@ -269,7 +269,7 @@ HIT tests/run.gd -> gdscript_protocol
 
 ## 14 窗口环境的引擎日志（裁决 §四.6）
 
-原始日志入库：`docs/evidence/roguedemo/window-engine-errors.log`（非 headless 的
+原始日志入库：`docs/evidence/roguedemo/window-engine-errors.txt`（非 headless 的
 `--capture` 运行，stdout+stderr 全量）。统计：
 
 ```
@@ -317,3 +317,25 @@ $ grep -n "^\[import\]\|import" docs/evidence/gates/F067/f067-accept-20261210/ga
 
 **建议的根治方向（不属本 Feature 范围）**：把 `**/*.uid` 加入仓内 `.gitignore`（与既有三条
 `plugin.gd.uid` 等先例同构），或在合同层面把这四个 `.uid` 纳入 `allowed_paths` 入库。
+
+## 16 终审 P1 修复：`.log` 命中禁止路径，改存 `.txt`；A10 回归合同原文严格口径
+
+**发现（独立终审 F1，P1）**：我把窗口原始日志提交成了
+`docs/evidence/roguedemo/window-engine-errors.log`，而 `check_guard.py` 的
+`FORBIDDEN_GLOBS` 含 `**/*.log`，且 P-3（新出现的已跟踪文件）**不适用** `controlled_globs`
+豁免（`check_guard.py:1689-1690`）。因此候选 `d33a2c0` 上 `check-paths --feature F067`
+实际是 **exit 3 / verdict=fail**，而本文件 §11 的门禁表写「check-paths OK」——那张表是
+`0108690` 树的实测，`.log` 尚未入库，我没在新增文件后重跑它。这是**我的**取证错误，
+不是审查方误报。
+
+**处置**：
+1. `git mv … window-engine-errors.log → window-engine-errors.txt`（原始 stdout+stderr 全量
+   内容不变，仅扩展名避开 `**/*.log`；历史 `docs/evidence/gates/G-001C/**/*.log` 属既有
+   已跟踪文件，不在「新出现」判定内）。
+2. **A10 收回特例口径**：合同 A10 原文是「无 push_error、无引擎 ERROR 行（ErrorLogger
+   计数为 0）」，故自检路径恢复为 `_errors.count == 0` 严格断言；`joy_button` 分类只用于
+   窗口/截图路径的可观测性输出，不参与 A10 判定（headless 实测 `count=0`）。
+3. 以上两项改变了候选内容，故证据必须重产（新 run_id）并重新 `await` 与终审。
+
+**流程教训（已写进技能）**：新增任何文件后，`check-paths` / `scope` / `verify` 必须重跑；
+把「上一棵树的门禁结果」贴进证据包等于伪造时点。

@@ -88,9 +88,11 @@ func _verify_run() -> void:
 	_verify_second_run(first)
 	_verify_defeat_run()
 	_verify_shots()
-	_expect("A10", _errors.script_errors() == 0,
-		"headless 自检路径脚本/引擎错误 %d 条（环境性 joy_button %d 条已单列）" % [
-			_errors.script_errors(), _errors.joy_button])
+	# 合同 A10 原文要求「ErrorLogger 计数为 0」，故自检路径按原始计数严格断言；
+	# 环境噪声分类（joy_button）只用于窗口/截图路径的可观测性，不参与 A10 判定。
+	_expect("A10", _errors.count == 0,
+		"headless 自检路径引擎/脚本错误 %d 条（环境性 joy_button %d 条仅作参考）" % [
+			_errors.count, _errors.joy_button])
 	print("[demo] SUMMARY checks=%d fail=%d" % [_checks, _failures.size()])
 	for failure: String in _failures:
 		print("[demo] FAIL %s" % failure)
