@@ -9,7 +9,7 @@ const DemoSuite = preload("res://tests/integration/demo/demo_suite.gd")
 const CompatSuite = preload("res://tests/compatibility/compat_suite.gd")
 const HealthOwnershipSuite = preload("res://tests/unit/health/health_ownership_suite.gd")
 # data 会清空全局加载缓存，须在任何 Demo 宿主读取定义前运行。
-const SUITES: Array[String] = ["probe", "assembly", "lifecycle", "events", "events_cross", "schema", "data", "demo", "compat", "save", "integration2", "fsm", "fsm_async", "integration3", "hfsm", "parallel", "integration4", "stack", "bt", "integration5", "animtree", "visual", "bench", "inspector", "integration7", "svc_core", "svc_state", "svc_io", "svc_host", "integration8", "command", "tags", "scheduler", "attribute", "capability", "health", "inventory", "combat", "effect", "equipment", "event_bus_injection", "ability", "turn", "card", "progression", "loot", "currency", "currency_source", "quest", "shop", "dialogue", "crafting", "spawn", "achievement", "faction", "ai", "cardkit", "rpgkit", "survivalkit", "roguelikekit", "cultivationkit", "strategykit", "cardkit_draw_for", "carddemo", "health_heal", "editor_catalog", "editor_profile", "editor_graph", "editor_feed", "editor_data", "editor_dock", "editor_wiring", "editor_cache", "dependency", "health_ownership"]
+const SUITES: Array[String] = ["probe", "assembly", "lifecycle", "events", "events_cross", "schema", "data", "demo", "compat", "save", "integration2", "fsm", "fsm_async", "integration3", "hfsm", "parallel", "integration4", "stack", "bt", "integration5", "animtree", "visual", "bench", "inspector", "integration7", "svc_core", "svc_state", "svc_io", "svc_host", "integration8", "command", "tags", "scheduler", "attribute", "capability", "health", "inventory", "combat", "effect", "equipment", "event_bus_injection", "ability", "turn", "card", "progression", "loot", "currency", "currency_source", "quest", "shop", "dialogue", "crafting", "spawn", "achievement", "faction", "ai", "cardkit", "rpgkit", "survivalkit", "roguelikekit", "cultivationkit", "strategykit", "cardkit_draw_for", "carddemo", "roguedemo", "health_heal", "editor_catalog", "editor_profile", "editor_graph", "editor_feed", "editor_data", "editor_dock", "editor_wiring", "editor_cache", "dependency", "health_ownership"]
 
 
 class ScriptErrorLogger extends Logger:
@@ -206,6 +206,8 @@ func _run_suite(suite: String) -> void:
 		"cardkit_draw_for":
 			preload("res://tests/unit/cardkit/card_kit_draw_for_suite.gd").run(_record)
 		"carddemo": preload("res://tests/unit/carddemo/carddemo_suite.gd").run(_record)
+		"roguedemo":
+			preload("res://tests/integration/rogue_demo/rogue_demo_suite.gd").run(_record)
 		"health_heal":
 			preload("res://tests/unit/health/health_heal_suite.gd").run(_record)
 		"editor_catalog":

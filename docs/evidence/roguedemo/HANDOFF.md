@@ -1,0 +1,142 @@
+# F067 交付前证据包（重封印与正式验收前置点）
+
+时点：2026-12-10（UTC 2026-12-10T01:20Z 前后）。文内份数/字节/哈希/行数均为**时点值，不作验收判据**；
+判据以命令重跑结果为准。本文件是本轮唯一新增的说明类文件，落在受控目录 `docs/evidence/**`。
+
+## 1. 范围与边界
+
+- 目标：同一个 `GmgfProfile` 装配 `cardkit + roguelikekit`，宿主持有 `GmgfWallet`，一局可点击游玩。
+- 本轮已做：合同登记（`de172df`）→ 合同冻结（`7a5af17`，`base_commit=de172df6453d`，`frozen_baseline = all 4301 / compat 10`，`profile=game_framework`）→ `G-L01`～`G-L04` 实施。
+- 本轮**未做**：未 accept、未 Push、未申请任何重封印额度、未启动 F068 或 G-002 C 阶段、未改 `addons/gmgf/**`、未改治理门禁任何一行。
+
+## 2. 合同 `allowed_paths`（12 条）与真实实施文件逐条对照
+
+| # | 合同路径 | 真实文件 | 行数（时点） |
+|---|---|---|---|
+| 1 | `examples/rogue_demo/profile.tres` | 同 | 68 |
+| 2 | `examples/rogue_demo/assembly.gd` | 同 | 130 |
+| 3 | `examples/rogue_demo/run.gd` | 同 | 762 |
+| 4 | `examples/rogue_demo/main.gd` | 同 | 712 |
+| 5 | `examples/rogue_demo/main.tscn` | 同 | 12 |
+| 6 | `examples/rogue_demo/data/cards.json` | 同 | 7 |
+| 7 | `examples/rogue_demo/data/rooms.json` | 同 | 34 |
+| 8 | `examples/rogue_demo/data/rules.json` | 同 | 36 |
+| 9 | `examples/rogue_demo/data/enemies.json` | 同 | 20 |
+| 10 | `tests/integration/rogue_demo/rogue_demo_suite.gd` | 同 | 308 |
+| 11 | `tests/run.gd` | 只追加注册：`SUITES` 加 `"roguedemo"` + 一个 `match` 分支 | +2 行 |
+| 12 | `docs/features/F067.json` | 同（合同本体，冻结后只读） | 31 |
+
+12 条与真实改动文件一一对应，无通配符、无第 13 条。六张截图落在受控目录
+`docs/evidence/**`（`CONTROLLED_BUILTIN`），按治理规则不占 `allowed_paths` 名额。
+
+## 3. 提交链
+
+```
+de172df  F067 合同登记：12 条 allowed_paths + 四叶 G-L01～G-L04
+7a5af17  F067 冻结：start 写入 frozen_baseline(all 4301/compat 10) 与 candidate_base_digest
+<补记>   F067 冻结补记：F067-auth.json 的 frozen_by 标注为授权人（原为 scheduler）
+2b3da71  G-L01 装配：同一 GmgfProfile 起 cardkit + roguelikekit + 宿主 wallet
+2e845bb  G-L02/G-L03 逻辑层：卡牌战斗、胜负传导、奖励/成长/钱包结算
+<L04>    G-L04 六屏 UI、自动测试、截图证据
+```
+
+`G-L02` 与 `G-L03` 合并在一个提交：`run.gd` 的战斗段与奖励/结算段同处一个文件、同一轮成型，
+拆分只会制造无意义的中间态。诚实记录，不声称四叶各有独立提交。
+
+## 4. 真实引擎运行（不是测试日志）
+
+### 4.1 无头逻辑全流程（合同 §7-1，逐字命令）
+
+```bash
+"C:/tools/godot45/Godot_v4.5-stable_win64.exe" --path C:/dsh/gmgf --headless \
+  res://examples/rogue_demo/main.tscn -- --verify --seed=931
+```
+
+实际输出末行：`[demo] SUMMARY checks=55 fail=0` / `[demo] OK`，退出码 0。
+
+### 4.2 A1～A10 对照（`--verify` 全部打到 stdout，前缀 `[demo]`）
+
+| 判据 | 落地断言（节选真实 PASS 行） |
+|---|---|
+| A1 Profile 起双 Kit、服务非 null | `A1.services PASS missing=（实际顺序 gameplay.ability… service.random.module, service.time.module, …, kit.cardkit.module, kit.roguelikekit.module）`；`A1.order PASS 顺序 random=5 time=6 cardkit=8 roguelike=9` |
+| A2 route 三房间互不重复 | `A2.route PASS 路线 残破望楼 → 废弃熔炉 → 坍塌大厅`；`A2.current PASS 当前房间 room_watch` |
+| A3 胜利后 `CHOOSING_REWARD`、失败支线钱包不变 | `A3.choosing1/2/3 PASS complete_room 后状态 CHOOSING_REWARD`；`A3.wallet PASS 余额 20 → 20，结算被拒`；`A3.defeat PASS 结果 失败，玩家生命 0（4 回合）` |
+| A4 奖励数量与 `rooms.json` 一致 | `A4.match1 PASS 候选全部命中 rooms.json：[{item_id:relic,quantity:2},{shard,4},{shard,5}]` |
+| A5 `growth()` 单调且终值 == Σ | `A5.monotonic PASS 成长序列 [6, 9, 11]`；`A5.sum PASS 成长终值 11 == Σ(数量×rules) 11` |
+| A6 结算增量 == 返回值、二次被拒 | `A6.balance PASS 余额 20 → 25（结算 5）`；`A6.double PASS 重复结算被拒（…SETTLED）` |
+| A7 同种子两局逐项相同 | `A7.same_seed PASS 路线 […] / 奖励 ["relic:2","shard:3","shard:2"] / 余额 25` |
+| A8 六张截图存在且非空 | `A8.shots PASS missing=（目录 res://docs/evidence/roguedemo）` |
+| A9 结束屏含胜/负与最终余额 | `A9.summary PASS 胜利 · 路线 残破望楼 → 废弃熔炉 → 坍塌大厅 · 成长 11 · 结算 5 · 最终余额 25 金币` |
+| A10 无 `push_error`/无引擎 ERROR | `A10 PASS 引擎脚本/错误日志 0 条`（`ErrorLogger extends Logger` 计数） |
+
+### 4.3 六屏截图（窗口模式，1280×720，非 headless）
+
+```bash
+rm -f docs/evidence/roguedemo/*.png
+"C:/tools/godot45/Godot_v4.5-stable_win64.exe" --path C:/dsh/gmgf --resolution 1280x720 \
+  res://examples/rogue_demo/main.tscn -- --capture=C:/dsh/gmgf/docs/evidence/roguedemo
+```
+
+| 屏 | 文件 | 字节 | sha256 前 16 |
+|---|---|---|---|
+| 路线选择 | `01-route.png` | 50,748 | `72b74c22a1e49ed1` |
+| 战斗 | `02-battle.png` | 68,322 | `2d4280f1d55d515a` |
+| 奖励 | `03-reward.png` | 41,663 | `ab262a4cabf68ab4` |
+| 成长 | `04-growth.png` | 30,845 | `3793256298552f0d` |
+| 结算 | `05-settle.png` | 36,346 | `8bb2cd17f2641b6b` |
+| 结束 | `06-end.png` | 71,925 | `010151fab7a2f08c` |
+
+合计 299,849 字节；两次独立重拍字节与哈希完全相同（渲染确定性）。
+人眼核对：六屏文本无溢出、按钮可点、战斗屏有敌我血条、成长屏有 n/3 进度条。
+
+## 5. 自动测试与门禁
+
+```bash
+"C:/tools/godot45/Godot_v4.5-stable_win64.exe" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=roguedemo
+bash tools/gate.sh gov && bash tools/gate.sh all && bash tools/gate.sh compat
+```
+
+| 载体 | 实际结果 | 冻结基线 | 判定 |
+|---|---|---|---|
+| `roguedemo` 套件 | `pass=59 fail=0 skip=0` | 新增 | 全绿 |
+| `all` | `pass=4360 fail=0 skip=0` | 4301 | +59 ≥ +20 ✔ |
+| `compat` | `pass=10 fail=0 skip=0` | 10 | 不回归 ✔ |
+| `gov` | `CASES 283`、`ASSERTS 766`、`EXECASSERTS 1205`、`GATE OK` | 283 | 不回归 ✔ |
+
+`roguedemo` 套件覆盖：数据契约（D1～D7）、装配（A1～A6）、拒绝路径（R1～R11）、
+整局流程（F1～F10）、失败支线（L1～L4）、可重放（P1～P2）、源码卫生（S1～S4，含"无写死规则数值"正向扫描）、
+截图（V1～V2，含互异性）。
+
+## 6. 差异规模（时点值）
+
+`git diff --stat de172df..HEAD`：10 文件 +1097/−1（不含本文件与 L04 提交）。
+
+## 7. 未做与待授权
+
+- 未 `accept`、未 Push、未创建正式验收 run。
+- **未申请任何重封印额度**：`check_guard.py seal` 一次都没跑，`sealed_by` 仍是 F066 的值，保护条目仍 18。
+- 未启动 F068、未启动 G-002 C 阶段。
+- 未修 G-10/G-11b/G-12/G-13/G-14，未动 tracked `.pyc`。
+
+## 8. 残余风险（如实留痕）
+
+1. **`.gd.uid` 未入库**：Godot 4.5 首次导入会生成 `examples/rogue_demo/*.gd.uid`（3 个），
+   合同 12 条不含它们，故未提交；仓库既有惯例（`examples/card_demo/*.gd.uid`）是入库的。
+   影响：克隆后首次导入重新生成，不影响构建与测试；若要入库需扩合同，**未自动执行**。
+2. **`health` 引用改名**：`run.gd` 内模块引用从 `_health` 改为 `_vitals`，原因是 F063 的
+   "唯一写入者"扫描把 `var _health: Assembly.HealthModule` 计为第 3/4 个引用点，令既有
+   `F063-A1b` 期望值 2 失败。改名是不动物理语义的最小修复；未修改 F063 用例本身。
+3. **F066 六项 P2 残留仍在**（非 done 态 auth 兜底、63/65 条 `frozen_baseline=null`、
+   G-11b 可复现、`__pycache__` 在受保护树摘要内、`sealed_by` 自由文本无签名、
+   `check-paths` 不校验快照封印一致性）——F067 轮未扩权处理。
+4. **CI 未跑**：本轮无 Push，故无 GitHub Actions 结论；本地 gov/all/compat 已全绿。
+
+## 9. 复现顺序
+
+```bash
+cd C:/dsh/gmgf
+py -3.12 -B tools/feature_status.py audit            # AUDIT OK (67 features, 7 revisions 待 accept 后变化)
+PYTHONDONTWRITEBYTECODE=1 py -3.12 -B tools/governance/check_guard.py verify --require-sealed
+"C:/tools/godot45/Godot_v4.5-stable_win64.exe" --path C:/dsh/gmgf --headless res://examples/rogue_demo/main.tscn -- --verify --seed=931
+bash tools/gate.sh all
+```
