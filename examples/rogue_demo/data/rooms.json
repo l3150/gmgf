@@ -1,0 +1,34 @@
+{
+  "rooms": [
+    {
+      "id": "room_hall",
+      "name": "坍塌大厅",
+      "enemy": "slime",
+      "loot": [
+        {"item_id": "shard", "quantity": 2, "guaranteed": true, "weight": 0.0},
+        {"item_id": "relic", "quantity": 1, "guaranteed": true, "weight": 0.0},
+        {"item_id": "shard", "quantity": 3, "guaranteed": false, "weight": 1.0}
+      ]
+    },
+    {
+      "id": "room_forge",
+      "name": "废弃熔炉",
+      "enemy": "forge_guard",
+      "loot": [
+        {"item_id": "shard", "quantity": 3, "guaranteed": true, "weight": 0.0},
+        {"item_id": "relic", "quantity": 1, "guaranteed": true, "weight": 0.0},
+        {"item_id": "relic", "quantity": 2, "guaranteed": false, "weight": 1.0}
+      ]
+    },
+    {
+      "id": "room_watch",
+      "name": "残破望楼",
+      "enemy": "warden",
+      "loot": [
+        {"item_id": "relic", "quantity": 2, "guaranteed": true, "weight": 0.0},
+        {"item_id": "shard", "quantity": 4, "guaranteed": true, "weight": 0.0},
+        {"item_id": "shard", "quantity": 5, "guaranteed": false, "weight": 1.0}
+      ]
+    }
+  ]
+}

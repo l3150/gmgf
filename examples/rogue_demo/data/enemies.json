@@ -1,0 +1,20 @@
+{
+  "slime": {
+    "name": "腐泥",
+    "max_health": 16,
+    "energy_per_turn": 2,
+    "intents": ["strike", "strike"]
+  },
+  "forge_guard": {
+    "name": "炉卫",
+    "max_health": 20,
+    "energy_per_turn": 2,
+    "intents": ["strike", "heavy"]
+  },
+  "warden": {
+    "name": "望楼守望者",
+    "max_health": 24,
+    "energy_per_turn": 3,
+    "intents": ["heavy", "strike", "guard"]
+  }
+}

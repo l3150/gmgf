@@ -1,0 +1,36 @@
+{
+  "seed": 931,
+  "hand_limit": 3,
+  "energy_per_turn": 3,
+  "effect_seconds": 1,
+  "effect_max_stacks": 3,
+  "log_limit": 16,
+  "max_rounds": 30,
+  "player": {
+    "id": "player",
+    "name": "旅人",
+    "max_health": 30
+  },
+  "deck": [
+    "strike",
+    "strike",
+    "strike",
+    "guard",
+    "guard",
+    "heavy",
+    "focus",
+    "mend"
+  ],
+  "enemy_deck_repeat": 2,
+  "currency": {
+    "id": "coin",
+    "name": "金币"
+  },
+  "start_balance": 20,
+  "growth_per_item": {
+    "shard": 1,
+    "relic": 3
+  },
+  "growth_per_resource": 2,
+  "deck_repeat": 3
+}
