@@ -1601,6 +1601,245 @@ def load_auth_scope_baseline(repo):
     return feats if isinstance(feats, dict) else None
 
 
+# ---------------------------------------------------------------- G-016：历史授权面派生锚
+# 背景（TD-08）：G-015 的快照只收录封印当时已验收的 Feature（F061–F066）。此后任何
+# Feature 正常验收完成（done_hist=True）都会落在「快照未收录」分支，被一律判成
+# SCHEMA_INVALID —— 验收成功即自动违反一个自己无法满足的前置条件（自锁）。
+# G-016 不再让「未收录」等于「拒绝」，也不让「未收录」等于「放行」，改为在**未收录**时
+# 从该 Feature 的验收事务派生一个可复现的历史授权锚，再按「只可收窄」判定。
+# 派生锚只用于收窄判定：它从不颁发新路径，因此自动入册 ≠ 自动授权。
+#
+# 信任边界（必须随代码一起读）：
+#   * Git 提交哈希是内容寻址，不是身份认证；reviewed_by/accepted_by 是记录，不是签名。
+#   * accept-history.json 与 docs/evidence/** 都不在 protection 清单内 —— 同权限环境下
+#     它们可被改写，因此本机制只提供「流程级可追溯 + 单调性」，不提供防恶意管理员、防
+#     历史重写或不可否认性。
+#   * 因此这里的每个环节都尽量锚在**不可变对象**上：候选提交的树、该树里的 blob 字节、
+#     以及用 blob 复算出的摘要；当前 HEAD、当前 auth 字段一律不作为凭据。
+SCHEMA_GATE_EVIDENCE = "gmgf.gate-evidence/1"
+
+
+def _git_bytes(repo, *args):
+    """取原始字节（不做编码转换）：用于按 blob 复算摘要、逐字节比对。
+
+    与 `_git_out` 一样关掉 `git replace` 覆盖层：否则伪造对象可以冒充历史提交。
+    """
+    env = dict(os.environ)
+    env["GIT_NO_REPLACE_OBJECTS"] = "1"
+    p = subprocess.run(["git"] + list(args), cwd=repo, env=env, capture_output=True)
+    return (p.returncode, p.stdout)
+
+
+def _blob_json(repo, rev, rel):
+    """按 (commit, path) 从对象库读 JSON：返回 (doc|None, 原因)。
+
+    读的是**该提交里的字节**，不是工作区文件 —— 工作区会随后续改动漂移。
+    """
+    if not _HEX40_RE.match(str(rev or "")):
+        return None, "提交号不合法"
+    rc, raw = _git_bytes(repo, "cat-file", "blob", "%s:%s" % (rev, rel))
+    if rc != 0:
+        return None, "提交 %s 中读不到 %s" % (str(rev)[:12], rel)
+    try:
+        return json.loads(raw.decode("utf-8-sig")), ""
+    except ValueError:
+        return None, "%s 在提交 %s 中不是合法 JSON" % (rel, str(rev)[:12])
+
+
+def _acceptance_revision(repo, fid):
+    """取该 Feature **最后一次**形状合格的验收事务；形状不合格一律当缺失。
+
+    形状门槛复用 `accepted_in_history` 的判定（tx_id 形状 + 证据形状 + 审查记录非空），
+    否则「自建一个 JSON 就激活派生」会变成新的自我授权通道。
+    """
+    doc = load_json(os.path.join(repo, "docs", "evidence", "accept-history.json")) or {}
+    tx_re = re.compile(r"^tx-%s-[0-9a-f]{12}$" % re.escape(fid))
+    picked = None
+    for rev in (doc.get("revisions") or []):
+        if not isinstance(rev, dict) or rev.get("feature") != fid:
+            continue
+        if not tx_re.match(str(rev.get("tx_id") or "")):
+            continue
+        if not _evidence_looks_real(repo, fid, rev.get("evidence")):
+            continue
+        if not _review_looks_real(repo, rev.get("review")):
+            continue
+        picked = rev
+    return picked
+
+
+def _evidence_commit(repo, ev_rel):
+    """证据文件的**引入提交**必须唯一：多引入点说明历史被重写或重复登记。"""
+    rc, out = _git_out(repo, "log", "--diff-filter=A", "--format=%H", "--", ev_rel)
+    if rc != 0:
+        return None, "无法枚举 %s 的引入提交" % ev_rel
+    adds = [ln.strip() for ln in out.splitlines() if _HEX40_RE.match(ln.strip())]
+    if not adds:
+        return None, "证据 %s 从未被提交（工作区里的文件不能当历史凭据）" % ev_rel
+    if len(adds) > 1:
+        return None, "证据 %s 有 %d 个引入提交（历史不唯一）" % (ev_rel, len(adds))
+    return adds[0], ""
+
+
+def derive_auth_anchor(repo, fid):
+    """从验收事务派生「验收时刻」的授权面锚；返回 (anchor|None, problems)。
+
+    三件可复现的历史事实构成信任：
+      1. 验收事务给出候选提交 C、证据路径与审查记录（形状必须合格）；
+      2. 证据的引入提交 A 必须唯一，且证据内容自证 C 的**树**（candidate.tree == C^{tree}）；
+      3. 授权与合同按 C 取 blob，`spec_digest` 用 blob 复算 —— 合同被改过就对不上。
+
+    关于「证据藏在候选提交里」：实测（F066 `49328fb`、F068 `0629913`）证据文件都不在候选
+    提交 C 中，而是由紧随其后的验收提交 A 引入（run_id 里嵌的是 C 的短 SHA）。所以落点定为
+    「证据在其引入提交 A 中，且 A 以 C 为祖先；A 不得改动授权与合同」——见 G-016 交付物
+    `G016-IMPLEMENTATION-REPORT.md` §3 的 SD-01 说明。任何一步不成立都返回 problems，
+    由调用方 fail-closed，绝不降级放行。
+    """
+    rev = _acceptance_revision(repo, fid)
+    if not isinstance(rev, dict):
+        return None, ["缺少形状合格的验收事务（accept-history 中无同名 + tx_id + 证据 + 审查记录）"]
+    cand = str(rev.get("candidate_commit") or "")
+    if not _HEX40_RE.match(cand):
+        return None, ["验收事务缺合法 candidate_commit（无法定位候选提交）"]
+    ev_rel = norm_rel(str(rev.get("evidence") or ""))
+    if not _evidence_looks_real(repo, fid, ev_rel):
+        return None, ["验收证据 %r 形状不合格（不是 produce 产物）" % ev_rel]
+    if not _review_looks_real(repo, rev.get("review")):
+        return None, ["验收审查记录缺失或为空（%r）" % rev.get("review")]
+
+    acc, why = _evidence_commit(repo, ev_rel)
+    if acc is None:
+        return None, [why]
+
+    probs = []
+    rc, out = _git_out(repo, "rev-parse", "%s^{tree}" % cand)
+    if rc != 0:
+        return None, ["候选提交 %s 在对象库中不存在" % cand[:12]]
+    cand_tree = out.strip()
+    rc, _ignore = _git_out(repo, "merge-base", "--is-ancestor", cand, acc)
+    if rc != 0:
+        probs.append("候选提交 %s 不是证据引入提交 %s 的祖先（验收事务与证据不匹配）"
+                     % (cand[:12], acc[:12]))
+
+    ev, why = _blob_json(repo, acc, ev_rel)
+    if ev is None:
+        return None, ["验收证据在其引入提交 %s 中读不到或不可解析：%s" % (acc[:12], why)]
+    if ev.get("schema") != SCHEMA_GATE_EVIDENCE:
+        probs.append("验收证据 schema %r 非 %s" % (ev.get("schema"), SCHEMA_GATE_EVIDENCE))
+    if ev.get("feature") not in (None, fid):
+        probs.append("验收证据归属 %r 与 %s 不一致" % (ev.get("feature"), fid))
+    cobj = ev.get("candidate") if isinstance(ev.get("candidate"), dict) else {}
+    if str(cobj.get("commit") or "") != cand:
+        probs.append("验收证据里的 candidate.commit 与验收事务记录的候选提交不一致")
+    if str(cobj.get("tree") or "") != cand_tree:
+        probs.append("验收证据里的 candidate.tree 与候选提交的实际树不一致（候选未冻结）")
+    if str(ev.get("candidate_content_digest") or "") != str(rev.get("candidate_content_digest") or ""):
+        probs.append("验收证据的内容摘要与验收事务记录不一致")
+    run_dir = posixpath.dirname(ev_rel)
+    if str(ev.get("run_id") or "") != posixpath.basename(run_dir):
+        probs.append("验收证据的 run_id 与所在目录名不一致")
+    if norm_rel(str(ev.get("log_dir") or "")) != run_dir:
+        probs.append("验收证据的 log_dir 与证据路径不一致")
+
+    auth_rel = "%s/%s-auth.json" % (AUTH_DIR, fid)
+    spec_rel = "docs/features/%s.json" % fid
+    hist, why_a = _blob_json(repo, cand, auth_rel)
+    if hist is None:
+        return None, ["候选提交 %s 中没有冻结授权文件 %s（%s）" % (cand[:12], auth_rel, why_a)]
+    contract, why_s = _blob_json(repo, cand, spec_rel)
+    if contract is None:
+        return None, ["候选提交 %s 中没有合同 %s（%s）" % (cand[:12], spec_rel, why_s)]
+    if hist.get("schema") != SCHEMA_AUTH:
+        probs.append("历史授权文件 schema %r 非 %s" % (hist.get("schema"), SCHEMA_AUTH))
+    if hist.get("feature") != fid:
+        probs.append("历史授权文件归属 %r 与 %s 不一致" % (hist.get("feature"), fid))
+    hist_paths = hist.get("allowed_paths")
+    if not (isinstance(hist_paths, list) and hist_paths
+            and all(isinstance(x, str) and x for x in hist_paths)):
+        return None, ["历史授权文件的 allowed_paths 缺失或非法（无可比对的授权面）"]
+    spec_files = hist.get("spec_files")
+    if not (isinstance(spec_files, list) and spec_rel in spec_files):
+        probs.append("历史授权未覆盖合同 %s（合同完整性不可证）" % spec_rel)
+    base = str(hist.get("base_commit") or "")
+    if not _HEX40_RE.match(base):
+        probs.append("历史授权缺合法 base_commit（授权锚点不可缺省）")
+    else:
+        rc, _ignore = _git_out(repo, "merge-base", "--is-ancestor", base, cand)
+        if rc != 0:
+            probs.append("历史授权的 base_commit %s 不是候选提交的祖先" % base[:12])
+
+    # spec_digest 用候选提交里的 blob 复算：合同事后被改，这里必然对不上。
+    parts, missing = [], []
+    for rel in (spec_files if isinstance(spec_files, list) else []):
+        rc, raw = _git_bytes(repo, "cat-file", "blob", "%s:%s" % (cand, rel))
+        if rc != 0:
+            missing.append(rel)
+            continue
+        parts.append("%s\0%s" % (rel, sha256_bytes(raw.replace(b"\r\n", b"\n"))))
+    if missing:
+        probs.append("历史授权的 spec_files 在候选提交中缺失：%r" % sorted(missing))
+    elif sha256_bytes("\n".join(parts).encode("utf-8")) != hist.get("spec_digest"):
+        probs.append("spec_digest 与候选提交中的合同不一致（合同被改或授权被伪造）")
+
+    # 验收提交不得改动授权与合同：否则「验收时刻的授权面」就不是候选提交里那一份。
+    for rel in (auth_rel, spec_rel):
+        rc_a, raw_a = _git_bytes(repo, "cat-file", "blob", "%s:%s" % (acc, rel))
+        rc_c, raw_c = _git_bytes(repo, "cat-file", "blob", "%s:%s" % (cand, rel))
+        if rc_a != 0 or rc_c != 0 or raw_a != raw_c:
+            probs.append("验收提交 %s 改动了 %s（验收时刻的授权面不可信）" % (acc[:12], rel))
+
+    want_contract = contract.get("allowed_paths")
+    if not (isinstance(want_contract, list) and all(isinstance(x, str) for x in want_contract)):
+        return None, ["候选提交中合同 %s 的 allowed_paths 缺失或非法" % spec_rel]
+    if probs:
+        return None, probs
+    return {
+        "candidate": cand,
+        "accept_commit": acc,
+        "evidence": ev_rel,
+        "auth_path": auth_rel,
+        "spec_path": spec_rel,
+        "allowed_paths": sorted(set(hist_paths)),
+        "contract_allowed_paths": sorted(set(want_contract)),
+        "spec_digest": hist.get("spec_digest"),
+    }, []
+
+
+def auth_scope_derived_problems(repo, fid, auth, done_hist=True):
+    """未收录快照的**已验收** Feature：用派生锚做单调性判定（只可收窄，不可新增）。
+
+    `done_hist=False` 时直接拒绝：派生分支只服务已验收历史，未验收的 Feature 仍走
+    合同等式校验，不能借派生锚规避「auth 必须等于合同」的门槛。
+    """
+    if not done_hist:
+        return ["SCHEMA_INVALID：仅已验收历史（done_hist）可走派生授权锚；%s 状态不符" % fid]
+    anchor, why = derive_auth_anchor(repo, fid)
+    if anchor is None:
+        return ["SCHEMA_INVALID：基线快照未收录已验收 Feature %s，且无法从历史验收事务派生授权面锚：%s"
+                % (fid, "；".join(why))]
+
+    got = auth.get("allowed_paths")
+    if not (isinstance(got, list) and all(isinstance(x, str) for x in got)):
+        return ["SCHEMA_INVALID：%s 的 auth.allowed_paths 缺失或非法（已验收历史不允许摘掉授权面）" % fid]
+    problems = []
+    added = sorted(set(got) - set(anchor["allowed_paths"]))
+    if added:
+        problems.append("SCHEMA_INVALID：授权面在已验收后被加宽（多出 %r，历史锚为候选提交 %s）；"
+                        "新增路径须走新的合法授权程序，不得自行修改 auth.json"
+                        % (added, anchor["candidate"][:12]))
+
+    contract = load_json(os.path.join(repo, anchor["spec_path"])) or {}
+    want = contract.get("allowed_paths")
+    if not (isinstance(want, list) and all(isinstance(x, str) for x in want)):
+        problems.append("SCHEMA_INVALID：合同 %s 的 allowed_paths 缺失或非法" % anchor["spec_path"])
+    else:
+        cadd = sorted(set(want) - set(anchor["contract_allowed_paths"]))
+        if cadd:
+            problems.append("SCHEMA_INVALID：合同授权面在已验收后被加宽（多出 %r，历史合同为 %s）；"
+                            "合同门槛不得事后放宽" % (cadd, anchor["candidate"][:12]))
+    return problems
+
+
 def auth_scope_history_problems(repo, fid, auth, baseline):
     """已验收历史（done_hist）的授权面单调性：相对历史快照**只可收窄，不可新增**。
 
@@ -1618,7 +1857,10 @@ def auth_scope_history_problems(repo, fid, auth, baseline):
         return ["SCHEMA_INVALID：缺少授权面基线快照 %s（已验收历史不可豁免）" % AUTH_SCOPE_BASELINE_REL]
     rec = baseline.get(fid)
     if not isinstance(rec, dict):
-        return ["SCHEMA_INVALID：基线快照未收录已验收 Feature %s（先补录快照，再谈授权面）" % fid]
+        # G-016：快照只收录 G-015 封印当时已验收的 Feature（F061–F066）。此后任何 Feature
+        # 正常验收完成都会落在这一分支（TD-08：验收成功即自锁）。未收录不再等于拒绝，
+        # 也不等于放行：改为从该 Feature 的验收事务派生历史授权锚，派生不出即 fail-closed。
+        return auth_scope_derived_problems(repo, fid, auth)
     snap = rec.get("allowed_paths")
     if not (isinstance(snap, list) and all(isinstance(x, str) for x in snap)):
         return ["SCHEMA_INVALID：基线快照中 %s 的 allowed_paths 缺失或非法" % fid]
