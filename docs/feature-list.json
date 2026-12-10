@@ -2034,6 +2034,106 @@
       "task": "docs/features/F067.json",
       "title": "Roguelike 卡牌 Demo：双 Kit 装配与一局可玩循环（G-L01～G-L04）",
       "tx_id": "tx-F067-ce9236efd043"
+    },
+    {
+      "acceptance_profile": "game_framework",
+      "blocked_by": "Phase 9 正式登记（2026-12-11 EL-008）",
+      "contract_version": "PLAN-1.1",
+      "depends_on": [],
+      "id": "F068",
+      "leaves": [
+        "E1-L01",
+        "E1-L02",
+        "E1-L03"
+      ],
+      "status": "pending",
+      "task": "docs/features/F068.json",
+      "title": "执行层 Action 值类型 + 同步 Runner 骨架（EL-1 前半）"
+    },
+    {
+      "acceptance_profile": "game_framework",
+      "blocked_by": "Phase 9 正式登记（2026-12-11 EL-008）",
+      "contract_version": "PLAN-1.1",
+      "depends_on": [
+        "F068"
+      ],
+      "id": "F069",
+      "leaves": [
+        "E1-L04",
+        "E1-L05"
+      ],
+      "status": "pending",
+      "task": "docs/features/F069.json",
+      "title": "动作树、环检测、深度上限与失败传播（EL-1 后半）"
+    },
+    {
+      "acceptance_profile": "game_framework",
+      "blocked_by": "Phase 9 正式登记（2026-12-11 EL-008）",
+      "contract_version": "PLAN-1.1",
+      "depends_on": [
+        "F068"
+      ],
+      "id": "F070",
+      "leaves": [
+        "E2-L03",
+        "E2-L04"
+      ],
+      "status": "pending",
+      "task": "docs/features/F070.json",
+      "title": "拦截链：transforms / vetoes 两阶段（EL-2 后半）"
+    },
+    {
+      "acceptance_profile": "game_framework",
+      "blocked_by": "Phase 9 正式登记（2026-12-11 EL-008）",
+      "contract_version": "PLAN-1.1",
+      "depends_on": [
+        "F068"
+      ],
+      "id": "F071",
+      "leaves": [
+        "E2-L01",
+        "E2-L02"
+      ],
+      "status": "pending",
+      "task": "docs/features/F071.json",
+      "title": "执行记录器 Recorder（EL-2 前半）"
+    },
+    {
+      "acceptance_profile": "game_framework",
+      "blocked_by": "Phase 9 正式登记（2026-12-11 EL-008）",
+      "contract_version": "PLAN-1.1",
+      "depends_on": [
+        "F068",
+        "F069"
+      ],
+      "id": "F072",
+      "leaves": [
+        "E3-L01",
+        "E3-L02"
+      ],
+      "status": "pending",
+      "task": "docs/features/F072.json",
+      "title": "异步执行、取消与泵预算（EL-3 前半）"
+    },
+    {
+      "acceptance_profile": "game_framework",
+      "blocked_by": "Phase 9 正式登记（2026-12-11 EL-008）",
+      "contract_version": "PLAN-1.1",
+      "depends_on": [
+        "F068",
+        "F069",
+        "F070",
+        "F071",
+        "F072"
+      ],
+      "id": "F073",
+      "leaves": [
+        "E3-L03",
+        "E3-L04"
+      ],
+      "status": "pending",
+      "task": "docs/features/F073.json",
+      "title": "CommandQueue Consumer 接缝 + 真实 Demo exec_demo（EL-3 后半）"
     }
   ],
   "meta": {
@@ -2044,8 +2144,8 @@
       "docs/PHASE8-CONTRACT.md",
       "docs/05-adr/*.md"
     ],
-    "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。 F064/F065 为 G-002B 承载 Feature（2026-12-07 负责人指定，登记为 pending，未实施）。",
+    "notes": "按模块依赖顺序排列；F001-F017 已交付（core 7 + service 9），F018-F021 为 core 工具层，F022-F041 为 gameplay 20 个，F042-F047 为扩展包。每个 Feature 一次实现会话可完成。 F050 为框架验收 demo（cardkit 装配一局对战），不属于设计文档 41 模块。 F064/F065 为 G-002B 承载 Feature（2026-12-07 负责人指定，登记为 pending，未实施）。 F068～F073 为 Phase 9 执行层 V1（2026-12-11 EL-008 正式登记，pending，未实施）。",
     "revisions_file": "docs/feature-list-revisions.json",
-    "total_features": 67
+    "total_features": 73
   }
 }

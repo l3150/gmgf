@@ -1,0 +1,45 @@
+{
+  "acceptance_criteria": [
+    "A1：Consumer 是唯一接缝：GmgfCommandQueue.tick(consume) 内由 Consumer 构树；外部动作不得绕过。",
+    "A2：`addons/gmgf/core/command/**` 与 `addons/gmgf/gameplay/**` 零改动（git diff --name-only 不含两前缀）。",
+    "A3：未知 kind → failed/unknown_action_kind（fail-closed，不静默跳过）。",
+    "A4：外部动作再提交外部动作被拒 1 次，并写 1 条 external_depth_exceeded diagnostic（EXTERNAL_MAX_EXTRA_ROUNDS=1）。",
+    "A5：`Godot --headless -s res://examples/exec_demo/run.gd` 输出 SUMMARY 且 exit 0；日志 damage_resolved 命中 ≥1。",
+    "A6：八项覆盖（命令输入/Consumer 转换/树执行/既有结算/Outcome/Recorder/异步泵/失败与取消）各有 ≥1 断言名命中。",
+    "A7：`rogue_demo` 套件仍 pass=59 fail=0（主样例零污染）。",
+    "A8：Demo 不自造伤害公式（静态扫描禁止 damage/health 赋值与四则运算），只调既有 GmgfDamagePipeline / GmgfHealthComponent。",
+    "A9：套件 consumer_seam + exec_demo 全绿，`all` 增量 ≥20（配额 34）；compat 不回退（≥10）。",
+    "A10：`verify --require-sealed` 仍 sealed/18；`audit` OK；`check-paths --feature F073` ok；diff ⊆ 9 条 allowed_paths。"
+  ],
+  "acceptance_profile": "game_framework",
+  "allowed_paths": [
+    "addons/gmgf/core/action/consumer.gd",
+    "examples/exec_demo/run.gd",
+    "examples/exec_demo/demo_scene.tscn",
+    "examples/exec_demo/data/actions.json",
+    "examples/exec_demo/README.md",
+    "tests/integration/exec_demo/exec_demo_suite.gd",
+    "tests/unit/action/consumer_seam_suite.gd",
+    "tests/run.gd",
+    "docs/features/F073.json"
+  ],
+  "contract_version": "PLAN-1.1",
+  "depends_on": [
+    "F068",
+    "F069",
+    "F070",
+    "F071",
+    "F072"
+  ],
+  "id": "F073",
+  "leaves": [
+    "E3-L03",
+    "E3-L04"
+  ],
+  "notes": "SPEC V1.0 §15/§16；D-03 Action ID + 解析表（data/actions.json 只做结构映射，不含数值）；D-04 新建目录；D-08 game_framework。",
+  "priority": "high",
+  "scenarios": [],
+  "source": "负责人 2026-12-11《GMGF-EL-008：Phase 9 正式登记与 F068 首项开发执行令》 + GMGF-EL-007《PHASE9-FEATURE-AUTHORIZATION-PACK.md》§3",
+  "status": "pending",
+  "title": "CommandQueue Consumer 接缝 + 真实 Demo exec_demo（EL-3 后半）"
+}

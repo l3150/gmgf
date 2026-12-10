@@ -1,0 +1,37 @@
+{
+  "acceptance_criteria": [
+    "A1：record(entry) 无返回值、纯旁路；Runner 不读 Recorder 字段。",
+    "A2：有 / 无 Recorder 时 order_log() + outcomes() 的序列化结果逐字节相同。",
+    "A3：五类条目齐全：executed（含 execution_status）/ skipped_duplicate / skipped / cancelled / rejected。",
+    "A4：记录失败不改业务结果；errors() 与 diagnostics 可见（故障隔离 + 可观测）。",
+    "A5：批次上限 4096 条；4097 条输入后保留 4096、overflow_count()==1。",
+    "A6：溢出只留一条 diagnostic {code=recorder_overflow, limit=4096, dropped=n}。",
+    "A7：Runner 侧仅注入点改动，不改变 F068/F069 判定逻辑（静态扫描确认无字段读取）。",
+    "A8：不做持久化、不作为合规审计存档（V2）。",
+    "A9：套件 recorder 全绿，`all` 增量 ≥20（配额 20）。",
+    "A10：`verify --require-sealed` 仍 sealed/18；`audit` OK；`check-paths --feature F071` ok；diff ⊆ 5 条 allowed_paths。"
+  ],
+  "acceptance_profile": "game_framework",
+  "allowed_paths": [
+    "addons/gmgf/core/action/recorder.gd",
+    "addons/gmgf/core/action/runner.gd",
+    "tests/unit/action/recorder_suite.gd",
+    "tests/run.gd",
+    "docs/features/F071.json"
+  ],
+  "contract_version": "PLAN-1.1",
+  "depends_on": [
+    "F068"
+  ],
+  "id": "F071",
+  "leaves": [
+    "E2-L01",
+    "E2-L02"
+  ],
+  "notes": "SPEC V1.0 §9；OD-05 有界 4096；实施顺序 EL-006 批次 B3（先于 F070）。",
+  "priority": "high",
+  "scenarios": [],
+  "source": "负责人 2026-12-11《GMGF-EL-008：Phase 9 正式登记与 F068 首项开发执行令》 + GMGF-EL-007《PHASE9-FEATURE-AUTHORIZATION-PACK.md》§3",
+  "status": "pending",
+  "title": "执行记录器 Recorder（EL-2 前半）"
+}

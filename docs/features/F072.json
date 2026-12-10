@@ -1,0 +1,41 @@
+{
+  "acceptance_criteria": [
+    "A1：五种取消时机各有 Outcome 码：cancelled_before_start / cancelled / pump_stopped / abandoned。",
+    "A2：当前动作 → cancelled/<reason>；后续（含兄弟与外层）→ skipped/cancelled 并进 skipped_ids()。",
+    "A3：已完成动作保持 ok；副作用不回滚；取消不可撤销、无 resume。",
+    "A4：max_steps 默认 -1（不限）；耗尽后下一个需要等待的动作 → timeout，且不再消耗预算。",
+    "A5：预算不超支：steps_used() <= max_steps（全树共享）。",
+    "A6：同步动作不消耗预算（max_steps=0 时同步动作仍 ok）。",
+    "A7：泵停滞不超时（负向断言）：无墙钟看门狗，泵不推进时预算不消耗。",
+    "A8：abort_pump() → cancelled/pump_stopped；abandon() → ABANDONED（runner_abandoned）。",
+    "A9：`core/action/**` 静态扫描 process_frame / Timer / add_child 命中 0；Runner 不反向驱动泵。",
+    "A10：套件 cancel_timeout + pump 全绿，`all` 增量 ≥20（配额 49）。",
+    "A11：F068/F069 同步用例仍全绿（一次性语义未被异步路径破坏）。",
+    "A12：`verify --require-sealed` 仍 sealed/18；`audit` OK；`check-paths --feature F072` ok。"
+  ],
+  "acceptance_profile": "game_framework",
+  "allowed_paths": [
+    "addons/gmgf/core/action/runner.gd",
+    "addons/gmgf/core/action/pump.gd",
+    "tests/unit/action/cancel_timeout_suite.gd",
+    "tests/unit/action/pump_suite.gd",
+    "tests/run.gd",
+    "docs/features/F072.json"
+  ],
+  "contract_version": "PLAN-1.1",
+  "depends_on": [
+    "F068",
+    "F069"
+  ],
+  "id": "F072",
+  "leaves": [
+    "E3-L01",
+    "E3-L02"
+  ],
+  "notes": "SPEC V1.0 §10/§11/§12；OD-11 泵预算、OD-12 宿主持泵；无墙钟看门狗（NOT-IMPLEMENTED）。",
+  "priority": "high",
+  "scenarios": [],
+  "source": "负责人 2026-12-11《GMGF-EL-008：Phase 9 正式登记与 F068 首项开发执行令》 + GMGF-EL-007《PHASE9-FEATURE-AUTHORIZATION-PACK.md》§3",
+  "status": "pending",
+  "title": "异步执行、取消与泵预算（EL-3 前半）"
+}

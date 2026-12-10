@@ -1,0 +1,40 @@
+{
+  "acceptance_criteria": [
+    "A1：固定顺序：数值输入 → 变换链 → 否决检查 → 最终 Outcome。",
+    "A2：transform(value, kind) 按 transforms 数组下标串行，返回 {value, sequence} 并逐步留痕。",
+    "A3：veto(stage, value) 空串放行、非空否决，且不得修改数值。",
+    "A4：transform 与 veto 禁止共用同一回调名。",
+    "A5：value 与 sequence 同源（同一次计算），无二次计算。",
+    "A6：否决记录独立：meta.vetoed / veto_reason / veto_sequence。",
+    "A7：同批次多动作共享同一条链；两次运行顺序一致（可复现）。",
+    "A8：链容器为显式 Array[Callable]，禁止用 Dictionary 承载（静态扫描）。",
+    "A9：`addons/gmgf/gameplay/**` 零改动（git diff --name-only 不含该前缀），damage_pipeline 形参与 _allow 语义不变。",
+    "A10：as_modify()/as_intercept() 适配既有 resolve() 形参（1 参 / 2 参），V1 不改形参名。",
+    "A11：套件 transform_chain + veto_chain 全绿，`all` 增量 ≥20（配额 22）。",
+    "A12：`verify --require-sealed` 仍 sealed/18；`audit` OK；`check-paths --feature F070` ok。"
+  ],
+  "acceptance_profile": "game_framework",
+  "allowed_paths": [
+    "addons/gmgf/core/action/intercept.gd",
+    "addons/gmgf/core/action/context.gd",
+    "tests/unit/action/transform_chain_suite.gd",
+    "tests/unit/action/veto_chain_suite.gd",
+    "tests/run.gd",
+    "docs/features/F070.json"
+  ],
+  "contract_version": "PLAN-1.1",
+  "depends_on": [
+    "F068"
+  ],
+  "id": "F070",
+  "leaves": [
+    "E2-L03",
+    "E2-L04"
+  ],
+  "notes": "SPEC V1.0 §7/§16；OD-06 无全局注册表；实施顺序按 EL-006 批次 B4（F071 先行）。",
+  "priority": "high",
+  "scenarios": [],
+  "source": "负责人 2026-12-11《GMGF-EL-008：Phase 9 正式登记与 F068 首项开发执行令》 + GMGF-EL-007《PHASE9-FEATURE-AUTHORIZATION-PACK.md》§3",
+  "status": "pending",
+  "title": "拦截链：transforms / vetoes 两阶段（EL-2 后半）"
+}

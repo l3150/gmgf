@@ -1,0 +1,41 @@
+{
+  "acceptance_criteria": [
+    "A1：`GmgfAction` 提供 action_id / kind / payload / children 四字段，action_id 由构造者给定，Runner 不分配、不改写、不回收。",
+    "A2：同一 Runner 一次 run 内重复 id —— 第二次 status=skipped、error=duplicate_action_id；order_log() 中该 id 出现 1 次，execution_count(id)==2（双计数）。",
+    "A3：生命周期 IDLE→RUNNING→FINISHED；FINISHED 后再调 begin() 返回单条 failed/runner_consumed，且 order_log()/outcomes() 不变。",
+    "A4：RUNNING 期间任何入口 → 单条 failed/reentrant_run；被拒动作执行 0 次；外层批次结果不受影响。",
+    "A5：两个 Runner 并行合法：各自 Context/Recorder 独立，T8 实测 pumps=[2,2]。",
+    "A6：`GmgfActionOutcome` 五态齐全（ok/failed/skipped/cancelled/timeout），非 ok 必带 error；skipped 必带原因。",
+    "A7：`GmgfActionContext` 持 transforms / vetoes 显式 Array（无全局注册表）与 pump / random 注入点。",
+    "A8：批次级拒绝（已消费/重入/放弃/策略不支持）同样返回可读 Outcome，不返回空数组。",
+    "A9：`addons/gmgf/core/action/**` 静态扫描：process_frame / Timer / add_child / Thread / Mutex / Semaphore 命中 0。",
+    "A10：套件 action_lifecycle + reentry_parallel 全绿（fail=0），`all` 断言增量 ≥20（本 Feature 配额 39）。",
+    "A11：新增文件不在 guard 保护面：`verify --require-sealed` 仍 OK / sealed / 18，无需 baseline 或 seal。",
+    "A12：`git diff --name-only` ⊆ 8 条 allowed_paths；`check-paths --feature F068` ok / violations=0。"
+  ],
+  "acceptance_profile": "game_framework",
+  "allowed_paths": [
+    "addons/gmgf/core/action/action.gd",
+    "addons/gmgf/core/action/outcome.gd",
+    "addons/gmgf/core/action/context.gd",
+    "addons/gmgf/core/action/runner.gd",
+    "tests/unit/action/action_lifecycle_suite.gd",
+    "tests/unit/action/reentry_parallel_suite.gd",
+    "tests/run.gd",
+    "docs/features/F068.json"
+  ],
+  "contract_version": "PLAN-1.1",
+  "depends_on": [],
+  "id": "F068",
+  "leaves": [
+    "E1-L01",
+    "E1-L02",
+    "E1-L03"
+  ],
+  "notes": "SPEC V1.0 §1/§2/§3/§4/§8；套件分配 D-05（+2）；断言配额 39（T6 13 + T7 12 + T8 14）。只实现 F068 合同规定子集，不提前建设 F069～F073 抽象层。",
+  "priority": "high",
+  "scenarios": [],
+  "source": "负责人 2026-12-11《GMGF-EL-008：Phase 9 正式登记与 F068 首项开发执行令》 + GMGF-EL-007《PHASE9-FEATURE-AUTHORIZATION-PACK.md》§3",
+  "status": "pending",
+  "title": "执行层 Action 值类型 + 同步 Runner 骨架（EL-1 前半）"
+}

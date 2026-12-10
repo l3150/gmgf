@@ -1,0 +1,41 @@
+{
+  "acceptance_criteria": [
+    "A1：前序遍历，父先于子（order=[1,2,21,22,3]）。",
+    "A2：meta.children 只含直接子动作自己的 Outcome；meta.child_count == 直接子数。",
+    "A3：循环引用 → failed/cycle_detected，遍历有界，不挂起、不栈溢出。",
+    "A4：max_depth 默认 64；set_max_depth(10) 在第 11 层截断；默认配置在 65 层触发 failed/max_depth_exceeded（动作级失败，不是整批失败）。",
+    "A5：max_depth_seen() 可读且与实测深度一致。",
+    "A6：V1 唯一 CONTINUE：子失败不阻断兄弟，失败生成可观察 Outcome。",
+    "A7：set_policy(ABORT_SUBTREE|ABORT_ALL) 返回 &\"unsupported_policy\"，读回策略仍为 CONTINUE。",
+    "A8：即便调用方忽略返回值，begin() 也必须以单条 failed/unsupported_policy 拒绝启动（不得静默降级）。",
+    "A9：strict 容器：子失败（含超时）汇总为父 failed/child_failed。",
+    "A10：父动作成败只由直接子动作自有 Outcome 决定（禁止扫结果区间）。",
+    "A11：套件 failure_policy + deep_tree 全绿，`all` 增量 ≥20（配额 39）。",
+    "A12：`verify --require-sealed` 仍 sealed/18；`audit` OK；`check-paths --feature F069` ok；diff ⊆ 7 条 allowed_paths。"
+  ],
+  "acceptance_profile": "game_framework",
+  "allowed_paths": [
+    "addons/gmgf/core/action/action.gd",
+    "addons/gmgf/core/action/tree.gd",
+    "addons/gmgf/core/action/runner.gd",
+    "tests/unit/action/failure_policy_suite.gd",
+    "tests/unit/action/deep_tree_suite.gd",
+    "tests/run.gd",
+    "docs/features/F069.json"
+  ],
+  "contract_version": "PLAN-1.1",
+  "depends_on": [
+    "F068"
+  ],
+  "id": "F069",
+  "leaves": [
+    "E1-L04",
+    "E1-L05"
+  ],
+  "notes": "SPEC V1.0 §5/§6/§14；依赖 F068 公开签名，不改其已冻结接口。V1 不承诺事务回滚。",
+  "priority": "high",
+  "scenarios": [],
+  "source": "负责人 2026-12-11《GMGF-EL-008：Phase 9 正式登记与 F068 首项开发执行令》 + GMGF-EL-007《PHASE9-FEATURE-AUTHORIZATION-PACK.md》§3",
+  "status": "pending",
+  "title": "动作树、环检测、深度上限与失败传播（EL-1 后半）"
+}
