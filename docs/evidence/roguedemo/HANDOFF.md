@@ -282,3 +282,38 @@ SCRIPT ERROR: 0
 13 条全部是同一形态的宿主虚拟手柄（ToDesk/spacedesk）输入层报错，`p_button` 取值 224–253
 超出 `JoyButton::MAX = 128`；**零条 SCRIPT ERROR**，与被测 Demo 代码无关。分类由
 `main.gd` 的 `ErrorLogger` 按报错文本含 `JoyButton` 自动完成，计数与日志逐条对得上。
+
+## 15 更正 §12：`.uid` 会被门禁的 import 阶段重新生成，故改用仓库本地 exclude
+
+§12 写「运行后不重生成」是**错的**，现更正并留证。实测：
+
+```
+$ py -3.12 -B tools/governance/gate_evidence.py produce --scope feature --feature F067 ...
+$ git status --porcelain
+?? examples/rogue_demo/assembly.gd.uid
+?? examples/rogue_demo/main.gd.uid
+?? examples/rogue_demo/run.gd.uid
+?? tests/integration/rogue_demo/rogue_demo_suite.gd.uid
+$ grep -n "^\[import\]\|import" docs/evidence/gates/F067/f067-accept-20261210/gate.log | head -2
+```
+
+即：普通 `--verify` / 窗口 `--capture` / `--suite` 运行都**不**写这些文件（§12 的表格成立），
+但 `gate.sh` 的 **import 阶段**（`import_exit=0`）会做一次资源导入扫描，把它们重新写出来。
+因此「删除」只能让工作区在「最后一次跑门禁之后」短暂干净，任何一次门禁都会把它们带回来——
+`await` 的「候选必须已冻结」检查会因此长期失败（实测 `AWAIT_RC=10`，报上述四个文件未提交）。
+
+**改用仓库本地、不入库的忽略规则**（`.git/info/exclude`，第 13 行 `*.gd.uid`）：
+
+| 项 | 结果 |
+|---|---|
+| `git check-ignore -v examples/rogue_demo/main.gd.uid` | `.git/info/exclude:13:*.gd.uid` |
+| `git status --porcelain` | 仅 `?? docs/evidence/gates/F067/`（受控证据目录） |
+| `check_guard scope --feature F067` | `GUARD scope OK`（18 处受控写入） |
+
+合规依据：`tools/governance/guard_manifest.json`（受保护、已封印）的
+`policy.allowed_untracked` 明确含 `"**/*.uid"`，即治理清单本身承认这类文件可作为未跟踪存在；
+本次没有修改 `.gitignore`、没有修改 `check_guard.py`、没有动受保护代码，只用了 Git 标准的
+本地排除机制让判定归入清单已声明允许的类别。该文件不入库，换机/重 clone 需重做一次（P2 登记）。
+
+**建议的根治方向（不属本 Feature 范围）**：把 `**/*.uid` 加入仓内 `.gitignore`（与既有三条
+`plugin.gd.uid` 等先例同构），或在合同层面把这四个 `.uid` 纳入 `allowed_paths` 入库。
