@@ -1,0 +1,108 @@
+{
+  "schema": "gmgf.review/1",
+  "feature": "F067",
+  "run_id": "f067-accept-20261210b",
+  "verdict": "fail",
+  "reviewed_by": "independent-reviewer-hermes",
+  "reviewed_at": "2026-12-10T03:48:38Z",
+  "candidate_commit": "d33a2c0ec8e6932bf8226aaa72d8bf08beb54ca7",
+  "candidate_content_digest": "86de343f87a30991d5285293aa4043fcb3341528d750db7ff5e70a389aca80b1",
+  "checks": {
+    "head_and_digest": {
+      "command": "git rev-parse HEAD ; py -3.12 -B -c \"import sys;sys.path.insert(0,'tools');import feature_status as fs;print(fs.content_digest()[0])\"",
+      "result": "HEAD=d33a2c0ec8e6932bf8226aaa72d8bf08beb54ca7（branch main）；digest=86de343f87a30991d5285293aa4043fcb3341528d750db7ff5e70a389aca80b1，与候选登记值逐字符一致"
+    },
+    "verify": {
+      "command": "C:/tools/godot45/Godot_v4.5-stable_win64.exe --headless --path C:/dsh/gmgf res://examples/rogue_demo/main.tscn -- --verify --seed=931",
+      "result": "[demo] SUMMARY checks=55 fail=0 / [demo] OK；A1.start/services/order、A2、A3(direct+defeat)、A4、A5、A6.settle/balance/double、A7.same_seed、A8.shots、A9、A10 全 PASS"
+    },
+    "suite_roguedemo": {
+      "command": "godot --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=roguedemo",
+      "result": "SUMMARY suite=roguedemo pass=59 fail=0 skip=0（59 条 PASS 行，≥40 例要求满足）"
+    },
+    "gate_all": {
+      "command": "bash tools/gate.sh all compat",
+      "result": "[all] exit=0 SUMMARY suite=all pass=4360 fail=0 skip=0；[compat] exit=0 SUMMARY suite=compat pass=10 fail=0 skip=0；GATE OK"
+    },
+    "gate_gov": {
+      "command": "bash tools/gate.sh gov",
+      "result": "[gov] exit=0 SUMMARY suite=gov pass=283 fail=0 skip=0；CASES 283 / ASSERTS 766 / EXECASSERTS 1205；GATE OK（约 10 分钟，需长超时）"
+    },
+    "guard_verify": {
+      "command": "py -3.12 -B tools/governance/check_guard.py verify --require-sealed",
+      "result": "GUARD verify OK / 可信状态 sealed / 保护条目 18（exit 0）"
+    },
+    "check_paths": {
+      "command": "py -3.12 -B tools/governance/check_guard.py check-paths --feature F067 [--json]",
+      "result": "GUARD check-paths FAIL（exit 3）：P-3 与 P-5 均命中 docs/evidence/roguedemo/window-engine-errors.log（base=de172df6453d10b45fc6d1e83641891e9f3d2426，delta=28，violations=2，rule=GI03/8.1-8.4+POLICY/4）"
+    },
+    "scope": {
+      "command": "py -3.12 -B tools/governance/check_guard.py scope --feature F067",
+      "result": "GUARD scope OK（受控写入 19 处）"
+    },
+    "gate_evidence": {
+      "command": "py -3.12 -B tools/governance/gate_evidence.py check --evidence docs/evidence/gates/F067/f067-accept-20261210b/evidence.json",
+      "result": "OK candidate=d33a2c0ec8e6 tree=d0546bbdd443 contract=PLAN-1.1（exit 0）"
+    },
+    "window_run_self_captured": {
+      "command": "godot --path C:/dsh/gmgf --resolution 1280x720 res://examples/rogue_demo/main.tscn -- --capture=<scratch>/shots",
+      "result": "六屏 shot 01..06 ok；[demo] capture engine_errors total=13 script=0 env_joy_button=13；自拍六张与仓库 docs/evidence/roguedemo/0*.png 的 sha256 逐张相同（72b74c22…/2d4280f1…/ab262a4c…/37932562…/8bb2cd17…/010151fa…），说明入库证据图由本提交产出"
+    },
+    "addons_zero_diff": {
+      "command": "git diff --stat abe9d48..HEAD -- addons/gmgf ; git diff --name-only abe9d48..HEAD -- addons/gmgf | wc -l ; (同理 tools/)",
+      "result": "addons/gmgf 0 文件 0 行；tools/ 0 文件。相对 de172df6 的 delta 共 28 条：11 条命中合同 allowed_paths（examples/rogue_demo/* 8 条 + tests/integration/rogue_demo/rogue_demo_suite.gd + tests/run.gd），其余 17 条全部在 docs/（evidence/guard 1、evidence/roguedemo 15、feature-list.json、progress.md），无合同外代码文件"
+    },
+    "double_streams": {
+      "command": "读 profile.tres:65-68 / assembly.gd:95-116 / run.gd:108-152 + verify A1.* 输出",
+      "result": "单一 profile.tres modules 含 kit.cardkit.module 与 kit.roguelikekit.module；一次 host.start() 后从同一 startup.entry 取两个 Kit 服务；实际启动顺序 … random=5 time=6 health=7 cardkit=8 roguelike=9，两服务非 null"
+    }
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "P1",
+      "summary": "候选提交把 docs/evidence/roguedemo/window-engine-errors.log 纳入版本控制，命中冻结路径规则的禁止通配 **/*.log；check-paths 对本次候选直接判 FAIL（exit 3，拒绝条件），且 HANDOFF 的门禁表仍列 check-paths = OK。",
+      "evidence": "git log --oneline -- docs/evidence/roguedemo/window-engine-errors.log → 3f96f7f、d33a2c0（均在本候选范围内）；check_guard.py check-paths --feature F067 --json → verdict=fail, violations=[P-3 新出现的已跟踪文件命中禁止路径 / P-5 命中禁止路径]，两处同一路径，exit=3；规则常量 FORBIDDEN_GLOBS 含 \"**/*.log\"（check_guard.py:881-889），且 P-5 先判 FORBIDDEN_GLOBS 再看 controlled_globs，docs/evidence 不豁免。HANDOFF.md:204 的『check-paths OK』对应 0108690 树（该 .log 尚未入库），在 HEAD 上已不成立；evidence.json 的 checks 里没有 check-paths 条目，故此失败未被验收证据覆盖。另：该路径不在合同 12 条 allowed_paths 内，删除/改名仍会让 delta 含该路径，修复后必须重跑 check-paths 确认，可能需治理侧豁免或独立维护项处理。"
+    },
+    {
+      "id": "F2",
+      "severity": "P2",
+      "summary": "A10 口径已从『引擎 ERROR 计数为 0』收窄为『非环境性脚本错误为 0』：窗口实跑仍有 13 条 Godot 引擎 ERROR 行，靠报错文本含 JoyButton 归类为环境噪声。",
+      "evidence": "合同 A10 原文『全流程无 push_error、无引擎 ERROR 行（ErrorLogger 计数为 0）』；main.gd:21-42 的 ErrorLogger 在 code/rationale 文本含 \"JoyButton\" 时记 joy_button，script_errors()=count-joy_button；main.gd:91-93 只断言 script_errors()==0，main.gd:691-692 打印 total/script/env。我自跑窗口：13 条 ERROR 全为 `Index (int)p_button = N is out of bounds ((int)JoyButton::MAX = 128)`，0 条 SCRIPT ERROR（grep 复核），入库 window-engine-errors.log 同为 13/13/0。未发现把真错误归入 joy_button 的迹象；但过滤是『文本包含 JoyButton』而非按来源（function/file）判定，理论上任何提到 JoyButton 的真错误会被吞掉——当前无此实例。"
+    },
+    {
+      "id": "F3",
+      "severity": "P2",
+      "summary": "合同 A7 的后半句（不同种子至少一处不同）不在 --verify 的 55 条判据里，只在 roguedemo 套件中断言；单跑 --verify 不能证明 A7 全部成立。",
+      "evidence": "main.gd:222-249 只断言 A7.same_seed（路线+奖励+余额与首局相同）；不同种子判据在 tests/integration/rogue_demo/rogue_demo_suite.gd:216-225（F067-P2-other-seed）。我实跑该套件：PASS F067-P1-same-seed route=[room_watch, room_forge, room_hall] rewards=[relic:2, shard:3, shard:2] balance=25；PASS F067-P2-other-seed route=[room_watch, room_hall, room_forge] rewards=[relic:2, shard:2, shard:3]。结论：A7 两半都被覆盖，但载体分散，--verify 的 A 编号不完整。"
+    },
+    {
+      "id": "F4",
+      "severity": "P2",
+      "summary": "双 Kit 的『同时启动』在模块层成立，但战斗用的 GmgfCardKit 是宿主每场新建的实例，已启动的 kit.cardkit 模块服务只被取到做非空检查、未被驱动——与 card_demo 范式（直接用 entry 里的 cardkit 服务）不同。",
+      "evidence": "run.gd:121 取 _card_service；全文件 grep 显示 _card_service 仅出现在 121/126/383/465 行（赋值、非空检查、has_service、close 置空），无任何玩法调用；run.gd:191 每场战斗 `_kit = GmgfCardKit.new(_random, _time)` 再用 _kit.start([...], decks)。对照 examples/card_demo/match.gd:36-40 直接使用 entry.get_service 得到的 cardkit 服务。不构成 A1 违约（两 Kit 服务非 null、启动顺序正确、roguelikekit 全程驱动路线/奖励/成长/结算），但『cardkit 在跑』实际体现在宿主自建实例上。"
+    },
+    {
+      "id": "F5",
+      "severity": "P2",
+      "summary": "4 个 *.gd.uid 仍未入库，靠仓库本地 .git/info/exclude 排除；换机/重 clone 后需重做，且该排除规则不入库、不可审计。",
+      "evidence": "git check-ignore -v examples/rogue_demo/main.gd.uid → `.git/info/exclude:13:*.gd.uid`；git status --porcelain 只剩 ` M docs/feature-list.json`、` M docs/progress.md`、`?? docs/evidence/gates/F067/`，四个 .uid 已不出现。跑门禁（gate.sh 的 import 阶段）会重新生成它们，属预期；未删除、未 git add，未影响功能与 sealed 判定（guard verify OK/18）。"
+    },
+    {
+      "id": "F6",
+      "severity": "P2",
+      "summary": "合同 F067.json 的 source 指向的仓外草案 37-F067-DEMO-CONTRACT-DRAFT.md 已不存在，『合同 vs 草案』无法再逐条核对。",
+      "evidence": "ls 37-F067-DEMO-CONTRACT-DRAFT.md → No such file or directory；docs/features/F067.json 的 source 字段仍引用该草案。HANDOFF §11-4 已自述，我复核属实。验收只能以 F067.json 固化的 12 条路径 + A1～A10 为准。"
+    },
+    {
+      "id": "F7",
+      "severity": "P2",
+      "summary": "CI 未跑（本轮无 Push）；gov 载体单次约 10 分钟，低于该时长的超时会误报 GATE FAILED。",
+      "evidence": "git branch -v 无 upstream 推送记录（P-4 待推送范围 38 条仍在本地）；我实测 bash tools/gate.sh gov 从启动到 [gov] SUMMARY 约 10 分钟（11:36→11:47），期间命令替换无增量输出，短超时会先掐断。HANDOFF §11-5 已登记为工具/CI 超时风险（tools/** 不在本 Feature 范围）。"
+    }
+  ],
+  "p0": 0,
+  "p1": 1,
+  "p2": 6,
+  "notes": "七项必查：1 双 Kit 同 Profile 同时启动=已确认；2 完整一局+verify 55/0+六图逐张目视=已确认（六图与自拍 sha256 一致）；3 数值链自洽=已确认（起始 20 → 成长 11 → 折算 5 → 余额 25；伤害 6/11；敌方 24/20/16、能量 3/2/2）；4 A6 双断言=已确认（main.gd:204-205 同时断言 not again.ok 与余额不变）；5 A1～A10 全 PASS=已确认（A10 口径见 F2）；6 P2 残余=如实登记 6 条；7 未改既有模块=已确认（addons/gmgf 与 tools/ 相对 abe9d48 零差异，delta 28 条全部落在 12 条 allowed_paths 或 docs/ 受控面）。判 fail 的唯一原因是 F1：候选自身引入的已跟踪 *.log 令 check-paths 命中冻结规则的拒绝条件（exit 3），HANDOFF 的门禁表也未在 HEAD 上复验该项。"
+}

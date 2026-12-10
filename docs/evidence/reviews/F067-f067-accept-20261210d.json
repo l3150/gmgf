@@ -1,0 +1,139 @@
+{
+  "schema": "gmgf.review/1",
+  "feature": "F067",
+  "run_id": "f067-accept-20261210d",
+  "verdict": "pass",
+  "reviewed_by": "independent-reviewer-hermes-r2",
+  "reviewed_at": "2026-12-10T04:19:13Z",
+  "candidate_commit": "cb2fe3889a2b5dc2f07d9c42ff78adac068550a4",
+  "candidate_content_digest": "c39bf554af556dea0c68262bdd5f0941199a12182e172ac9b6df5bec5846b644",
+  "environment": {
+    "host": "Windows 11 + git-bash",
+    "engine": "4.5.stable.official.876b29033",
+    "godot_bin": "C:/tools/godot45/Godot_v4.5-stable_win64.exe",
+    "scratch": "C:/Users/Administrator/AppData/Local/hermes/cache/scratch/f067-review-round2",
+    "readonly": true
+  },
+  "checks": {
+    "commit_and_digest": {
+      "command": "git rev-parse HEAD ; py -3.12 -B -c \"import sys;sys.path.insert(0,'tools');import feature_status as fs;print(fs.content_digest()[0])\"",
+      "result": "cb2fe3889a2b5dc2f07d9c42ff78adac068550a4 / c39bf554af556dea0c68262bdd5f0941199a12182e172ac9b6df5bec5846b644",
+      "match": "两者与候选声明一致；evidence.json content_digest_before/after 亦为同值"
+    },
+    "1_dual_kit_one_profile": {
+      "command": "cat -n examples/rogue_demo/profile.tres ; cat -n examples/rogue_demo/assembly.gd ; awk 'NR>=108&&NR<=160' examples/rogue_demo/run.gd ; godot --headless ... main.tscn -- --verify --seed=931",
+      "result": "PASS",
+      "evidence": "profile.tres:51-56 id=\"kit.cardkit.module\" provides kit.cardkit；:58-63 id=\"kit.roguelikekit.module\" provides kit.roguelikekit；:68 modules 数组同时含 SubResource(\"cardkit\") 与 SubResource(\"roguelikekit\")。assembly.gd:4 const PROFILE: GmgfProfile = preload(\"profile.tres\")；:95 create_host(profile: GmgfProfile = PROFILE)；:111-114 两个工厂分别返回 GmgfCardKitModule / GmgfRoguelikeKitModule。run.gd:116 _host = Assembly.create_host()（同一 profile，单宿主）；:117 _host.start()；:120-123 取回 kit.roguelikekit 与 kit.cardkit 服务；:126-128 任一为 null 即失败；:130-131 记录 startup.started 顺序。运行输出 [demo] A1.services PASS 顺序 gameplay.ability, ..., service.random.module, service.time.module, gameplay.health, kit.cardkit.module, kit.roguelikekit.module；[demo] A1.order PASS random=5 time=6 cardkit=8 roguelike=9；[demo] A1.stop PASS 停止诊断 0 条。结论：两 Kit 由同一个 GmgfProfile 装配、同一次 start() 内激活，random/time 先于两 Kit。"
+    },
+    "2_full_run_window_and_verify": {
+      "command": "\"$GODOT_BIN\" --path C:/dsh/gmgf --resolution 1280x720 res://examples/rogue_demo/main.tscn -- --capture=<scratch>/capture ; \"$GODOT_BIN\" --headless --path C:/dsh/gmgf res://examples/rogue_demo/main.tscn -- --verify --seed=931",
+      "result": "PASS",
+      "evidence": "真实窗口（非 headless，OpenGL 3.3 AMD Radeon RX 6750 GRE）走完 路线→战斗→奖励→成长→结算→结束：日志 [demo] shot 01-route.png ok … 06-end.png ok；[demo] capture done；退出码 0。生成 6 张 1280x720 PNG，与入库 docs/evidence/roguedemo/01..06 逐张 sha256 完全相同（72b74c22a1e49ed1 / 2d4280f1d55d515a / ab262a4cabf68ab4 / 3793256298552f0d / 8bb2cd17f2641b6b / 010151fab7a2f08c）。--verify headless：[demo] SUMMARY checks=55 fail=0 与 [demo] OK。六张既有证据图逐张目视核对：01 路线（种子931/余额20/三房守卫24/20/16）、02 战斗（旅人30/30、守望者24/24、回合1、能量3/3、铁壁5/打击6/重击11）、03 奖励（遗物×2必得/碎片×4必得/碎片×5随机，与 rooms.json room_watch 三条目逐项一致）、04 成长（6点、1/3、遗物×2）、05 结算（20→25 +5、成长11折算5）、06 结束（胜利、路线、最终余额25、末行“本局结束：胜利，余额 25”）。六图互异且可独立对照 rooms.json/enemies.json/cards.json/rules.json 复算。"
+    },
+    "3_outcome_reward_numeric_chain": {
+      "command": "cat examples/rogue_demo/data/{rules,cards,enemies,rooms}.json ; verify 日志 A1.*/A3.*/A4.*/A5.*/A6.*",
+      "result": "PASS",
+      "evidence": "数值链闭合：玩家 30 HP、3 能量/回合、手牌上限 3；敌方 望楼守望者24HP/3能量(intents heavy,strike,guard) → 炉卫20HP/2能量 → 腐泥16HP/2能量；卡牌 打击6/重击11/铁壁治疗5/调息4/凝神抽2。实测：房间1 重击 守望者24→13（11伤害，能量3→1）；自动战斗后 24→0；房间2 打击 炉卫20→14（6伤害）；房间3 重击 腐泥16→5、再击 5→0。奖励候选三间分别为 [relic2,shard4,shard5]/[shard3,relic1,relic2]/[shard2,relic1,shard3]，全部命中 rooms.json 条目且必得项齐全。选 index0 得 relic2(+6)、shard3(+3)、shard2(+2)，成长序列 [6,9,11]，终值 11 == Σ(背包 relic2×3 + shard5×1)=11。结算 11/growth_per_resource 2 = 5 金币，起始 20 → 账单 15+5=25，实际余额 25（增量 5 == 结算返回值）。"
+    },
+    "4_double_settle_rejected": {
+      "command": "awk 'NR>=197&&NR<=209' examples/rogue_demo/main.gd ; awk 'NR>=317&&NR<=333' examples/rogue_demo/run.gd ; verify 输出 A6.double",
+      "result": "PASS",
+      "evidence": "main.gd:205-208 两半断言齐全：var before_again: int = run.wallet_balance()；var again: GmgfResult = run.settle()；_expect(\"A6.double\", not again.ok and run.wallet_balance() == before_again, ...)——既断言被拒（not ok），又断言余额不变（== before_again）。run.gd:321 允许 SETTLED 进入 settle() 以便把拒绝下沉到 Kit 状态机；:323 balance_before；:324 _rogue.settle(_wallet) 失败即 return，balance_after/settle_amount 不被改写。运行输出：[demo] A6.double PASS 重复结算被拒（当前会话状态不允许此操作：SETTLED），余额保持 25。"
+    },
+    "5_acceptance_A1_A10": {
+      "command": "verify 日志逐条 + tests/integration/rogue_demo/rogue_demo_suite.gd 源码核对",
+      "result": "PASS（A1–A10 在冻结种子 931 下全部 PASS；口径说明见 findings）",
+      "evidence": "A1 Profile 同起双 Kit、服务非 null、random(5)/time(6) 先于 cardkit(8)/roguelike(9) — PASS。A2 路线 3 房且 id 互异（残破望楼→废弃熔炉→坍塌大厅），current_room=room_watch — PASS；跨种子 932 路线变为 残破望楼→坍塌大厅→废弃熔炉，证明与种子绑定且非恒定 — PASS。A3 每间胜利后 CHOOSING_REWARD（A3.choosing1-3 PASS）、失败支线余额 20→20 且结算被拒、settle_amount 0 — PASS。A4 三间候选与 rooms.json 逐项一致且必得项全在（A4.match1-3 PASS） — PASS。A5 成长 [6,9,11] 单调不减、终值 11 == Σ(数量×rules)=11 — PASS（判据强度见 F3）。A6 结算增量 5==返回值、二次结算被拒且余额 25 不变 — PASS。A7 同种子两局路线/奖励/余额逐项相同（A7.same_seed PASS），不同种子不同（932 路线与奖励序列均变） — PASS。A8 六图存在/非空/1280x720/互异（suite F067-V1-* 六条 + V1 汇总 6/6） — PASS。A9 结束屏含“胜利/失败 + 最终余额”（A9.summary/A9.log、06-end 目视） — PASS。A10 代码为合同原文口径：main.gd:93 _expect(\"A10\", _errors.count == 0, ...)，注释 :91-92 明示 joy_button 分类不参与 A10；运行输出 A10 PASS 计数 0 — PASS（窗口路径残余见 F1/F5）。"
+    },
+    "6_p2_residuals": {
+      "command": "多轮 --seed 复跑 + 窗口日志分类统计 + 代码路径核对",
+      "result": "7 项 P2 已登记（F1–F7），无 P0/P1",
+      "evidence": "见 findings。"
+    },
+    "7_public_interface_unmodified": {
+      "command": "git diff --stat abe9d48 HEAD -- addons/gmgf ; git diff --stat abe9d48 -- addons/gmgf ; git diff --name-status abe9d48 HEAD",
+      "result": "PASS（addons 零差异；12/12 allowed_paths 命中，越界仅 docs/ 受控证据与状态）",
+      "evidence": "git diff abe9d48 HEAD -- addons/gmgf 与含工作树的 git diff abe9d48 -- addons/gmgf 均为空 → 框架公共接口零改动（abe9d48 = F066 accept 收尾 2026-12-10 04:03:05 +0800）。abe9d48..HEAD 变更 29 个文件：examples/rogue_demo/{assembly.gd,run.gd,main.gd,main.tscn,profile.tres}, examples/rogue_demo/data/{cards,rooms,rules,enemies}.json, tests/integration/rogue_demo/rogue_demo_suite.gd, tests/run.gd, docs/features/F067.json = 12/12 精确命中 allowed_paths（脚本比对 missing=[]）；余 17 项全部为 docs/evidence/guard/F067-auth.json、docs/evidence/roguedemo/*（6 png + 6 .png.import + HANDOFF.md + window-engine-errors.txt）、docs/feature-list.json、docs/progress.md，均属 docs/ 受控证据/状态，check-paths --feature F067 与 scope --feature F067 均 OK。tests/run.gd 改动仅为 SUITES 数组新增 \"roguedemo\" 与 _run_suite 分支，未改判分协议。addons 之外无 tools/**、无其他 examples/** 改动。"
+    },
+    "extra_suite_roguedemo": {
+      "command": "\"$GODOT_BIN\" --headless --path C:/dsh/gmgf -s res://tests/run.gd -- --suite=roguedemo",
+      "result": "SUMMARY suite=roguedemo pass=59 fail=0 skip=0（≥40 例要求满足）"
+    },
+    "extra_gate_all": {
+      "command": "bash tools/gate.sh all",
+      "result": "[all] exit=0 SUMMARY suite=all pass=4360 fail=0 skip=0 / GATE OK；相对冻结基线 4301 = +59（≥+20）"
+    },
+    "extra_gate_compat": {
+      "command": "bash tools/gate.sh compat",
+      "result": "[compat] exit=0 SUMMARY suite=compat pass=10 fail=0 skip=0 / GATE OK；基线 10，不回归"
+    },
+    "extra_gate_gov": {
+      "command": "bash tools/gate.sh gov",
+      "result": "[gov] exit=0 SUMMARY suite=gov pass=283 fail=0 skip=0 / GATE OK；CASES 283 / ASSERTS 766 / EXECASSERTS 1205；基线 gov=283、gov_asserts=1205，不回归"
+    },
+    "extra_check_paths": {
+      "command": "py -3.12 -B tools/governance/check_guard.py check-paths --feature F067",
+      "result": "GUARD check-paths OK（exit=0）"
+    },
+    "extra_scope": {
+      "command": "py -3.12 -B tools/governance/check_guard.py scope --feature F067",
+      "result": "GUARD scope OK；受控写入 22 处（状态机/证据，不在路径授权范围）"
+    },
+    "extra_verify_sealed": {
+      "command": "py -3.12 -B tools/governance/check_guard.py verify --require-sealed",
+      "result": "GUARD verify OK；可信状态 sealed；保护条目 18（审查前后各跑一次，结果一致）"
+    },
+    "extra_gate_evidence": {
+      "command": "py -3.12 -B tools/governance/gate_evidence.py check --evidence docs/evidence/gates/F067/f067-accept-20261210d/evidence.json",
+      "result": "OK candidate=cb2fe3889a2b tree=891687facc50 contract=PLAN-1.1（exit=0）"
+    }
+  },
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "P2",
+      "summary": "A10 只在 headless 自检路径成立；真实窗口运行 ErrorLogger 计数为 13（全部为宿主虚拟手柄的 JoyButton 越界），窗口侧仅以 script_errors() 自述 0。",
+      "evidence": "窗口运行输出 [demo] capture engine_errors total=13 script=0 env_joy_button=13，13 条均为 ERROR: Index (int)p_button = ... out of bounds ((int)JoyButton::MAX = 128) / at: joy_button (core/input/input.cpp:1304)，无其他 ERROR、无 WARNING；headless --verify 中同类计数 0（A10 PASS）。归因独立验证：未受本 Feature 改动的 examples/card_demo/card_demo.tscn 在同一宿主同分辨率窗口运行 120 帧即产生 12 条完全相同的 JoyButton 错误 → 属宿主环境（ToDesk/spacedesk 虚拟手柄），与 F067 代码无关。残余风险：main.gd:36 以 code/rationale 含 \"JoyButton\" 子串分类，理论上可把含该子串的真错误折进 joy_button；但 A10 用的是 _errors.count（main.gd:93），不受分类影响，分类只影响窗口 script_errors() 的可观测性。"
+    },
+    {
+      "id": "F2",
+      "severity": "P2",
+      "summary": "--verify 只对冻结种子 931 成立，换种子会整份自检失败；失败支线假设“30 回合内必被打死”、通关支线假设“自动战斗必三连胜”，二者都不由种子保证。",
+      "evidence": "自跑多组种子（同命令仅改 --seed）：930 → 55/0；931 → 55/0（合同种子，rules.json seed=931）；932 → 55/1，A3.defeat FAIL「结果 失败，玩家生命 6（30 回合）」（run.gd:536-538 _rounds_hit 在 max_rounds=30 触发时直接置 LOSE，玩家 HP 仍为 6）；933 → 50/5，A3.battle3 FAIL「战斗结果 失败（敌方生命 24 → 12）」；934 → 55/0；935 → 50/6，A3.battle3 FAIL（敌方生命 24 → 1）；936 → 55/1，同 932 的 A3.defeat。结论：A1–A10 在合同冻结参数（种子 931、默认 --capture 目录）下全部成立，PASS 结论不受影响；但 --verify 作为通用入口对 --seed 不鲁棒，换种子会看到 FAILED，属交付残余风险而非本候选违约。"
+    },
+    {
+      "id": "F3",
+      "severity": "P2",
+      "summary": "A5 的“终值 == Σ(背包数量 × growth_per_item)”判据可能被宿主兜底取值掩盖：run.growth() 返回 maxi(kit 成长, 本地重算 Σ)，断言拿它与同公式的本地 Σ 比较。",
+      "evidence": "run.gd:425-428 growth() = maxi(_rogue.growth(), _growth_total())（注释：结算会清空整局成长点，展示时用累计值兜底）；main.gd:192-196 用 expected_growth（Σ inventory×rules）与 run.growth() 比较，suite F067-F5 同样用 run.growth()。若 Kit 成长为 0 或偏低，maxi 会回退到本地 Σ 使断言仍通过，故该断言不能独立证伪 Kit 侧成长。实测本局 Kit 侧取值确为 11（06-end 证据图日志行「选择奖励 shard ×2, 成长 11」由 run.gd:303 的 _rogue.growth() 直接打印），与 Σ 一致，因此 PASS 结论成立，仅判据强度不足。"
+    },
+    {
+      "id": "F4",
+      "severity": "P2",
+      "summary": "A1 只证明“两个 Kit 服务非 null”；战斗实际使用的是 run.gd 新建的第二个 GmgfCardKit 实例，启动期 kit.cardkit 模块提供的实例并未参与战斗。",
+      "evidence": "assembly.gd:111-112 工厂返回 GmgfCardKitModule（其 services() 返回自身 _kit），run.gd:120-123 取回该服务仅用于非 null 校验与 has_service()；真正的战斗 Kit 在 run.gd:191 _kit = GmgfCardKit.new(_random, _time) 另建。合同 A1 原文只要求“两 Kit 服务非 null”且启动顺序正确，故不违约；记录以备后续判断“同一 Kit 实例驱动整局”的实现语义。"
+    },
+    {
+      "id": "F5",
+      "severity": "P2",
+      "summary": "A10 的错误计数窗口从场景 _ready 才开始，引擎/项目启动阶段（_ready 之前）的 ERROR 行不计入 count，“全流程”覆盖有起点。",
+      "evidence": "main.gd:59 _ready() 内 :67-68 才 _errors = ErrorLogger.new(); OS.add_logger(_errors)。此前引擎初始化（渲染后端、驱动、输入设备枚举）产生的错误无法被计数；本次窗口运行的 13 条 JoyButton 错误发生在 logger 挂载之后（逐帧轮询），故被计入，但更早阶段的错误不会被 A10 观察到。"
+    },
+    {
+      "id": "F6",
+      "severity": "P2",
+      "summary": "候选元数据存在轻微不一致：HEAD 提交信息写 run_id=f067-accept-20261210c，而证据包/状态为 f067-accept-20261210d；工作树在 HEAD 之上另有 2 个未提交的状态文件改动。",
+      "evidence": "git log -1 → \"cb2fe38 F067 状态：候选冻结记录（awaiting_review，run_id=f067-accept-20261210c）\"；docs/feature-list.json 工作树写 await_at=2026-12-10T04:03:48Z、run_id=f067-accept-20261210d、candidate_commit=cb2fe38…。git status 显示 M docs/feature-list.json、M docs/progress.md（均为状态机写入），二者在 policy.evidence.exclude_content_digest 内（docs/feature-list.json、docs/progress.md），故 content_digest 仍为 c39bf… 且与候选一致；除这两个状态文件外 HEAD 树与工作树一致（addons 零差异，12 条 allowed_paths 均与 HEAD 相同）。不影响判据，仅提示“参评 commit 的 tree 与实际读取的工作树在这两份状态文件上不同”。"
+    },
+    {
+      "id": "F7",
+      "severity": "P2",
+      "summary": "roguedemo 套件用 Image.load 读取 res:// 下的 png 证据，每次运行产生 6 条引擎 WARNING（导出不适用），属噪声不属错误。",
+      "evidence": "suite 输出每个 F067-V1-* 前均有 WARNING: Loaded resource as image file, this will not work on export: 'res://docs/evidence/roguedemo/0X-....png'；at: load (core/io/image.cpp:2531)，backtrace 指向 rogue_demo_suite.gd:283 _check_screenshots。不影响 pass=59 fail=0 skip=0，但会在 all 套件日志中重复出现。"
+    }
+  ],
+  "p0": 0,
+  "p1": 0,
+  "p2": 7,
+  "notes": "只读审查：未修改任何已跟踪文件，未执行 git add/commit/push/checkout/reset/stash/rm/clean，未调用 feature_status.py 状态机动词、check_guard.py baseline|seal、gate_evidence.py produce。唯一仓库写入为本文件。截图与日志全部落在 C:/Users/Administrator/AppData/Local/hermes/cache/scratch/f067-review-round2/。*.gd.uid 为引擎导入生成的本地元数据（.git/info/exclude 已排除），未删除、未 add。"
+}
