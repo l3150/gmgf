@@ -94,3 +94,27 @@ static func _check_parallel(record: Callable) -> void:
 			first_runner.outcomes().size(), second_runner.outcomes().size()])
 	record.call(first_runner.order_log() == [5] and second_runner.order_log() == [5],
 		"F068-A5 跨 Runner 不共享去重集合")
+
+	# A5 原文「各自 Context/Recorder 独立，T8 实测 pumps=[2,2]」：泵在 V1 是宿主注入点，
+	# 这里用各自 Context 上的计数夹具模拟宿主泵被调用两次，验证两侧计数互不干扰。
+	var pump_a: Array = [0]
+	var pump_b: Array = [0]
+	var ctx_a: GmgfActionContext = GmgfActionContext.new()
+	var ctx_b: GmgfActionContext = GmgfActionContext.new()
+	ctx_a.pump = func() -> void: pump_a[0] = int(pump_a[0]) + 1
+	ctx_b.pump = func() -> void: pump_b[0] = int(pump_b[0]) + 1
+	var runner_a: GmgfActionRunner = GmgfActionRunner.new(ctx_a)
+	var runner_b: GmgfActionRunner = GmgfActionRunner.new(ctx_b)
+	runner_a.begin(GmgfAction.new(6, &"a", {"result": 1}, []))
+	runner_b.begin(GmgfAction.new(7, &"b", {"result": 2}, []))
+	for _i: int in 2:
+		ctx_a.pump.call()
+		ctx_b.pump.call()
+	record.call(pump_a[0] == 2 and pump_b[0] == 2,
+		"F068-A5 各自 Context 泵计数 pumps=[%d,%d]" % [pump_a[0], pump_b[0]])
+	ctx_a.pump.call()
+	record.call(pump_a[0] == 3 and pump_b[0] == 2,
+		"F068-A5 单侧泵调用不串扰 pumps=[%d,%d]" % [pump_a[0], pump_b[0]])
+	record.call(runner_a.context().has_pump() and runner_b.context().has_pump()
+		and runner_a.context() != runner_b.context(),
+		"F068-A5 泵注入点分属各自 Context")

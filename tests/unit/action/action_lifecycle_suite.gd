@@ -17,6 +17,21 @@ class FanoutAction:
 		return children + extra
 
 
+## expand() 覆写内部再次调用同一 Runner：必须被重入拒绝，不得跑出第二批。
+class ReenteringAction:
+	extends GmgfAction
+	var runner_ref: GmgfActionRunner = null
+	var inner: Array = []
+
+	func _init(id_value: int) -> void:
+		super(id_value, &"reentrant", {}, [])
+
+	func expand() -> Array:
+		if runner_ref != null and inner.is_empty():
+			inner = runner_ref.begin(GmgfAction.new(999, &"inner", {"result": 1}, []))
+		return children
+
+
 static func run(record: Callable) -> void:
 	_check_value_type(record)
 	_check_identity_and_duplicate(record)
@@ -393,6 +408,35 @@ static func _check_malformed_and_boundaries(record: Callable) -> void:
 		and snap_runner.outcomes()[0].value == 1
 		and snap_runner.outcome_dicts()[0]["value"] == 1,
 		"F068-A9 outcome_dicts 改动不回写 Runner value=%s" % [snap_runner.outcomes()[0].value])
+
+	# 运行时 error 为空串 / null：与声明通道同口径，视为「无错误」而非畸形
+	var empty_err: GmgfAction = GmgfAction.new(45, &"k", {}, [])
+	empty_err.payload["on_execute"] = func(_a: GmgfAction, _c: GmgfActionContext) -> Variant:
+		return {"error": "", "value": 7}
+	var null_err: GmgfAction = GmgfAction.new(46, &"k", {}, [])
+	null_err.payload["on_execute"] = func(_a: GmgfAction, _c: GmgfActionContext) -> Variant:
+		return {"error": null, "value": 8}
+	var ok_runner: GmgfActionRunner = GmgfActionRunner.new()
+	var ok_batch: Array = ok_runner.begin(
+		GmgfAction.new(47, &"root", {}, [empty_err, null_err]))
+	record.call(ok_batch[1].is_ok() and ok_batch[1].value == 7
+		and ok_batch[1].meta.get("empty_runtime_error") == true,
+		"F068-A9 空串运行时错误按 ok 处理 status=%s" % ok_batch[1].status_name())
+	record.call(ok_batch[2].is_ok() and ok_batch[2].value == 8,
+		"F068-A9 null 运行时错误按 ok 处理 status=%s" % ok_batch[2].status_name())
+
+	# expand() 内部重入：必须被重入拒绝，不得跑出第二批
+	var reenter: ReenteringAction = ReenteringAction.new(100)
+	var reenter_runner: GmgfActionRunner = GmgfActionRunner.new()
+	reenter.runner_ref = reenter_runner
+	var outer_batch: Array = reenter_runner.begin(reenter)
+	record.call(reenter.inner.size() == 1
+		and reenter.inner[0].error == GmgfActionRunner.REENTRANT_RUN,
+		"F068-A4 expand() 内重入被拒 error=%s" % [reenter.inner[0].error])
+	record.call(reenter_runner.order_log() == [100] and outer_batch.size() == 1
+		and reenter_runner.state_id() == GmgfActionRunner.State.FINISHED,
+		"F068-A4 一次 begin 只跑一批 order=%s state=%d" % [
+			[reenter_runner.order_log()], reenter_runner.state_id()])
 
 	# action.to_dict 仍被使用（A1 对外表示）
 	var dict_action: GmgfAction = GmgfAction.new(90, &"k", {"result": 1}, [snap_action])

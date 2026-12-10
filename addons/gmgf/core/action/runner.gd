@@ -116,13 +116,17 @@ func begin(root: GmgfAction) -> Array:
 	if root == null:
 		return [_rejection(INVALID_INPUT, "invalid_root")]
 
-	# 根部直接子项（深度 1）先严格校验：整批拒绝、0 次执行（§5.3、§14 child_failed）。
+	# 先占住生命周期再取子：expand() 可被子类覆写，若它在内部再次调用 begin()，
+	# 必须看到 RUNNING 而被重入拒绝（否则一次 begin 会跑两批）。
+	_state = State.RUNNING
+	# 根部直接子项（深度 1）严格校验：整批拒绝、0 次执行（§5.3、§14 child_failed）。
+	# 拒绝不消耗一次性生命周期，故校验失败时回到 IDLE。
 	var children: Array = root.expand()
 	for index: int in children.size():
 		if not (children[index] is GmgfAction):
+			_state = State.IDLE
 			return [_rejection(INVALID_INPUT, "invalid_child:%d" % index)]
 
-	_state = State.RUNNING
 	var batch: Array = []
 	_visit(root, 0, 0, batch)
 	if _state == State.RUNNING:
@@ -141,10 +145,10 @@ func _visit(action: GmgfAction, depth: int, parent_id_value: int, batch: Array) 
 		))
 		return
 	# 深度判定先于身份登记：被深度拒绝的节点不占用 id、不进 order_log（§5.6）。
-	if depth > MAX_DEPTH:
+	if depth > max_depth():
 		batch.append(GmgfActionOutcome.make(
 			action_id_value, action.kind, GmgfActionOutcome.Status.FAILED, null,
-			MAX_DEPTH_EXCEEDED, {"depth": depth, "limit": MAX_DEPTH}, parent_id_value,
+			MAX_DEPTH_EXCEEDED, {"depth": depth, "limit": max_depth()}, parent_id_value,
 		))
 		return
 	_seen[action_id_value] = true
@@ -209,6 +213,12 @@ func _execute(action: GmgfAction, parent_id_value: int) -> GmgfActionOutcome:
 				return GmgfActionOutcome.make(
 					action.action_id, action.kind, GmgfActionOutcome.Status.FAILED, null,
 					code, {"runtime_failure": true}, parent_id_value,
+				)
+			if runtime_error == null or runtime_error is String or runtime_error is StringName:
+				# error 为空串/空 StringName/null：与 action.declared_error() 同口径，视为「无错误」。
+				return GmgfActionOutcome.make(
+					action.action_id, action.kind, GmgfActionOutcome.Status.OK,
+					data.get("value", null), &"", {"empty_runtime_error": true}, parent_id_value,
 				)
 			# 有失败意图但不是字符串错误码：fail-closed，绝不落回 ok。
 			return GmgfActionOutcome.make(

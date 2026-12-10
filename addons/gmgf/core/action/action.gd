@@ -68,11 +68,6 @@ func declared_error() -> Dictionary:
 	return {"present": true, "malformed": true, "code": &"", "raw": raw}
 
 
-## 简化入口：声明失败时返回错误码，否则返回空 StringName（不区分 malformed）。
-func error_code() -> StringName:
-	return declared_error()["code"]
-
-
 ## payload["on_execute"] 存在（非 null）却不是 Callable：视为配置错误而非「无钩子」。
 func hook_malformed() -> bool:
 	if not payload.has("on_execute"):
