@@ -1,5 +1,5 @@
 extends RefCounted
-## F068 套件 B：重入拒绝与双 Runner 并行（SPEC V1.0 §4）。
+## F068 套件 B：重入拒绝与双 Runner 并行（SPEC V1.0 §4、§5.2）。
 ## 执行权唯一由 begin() 持有；RUNNING 期间的任何入口都必须是可读拒绝，不得递归执行。
 
 
@@ -14,11 +14,10 @@ static func _check_reentry(record: Callable) -> void:
 	var nested: GmgfAction = GmgfAction.new(99, &"nested", {"result": &"inner"}, [])
 	var probe: GmgfAction = GmgfAction.new(1, &"probe", {}, [])
 	probe.payload["on_execute"] = func(_action: GmgfAction, _context: GmgfActionContext) -> Variant:
-		var held: Array = nested_result
 		var inner: Array = runner.begin(nested)
 		for item: Variant in inner:
 			var outcome: GmgfActionOutcome = item
-			held.append(outcome)
+			nested_result.append(outcome)
 		return &"outer"
 	var batch: Array = runner.begin(probe)
 	record.call(nested_result.size() == 1, "F068-A4 重入入口返回单条 Outcome n=%d" % nested_result.size())
@@ -27,8 +26,10 @@ static func _check_reentry(record: Callable) -> void:
 		"F068-A4 重入被拒状态=%s" % rejection.status_name())
 	record.call(rejection.error == GmgfActionRunner.REENTRANT_RUN,
 		"F068-A4 重入错误码=%s" % rejection.error)
-	record.call(not runner.order_ids().has(99),
-		"F068-A4 被拒动作执行 0 次 order=%s" % [runner.order_ids()])
+	record.call(str(rejection.meta.get("batch_rejection", "")) == "reentrant_run",
+		"F068-A4 重入拒绝标记 batch_rejection=%s" % rejection.meta.get("batch_rejection"))
+	record.call(not runner.order_log().has(99),
+		"F068-A4 被拒动作执行 0 次 order=%s" % [runner.order_log()])
 	record.call(runner.execution_count(99) == 0,
 		"F068-A4 execution_count(99)=%d" % runner.execution_count(99))
 	record.call(batch.size() == 1 and batch[0].is_ok() and batch[0].value == &"outer",
@@ -40,8 +41,10 @@ static func _check_reentry(record: Callable) -> void:
 
 
 static func _check_parallel(record: Callable) -> void:
-	var inner_runner: GmgfActionRunner = GmgfActionRunner.new()
-	var outer_runner: GmgfActionRunner = GmgfActionRunner.new()
+	var inner_context: GmgfActionContext = GmgfActionContext.new()
+	var outer_context: GmgfActionContext = GmgfActionContext.new()
+	var inner_runner: GmgfActionRunner = GmgfActionRunner.new(inner_context)
+	var outer_runner: GmgfActionRunner = GmgfActionRunner.new(outer_context)
 	var states_during: Array = []
 	var inner_batch: Array = []
 	var inner_action: GmgfAction = GmgfAction.new(10, &"inner", {"result": &"b"}, [])
@@ -56,10 +59,10 @@ static func _check_parallel(record: Callable) -> void:
 	var outer_batch: Array = outer_runner.begin(outer)
 	record.call(inner_batch.size() == 1 and inner_batch[0].is_ok(),
 		"F068-A5 内层 Runner 可完整跑一批 n=%d" % inner_batch.size())
-	record.call(inner_runner.order_ids() == [10],
-		"F068-A5 内层 order 独立 order=%s" % [inner_runner.order_ids()])
-	record.call(outer_runner.order_ids() == [1],
-		"F068-A5 外层 order 不含内层 id order=%s" % [outer_runner.order_ids()])
+	record.call(inner_runner.order_log() == [10],
+		"F068-A5 内层 order 独立 order=%s" % [inner_runner.order_log()])
+	record.call(outer_runner.order_log() == [1],
+		"F068-A5 外层 order 不含内层 id order=%s" % [outer_runner.order_log()])
 	record.call(states_during.size() == 1 and int(states_during[0]) == GmgfActionRunner.State.RUNNING,
 		"F068-A5 内层运行时外层仍 RUNNING states=%s" % [states_during])
 	record.call(inner_runner.state_id() == GmgfActionRunner.State.FINISHED,
@@ -69,6 +72,12 @@ static func _check_parallel(record: Callable) -> void:
 	record.call(outer_runner.execution_count(10) == 0 and inner_runner.execution_count(10) == 1,
 		"F068-A5 去重集合按 Runner 隔离 outer=%d inner=%d" % [
 			outer_runner.execution_count(10), inner_runner.execution_count(10)])
+	record.call(outer_runner.context() != inner_runner.context(),
+		"F068-A5 两 Runner Context 不是同一实例")
+	inner_context.transforms.append(func(value: Variant, _kind: StringName) -> Variant: return value)
+	record.call(inner_context.transforms.size() == 1 and outer_context.transforms.is_empty(),
+		"F068-A5 向一方注入 transform 不影响另一方 inner=%d outer=%d" % [
+			inner_context.transforms.size(), outer_context.transforms.size()])
 	var shared: GmgfAction = GmgfAction.new(5, &"shared", {"result": &"s"}, [])
 	var first_runner: GmgfActionRunner = GmgfActionRunner.new()
 	var second_runner: GmgfActionRunner = GmgfActionRunner.new()
@@ -83,3 +92,5 @@ static func _check_parallel(record: Callable) -> void:
 	record.call(first_runner.outcomes().size() == 1 and second_runner.outcomes().size() == 1,
 		"F068-A5 两 Runner outcomes 互不合并 first=%d second=%d" % [
 			first_runner.outcomes().size(), second_runner.outcomes().size()])
+	record.call(first_runner.order_log() == [5] and second_runner.order_log() == [5],
+		"F068-A5 跨 Runner 不共享去重集合")
