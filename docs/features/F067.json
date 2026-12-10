@@ -1,0 +1,46 @@
+{
+  "id": "F067",
+  "title": "Roguelike 卡牌 Demo：双 Kit 装配与一局可玩循环（G-L01～G-L04）",
+  "status": "pending",
+  "depends_on": [],
+  "contract_version": "PLAN-1.1",
+  "source": "负责人 2026-12-10《GMGF F067 — Roguelike 卡牌 Demo 实施授权》 + 仓外草案 37-F067-DEMO-CONTRACT-DRAFT.md（D3-PRECONDITIONS）",
+  "leaves": [
+    "G-L01",
+    "G-L02",
+    "G-L03",
+    "G-L04"
+  ],
+  "scenarios": [],
+  "allowed_paths": [
+    "examples/rogue_demo/profile.tres",
+    "examples/rogue_demo/assembly.gd",
+    "examples/rogue_demo/run.gd",
+    "examples/rogue_demo/main.gd",
+    "examples/rogue_demo/main.tscn",
+    "examples/rogue_demo/data/cards.json",
+    "examples/rogue_demo/data/rooms.json",
+    "examples/rogue_demo/data/rules.json",
+    "examples/rogue_demo/data/enemies.json",
+    "tests/integration/rogue_demo/rogue_demo_suite.gd",
+    "tests/run.gd",
+    "docs/features/F067.json"
+  ],
+  "acceptance_criteria": [
+    "A1：Profile 同时起 cardkit + roguelikekit，两 Kit 服务非 null，模块启动顺序为 random/time 先于两个 Kit。",
+    "A2：route 长度为 3 且三房间 id 互不重复，路线与种子绑定。",
+    "A3：每个房间胜利后 roguelikekit 状态为 CHOOSING_REWARD；失败支线钱包余额不变、不产生结算。",
+    "A4：三间奖励候选与 rooms.json 条目逐项一致（item_id + quantity），必得项全部出现在候选内。",
+    "A5：growth() 每间单调不减，且终值 == Σ(背包数量 × rules.growth_per_item)。",
+    "A6：settle() 后 wallet.balance() 增量 == 结算返回值；同一局二次结算被拒且余额不变。",
+    "A7：同种子两局路线与奖励序列逐项相同；不同种子至少一处不同（可复现且非恒定）。",
+    "A8：--capture 输出六张 png（路线/战斗/奖励/成长/结算/结束），均存在、非空、互异。",
+    "A9：结束屏文本包含胜/负与最终余额。",
+    "A10：全流程无 push_error、无引擎 ERROR 行（ErrorLogger 计数为 0）。",
+    "载体：新增自动测试 tests/integration/rogue_demo/rogue_demo_suite.gd 全部通过（≥40 例），game_framework 的 all 载体相对冻结基线至少 +20；compat 不回归；gov 不回归。",
+    "边界：addons/gmgf/** 零改动；六张截图入库 docs/evidence/roguedemo/**；不为截图或 UI 效果修改治理门禁。"
+  ],
+  "notes": "方案依据 37 号草案：同一 GmgfProfile 装配 cardkit + roguelikekit，宿主持有 GmgfWallet；逻辑层（run.gd，纯逻辑可被测试直接实例化）与 UI 层（main.gd + main.tscn，六屏 + --verify + --capture）分离；规则/卡/敌/房间全部外置 data/*.json，源码不写死规则数值。allowed_paths 12 条与真实实施文件逐条一致（不用通配符）；截图落在受控目录 docs/evidence/**，不占 allowed_paths 名额。按 G-L01→G-L04 严格串行，单叶一次提交。本 Feature 只做到重封印与正式验收前置点：不 accept、不 Push、不申请新重封印额度、不启动 F068 或 G-002 C 阶段。",
+  "priority": "high",
+  "acceptance_profile": "game_framework"
+}
