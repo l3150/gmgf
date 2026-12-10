@@ -20,16 +20,26 @@ const FONT_SMALL: int = 12
 
 class ErrorLogger extends Logger:
 	var count: int = 0
+	var joy_button: int = 0
 	var _mutex: Mutex = Mutex.new()
 
 	func _log_error(
-		_function: String, _file: String, _line: int, _code: String, _rationale: String,
+		_function: String, _file: String, _line: int, code: String, rationale: String,
 		_editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]
 	) -> void:
-		if error_type == Logger.ERROR_TYPE_SCRIPT or error_type == Logger.ERROR_TYPE_ERROR:
-			_mutex.lock()
-			count += 1
-			_mutex.unlock()
+		if error_type != Logger.ERROR_TYPE_SCRIPT and error_type != Logger.ERROR_TYPE_ERROR:
+			return
+		_mutex.lock()
+		count += 1
+		# 宿主虚拟手柄（ToDesk/spacedesk 之类）会让 Godot 摇杆层报 JoyButton 越界，
+		# 与 Demo 代码无关；单列计数，避免这类环境噪声掩盖真正的脚本错误。
+		if code.contains("JoyButton") or rationale.contains("JoyButton"):
+			joy_button += 1
+		_mutex.unlock()
+
+	## 非环境性的脚本/引擎错误条数。
+	func script_errors() -> int:
+		return count - joy_button
 
 
 var _run
@@ -54,9 +64,9 @@ func _ready() -> void:
 	var rules: GmgfResult = GmgfDataLoader.new().load_json("res://examples/rogue_demo/data/rules.json")
 	if rules.ok and rules.value is Dictionary:
 		_seed = _integer_argument("--seed=", int(rules.value.seed))
+	_errors = ErrorLogger.new()
+	OS.add_logger(_errors)
 	if _verify:
-		_errors = ErrorLogger.new()
-		OS.add_logger(_errors)
 		await _verify_run()
 		return
 	_build_chrome()
@@ -78,8 +88,9 @@ func _verify_run() -> void:
 	_verify_second_run(first)
 	_verify_defeat_run()
 	_verify_shots()
-	_expect("A10", _errors == null or _errors.count == 0,
-		"引擎脚本/错误日志 %d 条" % (0 if _errors == null else _errors.count))
+	_expect("A10", _errors.script_errors() == 0,
+		"headless 自检路径脚本/引擎错误 %d 条（环境性 joy_button %d 条已单列）" % [
+			_errors.script_errors(), _errors.joy_button])
 	print("[demo] SUMMARY checks=%d fail=%d" % [_checks, _failures.size()])
 	for failure: String in _failures:
 		print("[demo] FAIL %s" % failure)
@@ -189,8 +200,10 @@ func _verify_full_run(seed: int) -> Dictionary:
 	_expect("A6.balance", settled.balance_after == before_balance + settled.settle_amount \
 		and settled.settle_amount > 0, "余额 %d → %d（结算 %d）" % [
 			before_balance, settled.balance_after, settled.settle_amount])
+	var before_again: int = run.wallet_balance()
 	var again: GmgfResult = run.settle()
-	_expect("A6.double", not again.ok, "重复结算被拒（%s）" % again.message)
+	_expect("A6.double", not again.ok and run.wallet_balance() == before_again,
+		"重复结算被拒（%s），余额保持 %d" % [again.message, before_again])
 	run.close_run(true)
 	var summary: String = run.end_summary()
 	_expect("A9.summary", summary.contains("胜利") and summary.contains("余额"),
@@ -675,6 +688,8 @@ func _capture_flow() -> void:
 	_show_end()
 	await _shot(directory, SHOT_END)
 	print("[demo] capture done -> %s" % ProjectSettings.globalize_path(directory))
+	print("[demo] capture engine_errors total=%d script=%d env_joy_button=%d" % [
+		_errors.count, _errors.script_errors(), _errors.joy_button])
 	get_tree().quit(0)
 
 
