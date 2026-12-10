@@ -2003,9 +2003,13 @@
     },
     {
       "acceptance_profile": "game_framework",
+      "await_at": "2026-12-10T03:36:51Z",
+      "awaiting_review": true,
       "base_commit": "de172df6453d10b45fc6d1e83641891e9f3d2426",
       "blocked_by": "F067 合同冻结（负责人 2026-12-10 授权；不含重封印额度）",
       "candidate_base_digest": "5f2f3f2c08a141dda7496ea4540edbf58a8cedf3b3e3330176e42f6af9f5c0af",
+      "candidate_commit": "d33a2c0ec8e6932bf8226aaa72d8bf08beb54ca7",
+      "candidate_content_digest": "86de343f87a30991d5285293aa4043fcb3341528d750db7ff5e70a389aca80b1",
       "contract_version": "PLAN-1.1",
       "depends_on": [],
       "frozen_at": "2026-12-10T00:47:02Z",
@@ -2022,6 +2026,7 @@
         "G-L03",
         "G-L04"
       ],
+      "run_id": "f067-accept-20261210b",
       "started_at": "2026-12-10T00:47:02Z",
       "status": "in_progress",
       "task": "docs/features/F067.json",
