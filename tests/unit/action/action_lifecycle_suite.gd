@@ -32,6 +32,21 @@ class ReenteringAction:
 		return children
 
 
+## expand() 内调用 abandon() 后返回非法子项：ABANDONED 必须保留，不得被校验失败回退成 IDLE。
+class AbandonInExpandAction:
+	extends GmgfAction
+	var runner_ref: GmgfActionRunner = null
+	var abandoned_in_expand: bool = false
+
+	func _init(id_value: int) -> void:
+		super(id_value, &"abandon_in_expand", {}, ["not-an-action"])
+
+	func expand() -> Array:
+		if runner_ref != null:
+			abandoned_in_expand = runner_ref.abandon()
+		return children
+
+
 static func run(record: Callable) -> void:
 	_check_value_type(record)
 	_check_identity_and_duplicate(record)
@@ -408,6 +423,22 @@ static func _check_malformed_and_boundaries(record: Callable) -> void:
 		and snap_runner.outcomes()[0].value == 1
 		and snap_runner.outcome_dicts()[0]["value"] == 1,
 		"F068-A9 outcome_dicts 改动不回写 Runner value=%s" % [snap_runner.outcomes()[0].value])
+
+	# expand() 内 abandon() 后校验失败：放弃不被撤销
+	var loser: AbandonInExpandAction = AbandonInExpandAction.new(110)
+	var loser_runner: GmgfActionRunner = GmgfActionRunner.new()
+	loser.runner_ref = loser_runner
+	var rejected: Array = loser_runner.begin(loser)
+	record.call(loser.abandoned_in_expand == true,
+		"F068-A8 expand() 内 abandon() 返回 true")
+	record.call(rejected.size() == 1
+		and rejected[0].error == GmgfActionRunner.INVALID_INPUT,
+		"F068-A8 非法子项仍被拒绝 error=%s" % [rejected[0].error])
+	record.call(loser_runner.state_id() == GmgfActionRunner.State.ABANDONED,
+		"F068-A8 校验失败不回退已发生的放弃 state=%d" % loser_runner.state_id())
+	record.call(loser_runner.begin(GmgfAction.new(111, &"k", {"result": 1}, []))[0].error
+		== GmgfActionRunner.RUNNER_ABANDONED,
+		"F068-A8 放弃后 Runner 不可复用")
 
 	# 运行时 error 为空串 / null：与声明通道同口径，视为「无错误」而非畸形
 	var empty_err: GmgfAction = GmgfAction.new(45, &"k", {}, [])

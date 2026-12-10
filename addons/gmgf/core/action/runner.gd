@@ -124,7 +124,10 @@ func begin(root: GmgfAction) -> Array:
 	var children: Array = root.expand()
 	for index: int in children.size():
 		if not (children[index] is GmgfAction):
-			_state = State.IDLE
+			# 只回退「仍为 RUNNING」的状态：expand() 内可能已 abandon()，
+			# 此时 ABANDONED 必须保留（放弃是既成事实，不得被校验失败静默撤销）。
+			if _state == State.RUNNING:
+				_state = State.IDLE
 			return [_rejection(INVALID_INPUT, "invalid_child:%d" % index)]
 
 	var batch: Array = []
