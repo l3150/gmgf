@@ -16,7 +16,7 @@
   "base_commit": "de172df6453d10b45fc6d1e83641891e9f3d2426",
   "feature": "F067",
   "frozen_at": "2026-12-10T00:47:02Z",
-  "frozen_by": "scheduler",
+  "frozen_by": "GMGF-Project-Owner / F067 / 2026-12-10",
   "guard_manifest_sha256": "29b69012beca7021966fb16d7eef494b53b3c0fae514c16edc3bcb26c68b27a3",
   "rule_version": "G-001A/2",
   "schema": "gmgf.task-authorization/1",
