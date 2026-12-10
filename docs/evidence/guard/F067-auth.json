@@ -1,0 +1,27 @@
+{
+  "allowed_paths": [
+    "examples/rogue_demo/profile.tres",
+    "examples/rogue_demo/assembly.gd",
+    "examples/rogue_demo/run.gd",
+    "examples/rogue_demo/main.gd",
+    "examples/rogue_demo/main.tscn",
+    "examples/rogue_demo/data/cards.json",
+    "examples/rogue_demo/data/rooms.json",
+    "examples/rogue_demo/data/rules.json",
+    "examples/rogue_demo/data/enemies.json",
+    "tests/integration/rogue_demo/rogue_demo_suite.gd",
+    "tests/run.gd",
+    "docs/features/F067.json"
+  ],
+  "base_commit": "de172df6453d10b45fc6d1e83641891e9f3d2426",
+  "feature": "F067",
+  "frozen_at": "2026-12-10T00:47:02Z",
+  "frozen_by": "scheduler",
+  "guard_manifest_sha256": "29b69012beca7021966fb16d7eef494b53b3c0fae514c16edc3bcb26c68b27a3",
+  "rule_version": "G-001A/2",
+  "schema": "gmgf.task-authorization/1",
+  "spec_digest": "919e0b1548794f1433237bdc82da6d17daa54b7070ff1bcc16f54e62b319ab60",
+  "spec_files": [
+    "docs/features/F067.json"
+  ]
+}

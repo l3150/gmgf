@@ -2003,9 +2003,18 @@
     },
     {
       "acceptance_profile": "game_framework",
+      "base_commit": "de172df6453d10b45fc6d1e83641891e9f3d2426",
       "blocked_by": "F067 合同冻结（负责人 2026-12-10 授权；不含重封印额度）",
+      "candidate_base_digest": "5f2f3f2c08a141dda7496ea4540edbf58a8cedf3b3e3330176e42f6af9f5c0af",
       "contract_version": "PLAN-1.1",
       "depends_on": [],
+      "frozen_at": "2026-12-10T00:47:02Z",
+      "frozen_baseline": {
+        "all": 4301,
+        "compat": 10,
+        "profile": "game_framework"
+      },
+      "frozen_profile": "game_framework",
       "id": "F067",
       "leaves": [
         "G-L01",
@@ -2013,7 +2022,8 @@
         "G-L03",
         "G-L04"
       ],
-      "status": "pending",
+      "started_at": "2026-12-10T00:47:02Z",
+      "status": "in_progress",
       "task": "docs/features/F067.json",
       "title": "Roguelike 卡牌 Demo：双 Kit 装配与一局可玩循环（G-L01～G-L04）"
     }
