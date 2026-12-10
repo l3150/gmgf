@@ -23,8 +23,8 @@
 | 8 | `examples/rogue_demo/data/rules.json` | 同 | 36 |
 | 9 | `examples/rogue_demo/data/enemies.json` | 同 | 20 |
 | 10 | `tests/integration/rogue_demo/rogue_demo_suite.gd` | 同 | 308 |
-| 11 | `tests/run.gd` | 只追加注册：`SUITES` 加 `"roguedemo"` + 一个 `match` 分支 | +2 行 |
-| 12 | `docs/features/F067.json` | 同（合同本体，冻结后只读） | 31 |
+| 11 | `tests/run.gd` | 只追加注册：`SUITES` 加 `"roguedemo"` + 一个 `match` 分支 | +3/−1 |
+| 12 | `docs/features/F067.json` | 同（合同本体，冻结后只读） | 46 |
 
 12 条与真实改动文件一一对应，无通配符、无第 13 条。六张截图落在受控目录
 `docs/evidence/**`（`CONTROLLED_BUILTIN`），按治理规则不占 `allowed_paths` 名额。
@@ -34,10 +34,11 @@
 ```
 de172df  F067 合同登记：12 条 allowed_paths + 四叶 G-L01～G-L04
 7a5af17  F067 冻结：start 写入 frozen_baseline(all 4301/compat 10) 与 candidate_base_digest
-<补记>   F067 冻结补记：F067-auth.json 的 frozen_by 标注为授权人（原为 scheduler）
+8b912bc  F067 冻结补记：F067-auth.json 的 frozen_by 标注为授权人（原为 scheduler）
 2b3da71  G-L01 装配：同一 GmgfProfile 起 cardkit + roguelikekit + 宿主 wallet
 2e845bb  G-L02/G-L03 逻辑层：卡牌战斗、胜负传导、奖励/成长/钱包结算
-<L04>    G-L04 六屏 UI、自动测试、截图证据
+dab5058  G-L04 六屏 UI、--verify A1～A10 自检、59 例自动测试与六张截图证据
+2630ff9  G-L04 修正：撤回 tests/integration/rogue_demo/rogue_demo_suite.gd.uid 入库
 ```
 
 `G-L02` 与 `G-L03` 合并在一个提交：`run.gd` 的战斗段与奖励/结算段同处一个文件、同一轮成型，
@@ -109,7 +110,8 @@ bash tools/gate.sh gov && bash tools/gate.sh all && bash tools/gate.sh compat
 
 ## 6. 差异规模（时点值）
 
-`git diff --stat de172df..HEAD`：10 文件 +1097/−1（不含本文件与 L04 提交）。
+`git diff --stat de172df..HEAD`：27 文件 +2514/−2（含本文件与六张截图及其 `.import`）；
+自远端同步点 `abe9d48..HEAD`：28 文件 +2576/−2、7 个提交。均为时点值。
 
 ## 7. 未做与待授权
 
@@ -120,8 +122,10 @@ bash tools/gate.sh gov && bash tools/gate.sh all && bash tools/gate.sh compat
 
 ## 8. 残余风险（如实留痕）
 
-1. **`.gd.uid` 未入库**：Godot 4.5 首次导入会生成 `examples/rogue_demo/*.gd.uid`（3 个），
-   合同 12 条不含它们，故未提交；仓库既有惯例（`examples/card_demo/*.gd.uid`）是入库的。
+1. **`.gd.uid` 未入库**：Godot 4.5 首次导入会生成 4 个 `.gd.uid`（`examples/rogue_demo/` 下 3 个 +
+   `tests/integration/rogue_demo/rogue_demo_suite.gd.uid`），合同 12 条不含它们，故均未提交；
+   其中测试套件那个曾随 `G-L04` 入库，已在 `2630ff9` 用 `git rm --cached` 撤回（工作区文件保留）。
+   仓库既有惯例（`examples/card_demo/*.gd.uid`）是入库的。
    影响：克隆后首次导入重新生成，不影响构建与测试；若要入库需扩合同，**未自动执行**。
 2. **`health` 引用改名**：`run.gd` 内模块引用从 `_health` 改为 `_vitals`，原因是 F063 的
    "唯一写入者"扫描把 `var _health: Assembly.HealthModule` 计为第 3/4 个引用点，令既有
@@ -140,3 +144,10 @@ PYTHONDONTWRITEBYTECODE=1 py -3.12 -B tools/governance/check_guard.py verify --r
 "C:/tools/godot45/Godot_v4.5-stable_win64.exe" --path C:/dsh/gmgf --headless res://examples/rogue_demo/main.tscn -- --verify --seed=931
 bash tools/gate.sh all
 ```
+
+## 10 勘误（本轮内自查，非审查发现）
+
+本证据包初稿的三处时点值有误，已按 `git diff --stat` / `wc -l` 实测更正：
+`docs/features/F067.json` 行数 31→**46**；`tests/run.gd` 变更量 +2→**+3/−1**；
+§6 差异规模原写「10 文件 +1097/−1」，实为**27 文件 +2514/−2**。
+§3 提交链的 `<补记>` / `<L04>` 占位符一并替换为真实短哈希。
