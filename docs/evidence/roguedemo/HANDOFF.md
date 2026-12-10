@@ -204,3 +204,81 @@ check          verify checks=55 fail=0 / roguedemo 59/0 / all 4360/0 / compat 10
 | `check_guard check-paths --feature F067` | `OK` |
 
 `docs/evidence/roguedemo/*.png` 未重拍、未改动（本次窗口自检截图写在仓库外的临时目录）。
+
+## 12 四个 `.gd.uid` 的判定与处置（裁决 §三）
+
+**规范核对（Godot 官方，4.4 起）**：
+> The most important step is to **make sure `.uid` files are committed to version control**.
+> In other words, `*.uid` should **not** be added to `.gitignore`.
+
+即引擎层面的建议是入库，因为 `uid://` 引用跨机同步依赖它。本仓现状：`git ls-files '*.uid'`
+共 102 个已入库，另有 3 个按 `.gitignore` 显式排除（`/addons/gmgf/plugin.gd.uid`、
+`/examples/minimal_demo/main.gd.uid`、`/tests/run.gd.uid`），`.gitignore` 里的理由原文是
+「这三个脚本通过路径引用，引擎生成的 UID 文件不属于任务包交付路径」。
+
+**本 Demo 的实际情况（命令实测）**：
+
+```
+$ grep -c "uid://" examples/rogue_demo/main.tscn examples/rogue_demo/profile.tres
+examples/rogue_demo/main.tscn:0
+examples/rogue_demo/profile.tres:0
+$ cat examples/rogue_demo/main.tscn
+[ext_resource type="Script" path="res://examples/rogue_demo/main.gd" id="1"]      # 按 path 引用，无 uid
+```
+
+即四个脚本没有被任何 `uid://` 引用，`main.tscn` 用 `path=` 定位。删除这四个文件后的实测：
+
+| 动作 | 结果 |
+|---|---|
+| `--verify --seed=931` | `checks=55 fail=0`、`OK` |
+| 窗口 `--capture` | 六屏正常，`engine_errors total=13 script=0 env_joy_button=13` |
+| `--suite=roguedemo` | `pass=59 fail=0 skip=0` |
+| 运行后是否重生成 | **否**（headless 与窗口运行都不写，只有编辑器保存才写） |
+| `git status --porcelain` | 空 |
+| `check_guard scope --feature F067` | `GUARD scope OK`（16 处受控写入），由 rc3 → **rc0** |
+
+**处置**：删除这四个本地生成文件（编辑器下次保存脚本会重新生成），不修改 `.gitignore`、
+不修改检查器、不动受保护代码、不删除任何其他文件。这与仓内「路径引用脚本的 uid 不入库」
+的既有先例同构（见上引三条排除项）。
+
+**顺带的治理观察（P2，不修，属受保护树）**：`tools/governance/guard_manifest.json` 的
+`policy.allowed_untracked` 已含 `"**/*.uid"`，但 `check_guard.py` 只把该策略应用到
+`git ls-files --others --ignored` 的 `ignored` 桶，对 `git status` 的 `??` 桶不应用
+（`collect_changes()` 的 `others` 直接进 applied 集合），于是「清单声明允许未跟踪」与
+「scope 判越界」自相矛盾。建议后续独立维护项里统一这两个桶的口径。
+
+## 13 是否需要重封印（裁决 §二）
+
+**结论：不需要。** 依据是可执行规则，不是判断：
+
+`check_guard.py verify` 的封印判定是两条摘要比对——① HEAD 里的 `trusted.json` 的
+`manifest_sha256` 必须等于当前清单内容摘要；② 该清单必须等于 `trusted_governance_commit`
+中提交的清单。换言之，封印覆盖的是**治理清单所保护的那 18 条条目**，不是业务代码。
+
+`F067` 相对 F066 交付点 `abe9d48` 共 28 个改动文件，与 18 条 `protected` 的交集只有一条：
+
+```
+HIT tests/run.gd -> gdscript_protocol
+```
+
+`tests/run.gd` 的保护类型是 `gdscript_protocol`（校验协议段与注册完整性，允许新增
+`const … = preload("res://tests/…")` 注册行，禁止替换/删除既有注册），不是静态哈希条目；
+新增 `roguedemo` 注册正落在允许范围内。其余 17 条（含 `tools/governance` tree，7 文件）
+摘要零变化，故清单不变、`sealed` 成立，**无需 `baseline`/`seal`，也不应为了取得新的
+`sealed_by` 去重封印**。
+
+## 14 窗口环境的引擎日志（裁决 §四.6）
+
+原始日志入库：`docs/evidence/roguedemo/window-engine-errors.log`（非 headless 的
+`--capture` 运行，stdout+stderr 全量）。统计：
+
+```
+ERROR 行数: 13
+  13  ERROR: Index (int)p_button = N is out of bounds ((int)JoyButton::MAX = N).
+SCRIPT ERROR: 0
+分类行: [demo] capture engine_errors total=13 script=0 env_joy_button=13
+```
+
+13 条全部是同一形态的宿主虚拟手柄（ToDesk/spacedesk）输入层报错，`p_button` 取值 224–253
+超出 `JoyButton::MAX = 128`；**零条 SCRIPT ERROR**，与被测 Demo 代码无关。分类由
+`main.gd` 的 `ErrorLogger` 按报错文本含 `JoyButton` 自动完成，计数与日志逐条对得上。

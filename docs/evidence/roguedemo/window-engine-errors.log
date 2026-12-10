@@ -1,0 +1,41 @@
+# F067 窗口路径引擎日志（非 headless；--capture 到仓外临时目录）
+# 生成命令："C:/tools/godot45/Godot_v4.5-stable_win64.exe" --path C:/dsh/gmgf --resolution 1280x720 res://examples/rogue_demo/main.tscn -- --capture=<tmp>
+# 生成时刻：2026-12-10T11:22:09+08:00  HEAD：290d8e4e02b451c2e956577a98f34f147fc884a7
+
+Godot Engine v4.5.stable.official.876b29033 - https://godotengine.org
+OpenGL API 3.3.0 Core Profile Context 26.10.1.261008 - Compatibility - Using Device: ATI Technologies Inc. - AMD Radeon RX 6750 GRE 10GB
+
+ERROR: Index (int)p_button = 224 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 232 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 233 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 234 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 235 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 236 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 237 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 240 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 249 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 250 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 251 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 252 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+ERROR: Index (int)p_button = 253 is out of bounds ((int)JoyButton::MAX = 128).
+   at: joy_button (core/input/input.cpp:1304)
+[demo] shot 01-route.png ok
+[demo] shot 02-battle.png ok
+[demo] shot 03-reward.png ok
+[demo] shot 04-growth.png ok
+[demo] shot 05-settle.png ok
+[demo] shot 06-end.png ok
+[demo] capture done -> C:/Users/Administrator/AppData/Local/hermes/cache/scratch/f067-selfcheck
+[demo] capture engine_errors total=13 script=0 env_joy_button=13
