@@ -372,3 +372,28 @@ F067 自身失去「已验收历史」豁免资格。
 `[A-Za-z0-9._-]+` 的 `--run-id`，但下游 `_evidence_looks_real()` 只认带 UTC 时间戳的形状，
 两端不一致 → 一个能让验收记录在事后不可核对的入口。建议列为治理待办：produce 侧提前拒绝
 非合规 run_id（或把两种形状都接受，二者择一）。
+
+## 18 负责人裁决（2026-12-10，方案 1）与证据边界
+
+裁决逐条落地：
+
+1. **保留**：`F067=done`、`tx-F067-ce9236efd043`、`accept-history.json` 全部 revisions，
+   未回滚、未截断、未重写。
+2. **如实保留** `accepted_in_history(F067)=False`：未改 `check_guard._evidence_looks_real`
+   的目录形状，也未改 `accepted_in_history` 的判定。
+3. **G-014 治理待办已建**：`docs/evidence/audit/G-014-RUNID-CONTRACT.md`
+   （`produce` 的 `_RUN_ID` 允许任意 `[A-Za-z0-9._-]+`，核对侧只认 `YYYYMMDDTHHMMSSZ-`
+   前缀，两端契约不一致；推荐修法是产出侧前置校验，含四条判据，未实施）。
+4. **技术风险已登记**：`docs/evidence/audit/RISK-REGISTER.md`
+   R-001 = `--verify` 只在冻结种子 931 成立（主代理复跑 932/933 的输出原文在内）；
+   R-002 = A10 计数窗口从 `_ready` 起算。
+5. **证据边界保持不变**：`evidence.json` 的 `gov_exit` 仍是 `null`——gov 不是
+   `game_framework` 验收载体，另跑的 `gov` 结果只作独立核验数字，**没有回填进证据包**。
+   原始 `evidence.json` 与其独立复审 JSON 均未被编辑。
+6. **未重封印**（`verify --require-sealed` 仍为 `sealed` / 18 条，`sealed_by` 保持 F066 值）；
+   **未启动 F068、未启动 G-002 C**。
+7. **未 Push**：`origin/main` 仍停在 F066 交付点 `abe9d48`，F067 全部提交仅在本仓。
+
+**登记件为何放在 `docs/evidence/audit/`**：`docs/governance/**` 与 `docs/03-development/**`
+不在受保护清单 `controlled` 内，新增文件会被 `check-paths --feature F067` 判 P-5 越界；
+`docs/evidence/audit/**` 是受控路径，登记在那里既不越权也留痕。
