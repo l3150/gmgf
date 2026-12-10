@@ -381,7 +381,8 @@ class AuthAnchorTest(unittest.TestCase):
         probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
         self.assertTrue(any("与合同不一致" in p for p in probs), probs)
 
-    def test_done_feature_with_accept_record_keeps_historical_scope(self):
+    def _accept_fixture(self):
+        """已验收历史的证据形状（真产物形状：tx + 64 位摘要 + 命令列表 + 审查文件）。"""
         self.write("docs/feature-list.json", {"features": [{
             "id": "F001", "status": "done", "base_commit": "a" * 40,
             "frozen_baseline": {"gov": 1}}]})
@@ -393,8 +394,49 @@ class AuthAnchorTest(unittest.TestCase):
             "feature": "F001", "tx_id": "tx-F001-aaaaaaaaaaaa",
             "evidence": "docs/evidence/gates/F001/20260101T000000Z-f001-abcdef0/evidence.json",
             "review": "docs/evidence/reviews/F001.json"}]})
-        probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
-        self.assertEqual(probs, [])
+
+    def _commit_and_snapshot(self, paths):
+        """G-015：快照必须锚在真实提交上——临时仓库也要真 git init/commit，不能 mock。"""
+        import subprocess
+
+        def g(*args):
+            subprocess.run(["git"] + list(args), cwd=self.tmp, capture_output=True, text=True, check=True)
+
+        g("init", "-q")
+        g("config", "user.email", "g015@example.invalid")
+        g("config", "user.name", "G-015 fixture")
+        g("add", "-A")
+        g("commit", "-q", "-m", "fixture: 已验收历史")
+        src = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.tmp,
+                             capture_output=True, text=True).stdout.strip()
+        self.write("tools/governance/auth-scope-baseline.json", {
+            "schema": "gmgf.auth-scope-baseline/1",
+            "features": {"F001": {"allowed_paths": sorted(paths), "source_commit": src}}})
+
+    def test_done_feature_with_accept_record_keeps_historical_scope(self):
+        """G-015 语义：历史门槛照旧（宽于合同可以），但授予宽面这一步必须有历史快照背书。"""
+        self._accept_fixture()
+        auth = self.auth(allowed_paths=["tools/**", "docs/**"])
+        self.write("docs/evidence/guard/F001-auth.json", auth)
+        self._commit_and_snapshot(auth["allowed_paths"])
+        self.assertEqual(self.cg.auth_scope_problems(self.tmp, "F001", auth), [])
+
+    def test_done_feature_without_snapshot_is_not_exempt(self):
+        """G-015：没有快照 = 没有上限，等于恢复缺陷本身 → fail-closed。"""
+        self._accept_fixture()
+        auth = self.auth(allowed_paths=["tools/**", "docs/**"])
+        self.write("docs/evidence/guard/F001-auth.json", auth)
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", auth)
+        self.assertTrue(any("缺少授权面基线快照" in p for p in probs), probs)
+
+    def test_done_feature_widening_after_accept_record_rejected(self):
+        """G-015：验收后继续加宽 → 拒绝（这是缺陷本体）。"""
+        self._accept_fixture()
+        auth = self.auth(allowed_paths=["tools/**", "docs/**"])
+        self.write("docs/evidence/guard/F001-auth.json", auth)
+        self._commit_and_snapshot(["tools/**"])
+        probs = self.cg.auth_scope_problems(self.tmp, "F001", auth)
+        self.assertTrue(any("加宽" in p for p in probs), probs)
 
     def test_fake_evidence_path_is_not_exempt(self):
         """P1-09：凭据指向一个形状不对的自建 JSON，不能激活 done 豁免。"""

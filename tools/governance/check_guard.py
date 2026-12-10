@@ -47,6 +47,10 @@ TRUSTED_REL = "tools/governance/trusted.json"
 ACCEPTED_ANCHORS_REL = "tools/governance/accepted-anchors.json"
 AUTH_DIR = "docs/evidence/guard"
 BASELINE_LOG = "docs/evidence/guard/baseline-log.jsonl"
+# G-015：已验收历史的授权面基线快照（放在受保护树 tools/governance 内，
+# 任何改动都会改变保护树摘要 → 必须走 baseline+seal，不能顺手改）
+AUTH_SCOPE_BASELINE_REL = "tools/governance/auth-scope-baseline.json"
+SCHEMA_AUTH_SCOPE = "gmgf.auth-scope-baseline/1"
 CHECKER_REL = "tools/governance/check_guard.py"
 
 PROTO_BEGIN = "# === PROTOCOL:{name} BEGIN ==="
@@ -1532,6 +1536,7 @@ def feature_entry(repo, fid):
 
 
 _HEX64_RE = re.compile(r"^[0-9a-f]{64}$")
+_HEX40_RE = re.compile(r"^[0-9a-f]{40}$")
 
 
 def _evidence_looks_real(repo, fid, rel):
@@ -1587,6 +1592,64 @@ def accepted_in_history(repo, fid):
     return False
 
 
+def load_auth_scope_baseline(repo):
+    """读取已验收历史的授权面基线快照；缺失或结构不对返回 None（由调用方 fail-closed）。"""
+    doc = load_json(os.path.join(repo, AUTH_SCOPE_BASELINE_REL))
+    if not isinstance(doc, dict) or doc.get("schema") != SCHEMA_AUTH_SCOPE:
+        return None
+    feats = doc.get("features")
+    return feats if isinstance(feats, dict) else None
+
+
+def auth_scope_history_problems(repo, fid, auth, baseline):
+    """已验收历史（done_hist）的授权面单调性：相对历史快照**只可收窄，不可新增**。
+
+    为什么要有快照：`done_hist` 的等式校验被豁免，是为了不改写历史门槛（F064 的 auth
+    面历史上就宽于合同）。但豁免让「加宽」也变得无声——F064 实测：合同 2 条、auth 12 条，
+    原样跑 problems=0。快照把豁免从「随意」收紧成「单调」。
+
+    快照为什么不能自证：快照里的 allowed_paths 若只凭自己声明的 sha256 作数，改一句 JSON
+    就等于合法。因此每条记录的 source_commit 必须在 Git 对象库里能复现出**逐条相同**的
+    allowed_paths —— 手改快照而不改历史，校验立刻不一致。
+    """
+    problems = []
+    rel = "%s/%s-auth.json" % (AUTH_DIR, fid)
+    if baseline is None:
+        return ["SCHEMA_INVALID：缺少授权面基线快照 %s（已验收历史不可豁免）" % AUTH_SCOPE_BASELINE_REL]
+    rec = baseline.get(fid)
+    if not isinstance(rec, dict):
+        return ["SCHEMA_INVALID：基线快照未收录已验收 Feature %s（先补录快照，再谈授权面）" % fid]
+    snap = rec.get("allowed_paths")
+    if not (isinstance(snap, list) and all(isinstance(x, str) for x in snap)):
+        return ["SCHEMA_INVALID：基线快照中 %s 的 allowed_paths 缺失或非法" % fid]
+
+    src = str(rec.get("source_commit") or "")
+    if not _HEX40_RE.match(src):
+        problems.append("SCHEMA_INVALID：基线快照中 %s 缺合法 source_commit（快照不可自证）" % fid)
+    else:
+        ok, raw = git_ok(repo, "show", "%s:%s" % (src, rel))
+        if not ok:
+            problems.append("SCHEMA_INVALID：基线快照的 source_commit %s 中没有 %s" % (src[:12], rel))
+        else:
+            try:
+                hist = json.loads(raw) or {}
+            except ValueError:
+                hist = {}
+            if sorted(hist.get("allowed_paths") or []) != sorted(snap):
+                problems.append("SCHEMA_INVALID：基线快照中 %s 的授权面与提交 %s 的历史内容不一致（快照疑似手改）"
+                                % (fid, src[:12]))
+
+    got = auth.get("allowed_paths")
+    if not isinstance(got, list):
+        problems.append("SCHEMA_INVALID：%s 的 auth.allowed_paths 缺失（已验收历史不允许摘掉授权面）" % fid)
+        return problems
+    added = sorted(set(got) - set(snap))
+    if added:
+        problems.append("SCHEMA_INVALID：授权面在已验收后被加宽（多出 %r）；新增路径须走新的合法授权程序，"
+                        "不得自行修改 auth.json" % added)
+    return problems
+
+
 def auth_scope_problems(repo, fid, auth):
     """授权面（<FID>-auth.json 的 allowed_paths）必须与合同声明逐条一致。
 
@@ -1632,6 +1695,10 @@ def auth_scope_problems(repo, fid, auth):
     # （F064 等 done 条目 auth 面历史性地宽于合同，保持原样）。
     done_hist = (entry.get("status") in ("done", "obsolete_done")
                  and accepted_in_history(repo, fid))
+    # G-015：已验收历史的豁免从「随意」收紧为「单调」——相对历史快照只可收窄，不可新增。
+    if done_hist:
+        problems.extend(auth_scope_history_problems(repo, fid, auth, load_auth_scope_baseline(repo)))
+        return problems
     if entry.get("frozen_baseline") is not None and not done_hist:
         if not isinstance(want, list) or not want:
             problems.append("SCHEMA_INVALID：新协议合同必须声明非空 allowed_paths（%s）" % spec_rel)

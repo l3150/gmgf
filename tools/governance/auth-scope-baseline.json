@@ -1,0 +1,134 @@
+{
+  "schema": "gmgf.auth-scope-baseline/1",
+  "generated_at": "2026-12-10T10:37:20Z",
+  "generated_by": "G-015",
+  "policy": {
+    "rule": "已验收（done_hist）Feature 的 auth.allowed_paths 相对本快照只可收窄，不可新增",
+    "source": "Git 对象库：每条记录的 source_commit 必须能逐条复现 allowed_paths",
+    "not_source": "不读工作区、不读当前 auth、不自写 sha256 自证"
+  },
+  "repo_head": "1c1868e461dd77ad4d05768306245b92f271b8f6",
+  "features": {
+    "F061": {
+      "status": "done",
+      "allowed_paths": [
+        "docs/**",
+        "tests/run.gd",
+        "tests/unit/governance/**",
+        "tools/analysis/**"
+      ],
+      "contract_allowed_paths": [
+        "docs/**",
+        "tests/run.gd",
+        "tests/unit/governance/**",
+        "tools/analysis/**"
+      ],
+      "source_commit": "511b8b80409499bda5dc99074129a0fb7d8cdab6",
+      "accept_tx": "tx-F061-7fd90580c625"
+    },
+    "F062": {
+      "status": "done",
+      "allowed_paths": [
+        "addons/gmgf/core/events/**",
+        "docs/**",
+        "tests/run.gd",
+        "tests/unit/events/**"
+      ],
+      "contract_allowed_paths": [
+        "addons/gmgf/core/events/**",
+        "docs/**",
+        "tests/run.gd",
+        "tests/unit/events/**"
+      ],
+      "source_commit": "bc78004e8a66cdf3dd05c9b4573935430c0cbf7d",
+      "accept_tx": "tx-F062-79788b84cf9c"
+    },
+    "F063": {
+      "status": "done",
+      "allowed_paths": [
+        "addons/gmgf/gameplay/health/**",
+        "docs/**",
+        "tests/run.gd",
+        "tests/unit/health/**"
+      ],
+      "contract_allowed_paths": [
+        "addons/gmgf/gameplay/health/**",
+        "docs/**",
+        "tests/run.gd",
+        "tests/unit/health/**"
+      ],
+      "source_commit": "04486d65c9d409a3167abb29a0f540178efe1d8f",
+      "accept_tx": "tx-F063-6c1d2707763e"
+    },
+    "F064": {
+      "status": "done",
+      "allowed_paths": [
+        ".github/workflows/gate.yml",
+        "docs/features/F064.json",
+        "tests/governance/test_evidence_c.py",
+        "tests/governance/test_gov_profile_d.py",
+        "tools/feature_status.py",
+        "tools/gate.sh",
+        "tools/governance/gate_evidence.py",
+        "tools/governance/guard_manifest.json",
+        "tools/governance/policy.json",
+        "tools/governance/run_gov.py",
+        "tools/governance/trusted.json",
+        "tools/run_features.sh"
+      ],
+      "contract_allowed_paths": [
+        "tests/governance/test_evidence_c.py",
+        "tools/governance/gate_evidence.py"
+      ],
+      "source_commit": "44699d558fbf9c5ecbb57f6f17500a3c2eee278b",
+      "accept_tx": "tx-F064-e236f4e99da8"
+    },
+    "F065": {
+      "status": "done",
+      "allowed_paths": [
+        "docs/features/F065.json",
+        "tests/governance/test_evidence_c.py",
+        "tests/governance/test_guard_a.py",
+        "tests/governance/test_path_guard.py",
+        "tools/governance/check_guard.py",
+        "tools/governance/gate_evidence.py"
+      ],
+      "contract_allowed_paths": [
+        "docs/features/F065.json",
+        "tests/governance/test_evidence_c.py",
+        "tests/governance/test_guard_a.py",
+        "tests/governance/test_path_guard.py",
+        "tools/governance/check_guard.py",
+        "tools/governance/gate_evidence.py"
+      ],
+      "source_commit": "aa3a4ee821dfcc6bdfb616ab171235b820bf6292",
+      "accept_tx": "tx-F065-0c10ff4de3cc"
+    },
+    "F066": {
+      "status": "done",
+      "allowed_paths": [
+        "docs/features/F066.json",
+        "tests/governance/test_g11_anchors.py",
+        "tools/governance/accepted-anchors.json",
+        "tools/governance/check_guard.py"
+      ],
+      "contract_allowed_paths": [
+        "docs/features/F066.json",
+        "tests/governance/test_g11_anchors.py",
+        "tools/governance/accepted-anchors.json",
+        "tools/governance/check_guard.py"
+      ],
+      "source_commit": "3f95b69324323fe9f2923a93fab4ac2f12a54a3f",
+      "accept_tx": "tx-F066-3460fa8b1fe0"
+    }
+  },
+  "excluded": [
+    {
+      "id": "F067",
+      "status": "done",
+      "has_auth": true,
+      "reason": "accepted_in_history=False（不满足 done_hist 条件，按 G-015 裁决不纳入快照，维持非历史豁免分支的检查语义）"
+    }
+  ],
+  "excluded_note": "未出现在 features 与 excluded 中的 Feature = 无 auth 文件且非 done_hist（不适用）"
+}
