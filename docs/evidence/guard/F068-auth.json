@@ -1,0 +1,23 @@
+{
+  "allowed_paths": [
+    "addons/gmgf/core/action/action.gd",
+    "addons/gmgf/core/action/outcome.gd",
+    "addons/gmgf/core/action/context.gd",
+    "addons/gmgf/core/action/runner.gd",
+    "tests/unit/action/action_lifecycle_suite.gd",
+    "tests/unit/action/reentry_parallel_suite.gd",
+    "tests/run.gd",
+    "docs/features/F068.json"
+  ],
+  "base_commit": "708447a5a64291e439a05103b6b1ae6fb40d9a87",
+  "feature": "F068",
+  "frozen_at": "2026-12-10T16:22:53Z",
+  "frozen_by": "hermes",
+  "guard_manifest_sha256": "7ccf6f5c95da8e7281f1839354c9503d10491b8c56e46d959a8a1a110d40870f",
+  "rule_version": "G-001A/2",
+  "schema": "gmgf.task-authorization/1",
+  "spec_digest": "c04977be0770aa0f8e5b4a9761985bfe50009802d37fc309e11149a6130949c2",
+  "spec_files": [
+    "docs/features/F068.json"
+  ]
+}

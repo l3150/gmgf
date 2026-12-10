@@ -1,0 +1,85 @@
+extends RefCounted
+## F068 套件 B：重入拒绝与双 Runner 并行（SPEC V1.0 §4）。
+## 执行权唯一由 begin() 持有；RUNNING 期间的任何入口都必须是可读拒绝，不得递归执行。
+
+
+static func run(record: Callable) -> void:
+	_check_reentry(record)
+	_check_parallel(record)
+
+
+static func _check_reentry(record: Callable) -> void:
+	var runner: GmgfActionRunner = GmgfActionRunner.new()
+	var nested_result: Array = []
+	var nested: GmgfAction = GmgfAction.new(99, &"nested", {"result": &"inner"}, [])
+	var probe: GmgfAction = GmgfAction.new(1, &"probe", {}, [])
+	probe.payload["on_execute"] = func(_action: GmgfAction, _context: GmgfActionContext) -> Variant:
+		var held: Array = nested_result
+		var inner: Array = runner.begin(nested)
+		for item: Variant in inner:
+			var outcome: GmgfActionOutcome = item
+			held.append(outcome)
+		return &"outer"
+	var batch: Array = runner.begin(probe)
+	record.call(nested_result.size() == 1, "F068-A4 重入入口返回单条 Outcome n=%d" % nested_result.size())
+	var rejection: GmgfActionOutcome = nested_result[0]
+	record.call(rejection.status == GmgfActionOutcome.Status.FAILED,
+		"F068-A4 重入被拒状态=%s" % rejection.status_name())
+	record.call(rejection.error == GmgfActionRunner.REENTRANT_RUN,
+		"F068-A4 重入错误码=%s" % rejection.error)
+	record.call(not runner.order_ids().has(99),
+		"F068-A4 被拒动作执行 0 次 order=%s" % [runner.order_ids()])
+	record.call(runner.execution_count(99) == 0,
+		"F068-A4 execution_count(99)=%d" % runner.execution_count(99))
+	record.call(batch.size() == 1 and batch[0].is_ok() and batch[0].value == &"outer",
+		"F068-A4 外层批次不受影响 size=%d value=%s" % [batch.size(), batch[0].value])
+	record.call(runner.outcomes().size() == 1,
+		"F068-A4 重入拒绝不入账 outcomes=%d" % runner.outcomes().size())
+	record.call(runner.state_id() == GmgfActionRunner.State.FINISHED,
+		"F068-A4 外层结束后状态=%d" % runner.state_id())
+
+
+static func _check_parallel(record: Callable) -> void:
+	var inner_runner: GmgfActionRunner = GmgfActionRunner.new()
+	var outer_runner: GmgfActionRunner = GmgfActionRunner.new()
+	var states_during: Array = []
+	var inner_batch: Array = []
+	var inner_action: GmgfAction = GmgfAction.new(10, &"inner", {"result": &"b"}, [])
+	var outer: GmgfAction = GmgfAction.new(1, &"outer", {}, [])
+	outer.payload["on_execute"] = func(_action: GmgfAction, _context: GmgfActionContext) -> Variant:
+		states_during.append(outer_runner.state_id())
+		var produced: Array = inner_runner.begin(inner_action)
+		for item: Variant in produced:
+			var outcome: GmgfActionOutcome = item
+			inner_batch.append(outcome)
+		return &"a"
+	var outer_batch: Array = outer_runner.begin(outer)
+	record.call(inner_batch.size() == 1 and inner_batch[0].is_ok(),
+		"F068-A5 内层 Runner 可完整跑一批 n=%d" % inner_batch.size())
+	record.call(inner_runner.order_ids() == [10],
+		"F068-A5 内层 order 独立 order=%s" % [inner_runner.order_ids()])
+	record.call(outer_runner.order_ids() == [1],
+		"F068-A5 外层 order 不含内层 id order=%s" % [outer_runner.order_ids()])
+	record.call(states_during.size() == 1 and int(states_during[0]) == GmgfActionRunner.State.RUNNING,
+		"F068-A5 内层运行时外层仍 RUNNING states=%s" % [states_during])
+	record.call(inner_runner.state_id() == GmgfActionRunner.State.FINISHED,
+		"F068-A5 内层结束后内层状态=%d" % inner_runner.state_id())
+	record.call(outer_batch[0].value == &"a" and inner_batch[0].value == &"b",
+		"F068-A5 两批结果值互不串扰 outer=%s inner=%s" % [outer_batch[0].value, inner_batch[0].value])
+	record.call(outer_runner.execution_count(10) == 0 and inner_runner.execution_count(10) == 1,
+		"F068-A5 去重集合按 Runner 隔离 outer=%d inner=%d" % [
+			outer_runner.execution_count(10), inner_runner.execution_count(10)])
+	var shared: GmgfAction = GmgfAction.new(5, &"shared", {"result": &"s"}, [])
+	var first_runner: GmgfActionRunner = GmgfActionRunner.new()
+	var second_runner: GmgfActionRunner = GmgfActionRunner.new()
+	first_runner.begin(shared)
+	second_runner.begin(shared)
+	record.call(first_runner.execution_count(5) == 1 and second_runner.execution_count(5) == 1,
+		"F068-A5 同一动作实例可被两个 Runner 各执行一次 first=%d second=%d" % [
+			first_runner.execution_count(5), second_runner.execution_count(5)])
+	record.call(first_runner.order_log() == second_runner.order_log(),
+		"F068-A5 两次运行顺序可复现 %s vs %s" % [
+			[first_runner.order_log()], [second_runner.order_log()]])
+	record.call(first_runner.outcomes().size() == 1 and second_runner.outcomes().size() == 1,
+		"F068-A5 两 Runner outcomes 互不合并 first=%d second=%d" % [
+			first_runner.outcomes().size(), second_runner.outcomes().size()])
