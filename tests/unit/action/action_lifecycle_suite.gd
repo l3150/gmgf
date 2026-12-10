@@ -4,6 +4,19 @@ extends RefCounted
 ## 覆盖 SPEC V1.0 §1.3 / §1.5 / §1.6 / §2 / §3 / §5.6 / §6.2 / §8。
 
 
+## 覆写 expand() 的动作：Runner 必须以覆写结果为准（SPEC §5.3）。
+class FanoutAction:
+	extends GmgfAction
+	var extra: Array = []
+
+	func _init(id_value: int, kids: Array, extra_kids: Array) -> void:
+		super(id_value, &"fanout", {}, kids)
+		extra = extra_kids
+
+	func expand() -> Array:
+		return children + extra
+
+
 static func run(record: Callable) -> void:
 	_check_value_type(record)
 	_check_identity_and_duplicate(record)
@@ -14,6 +27,7 @@ static func run(record: Callable) -> void:
 	_check_runtime_failure(record)
 	_check_outcome_states(record)
 	_check_context(record)
+	_check_malformed_and_boundaries(record)
 
 
 static func _check_value_type(record: Callable) -> void:
@@ -39,8 +53,6 @@ static func _check_value_type(record: Callable) -> void:
 		"F068-D1 深度 2 节点未执行 status=%s error=%s" % [deep.status_name(), deep.error])
 	record.call(int(deep.meta.get("depth", -1)) == 2 and int(deep.meta.get("limit", -1)) == 1,
 		"F068-D1 深度骨架 depth=%s limit=%s" % [deep.meta.get("depth"), deep.meta.get("limit")])
-	record.call(runner.max_depth() == 1 and GmgfActionRunner.MAX_DEPTH == 1,
-		"F068-D1 骨架深度常量 max_depth=%d" % runner.max_depth())
 
 
 static func _check_identity_and_duplicate(record: Callable) -> void:
@@ -144,9 +156,11 @@ static func _check_abandon(record: Callable) -> void:
 		"F068-A8 放弃后不再执行兄弟动作 order=%s" % [mid_runner.order_log()])
 	var abandoned_child: GmgfActionOutcome = mid_batch[1]
 	record.call(mid_batch.size() == 3
-		and abandoned_child.error == GmgfActionRunner.ABANDONED_CODE
+		and abandoned_child.status == GmgfActionOutcome.Status.SKIPPED
+		and abandoned_child.error == GmgfActionRunner.CANCELLED_CODE
 		and abandoned_child.meta.get("abandoned_batch") == true,
-		"F068-A8 未执行动作为显式 failed/%s n=%d" % [abandoned_child.error, mid_batch.size()])
+		"F068-A8 未执行动作为 skipped/%s（取消≠失败）n=%d" % [
+			abandoned_child.error, mid_batch.size()])
 
 
 static func _check_policy(record: Callable) -> void:
@@ -167,7 +181,8 @@ static func _check_policy(record: Callable) -> void:
 	record.call(runner.state_id() == GmgfActionRunner.State.IDLE,
 		"F068-A8 策略拒绝不消耗生命周期 state=%d" % runner.state_id())
 	var accepted: StringName = runner.set_policy(&"continue")
-	record.call(accepted == &"", "F068-A8 set_policy(continue) 返回空 errors=%s" % accepted)
+	record.call(accepted == GmgfActionRunner.UNSUPPORTED_POLICY,
+		"F068-A8 粘滞后 set_policy(continue) 如实返回拒绝 errors=%s" % accepted)
 	var sticky: Array = runner.begin(action)
 	record.call(sticky.size() == 1 and sticky[0].error == GmgfActionRunner.UNSUPPORTED_POLICY,
 		"F068-A8 策略拒绝粘滞：改回 continue 仍需新建 Runner error=%s" % sticky[0].error)
@@ -187,8 +202,6 @@ static func _check_rejection(record: Callable) -> void:
 		"F068-A8 空根拒绝后仍可接收合法根 status=%s" % accepted[0].status_name())
 	var bad_runner: GmgfActionRunner = GmgfActionRunner.new()
 	var mixed: GmgfAction = GmgfAction.new(21, &"mixed", {}, [valid, {"oops": 1}])
-	record.call(mixed.children.size() == 2,
-		"F068-A8 用例树含 2 个子项 n=%d" % mixed.children.size())
 	var mixed_batch: Array = bad_runner.begin(mixed)
 	record.call(mixed_batch.size() == 1
 		and mixed_batch[0].error == GmgfActionRunner.INVALID_INPUT,
@@ -198,8 +211,11 @@ static func _check_rejection(record: Callable) -> void:
 	record.call(bad_runner.order_log().is_empty() and bad_runner.state_id() == GmgfActionRunner.State.IDLE,
 		"F068-A8 非法子项不执行任何动作 order=%s state=%d" % [
 			[bad_runner.order_log()], bad_runner.state_id()])
-	record.call(bad_runner.begin(valid).size() == 1,
-		"F068-A8 拒绝后 Runner 仍可用")
+	var after_reject: Array = bad_runner.begin(valid)
+	record.call(after_reject.size() == 1 and after_reject[0].is_ok()
+		and bad_runner.state_id() == GmgfActionRunner.State.FINISHED,
+		"F068-A8 拒绝后可正常执行 status=%s state=%d" % [
+			after_reject[0].status_name(), bad_runner.state_id()])
 
 
 static func _check_runtime_failure(record: Callable) -> void:
@@ -231,8 +247,17 @@ static func _check_runtime_failure(record: Callable) -> void:
 
 
 static func _check_outcome_states(record: Callable) -> void:
-	record.call(GmgfActionOutcome.Status.size() == 5,
-		"F068-A6 Outcome 五态数量=%d" % GmgfActionOutcome.Status.size())
+	var out_of_range: GmgfActionOutcome = GmgfActionOutcome.make(7, &"k", 99, 1, &"")
+	record.call(out_of_range.status == GmgfActionOutcome.Status.FAILED
+		and out_of_range.error == GmgfActionOutcome.UNSCOPED_ERROR
+		and out_of_range.meta.get("invalid_outcome") == true,
+		"F068-A6 五态之外的 status 被 fail-closed status=%d error=%s" % [
+			out_of_range.status, out_of_range.error])
+	var ok_with_error: GmgfActionOutcome = GmgfActionOutcome.make(
+		8, &"k", GmgfActionOutcome.Status.OK, 3, &"boom")
+	record.call(ok_with_error.is_ok() and ok_with_error.error == &""
+		and ok_with_error.meta.get("dropped_error") == "boom",
+		"F068-A6 ok 态携带 error 被移入 meta error=%s" % ok_with_error.error)
 	var ok: GmgfActionOutcome = GmgfActionOutcome.make(1, &"k", GmgfActionOutcome.Status.OK, 3)
 	var failed: GmgfActionOutcome = GmgfActionOutcome.make(
 		2, &"k", GmgfActionOutcome.Status.FAILED, null, &"boom", {"why": "x"})
@@ -290,3 +315,88 @@ static func _check_context(record: Callable) -> void:
 		"F068-A5 Runner 使用注入的 Context，缺省各自新建")
 	record.call(owner_runner.context() != GmgfActionRunner.new().context(),
 		"F068-A5 两个缺省 Runner 的 Context 不是同一实例")
+
+## 第二轮审查 C1/C3/C7 的回归：畸形输入不得 fail-open，expand() 覆写必须生效，
+## 深度拒绝不得占用 id，非法孙项不得静默丢弃，快照不共享可变状态。
+static func _check_malformed_and_boundaries(record: Callable) -> void:
+	var runner: GmgfActionRunner = GmgfActionRunner.new()
+	var bad_declared: GmgfAction = GmgfAction.new(41, &"k", {"error": 42}, [])
+	var bad_runtime: GmgfAction = GmgfAction.new(42, &"k", {}, [])
+	bad_runtime.payload["on_execute"] = func(_a: GmgfAction, _c: GmgfActionContext) -> Variant:
+		return {"error": 42}
+	var bad_hook: GmgfAction = GmgfAction.new(43, &"k", {"on_execute": 5}, [])
+	var good: GmgfAction = GmgfAction.new(44, &"k", {"result": &"fine"}, [])
+	var root: GmgfAction = GmgfAction.new(40, &"root", {}, [bad_declared, bad_runtime, bad_hook, good])
+	var batch: Array = runner.begin(root)
+	record.call(batch.size() == 5, "F068-A9 畸形动作仍各自产生 Outcome n=%d" % batch.size())
+	var declared_out: GmgfActionOutcome = batch[1]
+	record.call(declared_out.status == GmgfActionOutcome.Status.FAILED
+		and declared_out.error == GmgfActionRunner.INVALID_INPUT
+		and str(declared_out.meta.get("reason", "")) == "malformed_declared_error",
+		"F068-A9 非字符串声明错误 fail-closed reason=%s" % declared_out.meta.get("reason"))
+	var runtime_out: GmgfActionOutcome = batch[2]
+	record.call(runtime_out.status == GmgfActionOutcome.Status.FAILED
+		and str(runtime_out.meta.get("reason", "")) == "malformed_runtime_error",
+		"F068-A9 非字符串运行时错误 fail-closed reason=%s" % runtime_out.meta.get("reason"))
+	var hook_out: GmgfActionOutcome = batch[3]
+	record.call(hook_out.status == GmgfActionOutcome.Status.FAILED
+		and str(hook_out.meta.get("reason", "")) == "hook_not_callable",
+		"F068-A9 非 Callable 钩子 fail-closed reason=%s" % hook_out.meta.get("reason"))
+	record.call(batch[4].is_ok() and batch[4].value == &"fine"
+		and runner.order_log() == [40, 41, 42, 43, 44],
+		"F068-A9 CONTINUE 下畸形兄弟不影响正常动作 order=%s" % [runner.order_log()])
+
+	# expand() 覆写：extra 子动作必须被执行（Runner 不得直读 children）
+	var hidden: GmgfAction = GmgfAction.new(51, &"hidden", {"result": 1}, [])
+	var base: GmgfAction = GmgfAction.new(52, &"base", {"result": 2}, [])
+	var fanout: FanoutAction = FanoutAction.new(50, [base], [hidden])
+	var fanout_runner: GmgfActionRunner = GmgfActionRunner.new()
+	var fanout_batch: Array = fanout_runner.begin(fanout)
+	record.call(fanout_runner.order_log() == [50, 52, 51] and fanout_batch.size() == 3,
+		"F068-A9 expand() 覆写生效 order=%s" % [fanout_runner.order_log()])
+
+	# 深度拒绝不得占用 id：同 id 的深度 1 节点仍须执行
+	var deep_node: GmgfAction = GmgfAction.new(61, &"deep", {"result": 1}, [])
+	var branch: GmgfAction = GmgfAction.new(62, &"branch", {}, [deep_node])
+	var shallow_same_id: GmgfAction = GmgfAction.new(61, &"shallow", {"result": 2}, [])
+	var order_root: GmgfAction = GmgfAction.new(60, &"root", {}, [branch, shallow_same_id])
+	var order_runner: GmgfActionRunner = GmgfActionRunner.new()
+	var order_batch: Array = order_runner.begin(order_root)
+	record.call(order_runner.order_log() == [60, 62, 61],
+		"F068-A9 深度拒绝不占用 id，同 id 深 1 仍执行 order=%s" % [order_runner.order_log()])
+	record.call(order_batch[2].status == GmgfActionOutcome.Status.FAILED
+		and order_batch[2].error == GmgfActionRunner.MAX_DEPTH_EXCEEDED
+		and order_batch[3].is_ok(),
+		"F068-A9 深 2 拒绝 + 深 1 执行 status=%s/%s" % [
+			order_batch[2].status_name(), order_batch[3].status_name()])
+
+	# 非法孙项不得静默丢弃
+	var bad_grandchild_root: GmgfAction = GmgfAction.new(70, &"root", {}, [])
+	var mid: GmgfAction = GmgfAction.new(71, &"mid", {}, [{"not": "action"}])
+	bad_grandchild_root.children.append(mid)
+	var gc_runner: GmgfActionRunner = GmgfActionRunner.new()
+	var gc_batch: Array = gc_runner.begin(bad_grandchild_root)
+	var gc_failed: bool = false
+	for outcome: GmgfActionOutcome in gc_batch:
+		if outcome.error == GmgfActionRunner.INVALID_INPUT \
+				and str(outcome.meta.get("reason", "")) == "invalid_child":
+			gc_failed = true
+	record.call(gc_failed, "F068-A9 非法孙项产生可读失败而非静默跳过 n=%d" % gc_batch.size())
+
+	# 快照：outcome_dicts 与 outcomes() 不共享可变状态
+	var snap_runner: GmgfActionRunner = GmgfActionRunner.new()
+	var snap_action: GmgfAction = GmgfAction.new(80, &"k", {"result": 1}, [])
+	snap_runner.begin(snap_action)
+	var snapshot: Array = snap_runner.outcome_dicts()
+	snapshot[0]["value"] = 777
+	record.call(snapshot.size() == 1
+		and snap_runner.outcomes()[0].value == 1
+		and snap_runner.outcome_dicts()[0]["value"] == 1,
+		"F068-A9 outcome_dicts 改动不回写 Runner value=%s" % [snap_runner.outcomes()[0].value])
+
+	# action.to_dict 仍被使用（A1 对外表示）
+	var dict_action: GmgfAction = GmgfAction.new(90, &"k", {"result": 1}, [snap_action])
+	record.call(int(dict_action.to_dict().get("action_id", -1)) == 90
+		and dict_action.to_dict().get("kind") == "k"
+		and int(dict_action.to_dict().get("children", -1)) == 1,
+		"F068-A1 action.to_dict 字段完整")

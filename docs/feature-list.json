@@ -2037,9 +2037,13 @@
     },
     {
       "acceptance_profile": "game_framework",
+      "await_at": "2026-12-10T16:55:56Z",
+      "awaiting_review": true,
       "base_commit": "708447a5a64291e439a05103b6b1ae6fb40d9a87",
       "blocked_by": "Phase 9 正式登记（2026-12-11 EL-008）",
       "candidate_base_digest": "7823c0f57a6d14b0d7dbbbb859335409a3cdb6aa679572fdda5bfdedd7893524",
+      "candidate_commit": "641af08374b91b3d958e04253aaf71ce06b76561",
+      "candidate_content_digest": "3d20a292d47ece1efef407680abde42ca579626f286ff7e95b46ccc3d1b110ca",
       "contract_version": "PLAN-1.1",
       "depends_on": [],
       "frozen_at": "2026-12-10T16:22:54Z",
@@ -2055,6 +2059,7 @@
         "E1-L02",
         "E1-L03"
       ],
+      "run_id": "f068-20261211b",
       "started_at": "2026-12-10T16:22:54Z",
       "status": "in_progress",
       "task": "docs/features/F068.json",

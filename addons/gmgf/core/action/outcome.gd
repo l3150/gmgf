@@ -37,6 +37,20 @@ static func make(
 	outcome.value = value_value
 	outcome.error = error_value
 	outcome.meta = meta_value.duplicate(true)
+	if status_value != Status.OK and status_value != Status.FAILED \
+			and status_value != Status.SKIPPED and status_value != Status.CANCELLED \
+			and status_value != Status.TIMEOUT:
+		outcome.status = Status.FAILED
+		outcome.error = UNSCOPED_ERROR
+		outcome.value = null
+		outcome.meta["invalid_outcome"] = true
+		outcome.meta["requested_status"] = str(status_value)
+		return outcome
+	if status_value == Status.OK and error_value != &"":
+		# ok 与 error 互斥：保留状态、把矛盾信息移入 meta，避免产出自相矛盾结果。
+		outcome.error = &""
+		outcome.meta["dropped_error"] = String(error_value)
+		return outcome
 	if status_value != Status.OK and error_value == &"":
 		outcome.status = Status.FAILED
 		outcome.error = UNSCOPED_ERROR
