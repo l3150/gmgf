@@ -339,3 +339,36 @@ $ grep -n "^\[import\]\|import" docs/evidence/gates/F067/f067-accept-20261210/ga
 
 **流程教训（已写进技能）**：新增任何文件后，`check-paths` / `scope` / `verify` 必须重跑；
 把「上一棵树的门禁结果」贴进证据包等于伪造时点。
+
+## 17 验收记录的形状缺口（如实登记，未擅自改写历史）
+
+accept 已按状态机执行：`tx-F067-ce9236efd043`，`status=done`，候选 `cb2fe38…` / 摘要
+`c39bf554…`，`accepted_by=hermes`。**但** `check_guard.py` 的
+`accepted_in_history()` 对 F067 返回 **False**：
+
+```
+$ py -3.12 -B -c "...；print(cg.accepted_in_history('.', 'F067'))"
+accepted_in_history F066 = True
+accepted_in_history F067 = False
+```
+
+原因是我给 `produce` 的 `--run-id` 取了 `f067-accept-20261210d`，而
+`_evidence_looks_real()`（`check_guard.py:1537` 起，P1-09 的产物形状校验）只认
+`^docs/evidence/gates/<FID>/\d{8}T\d{6}Z-[0-9A-Za-z.-]+/evidence\.json$` 这一种目录形状。
+F065/F066 用的都是 `20261209T191229Z-f066-49328fb` 形式，我这次没照抄。
+
+**影响范围（实测，非推测）**：`accepted_in_history` 只被 `auth_scope_problems()` 用于
+「已 done 且有可核对验收记录」时放宽 `allowed_paths` 等式校验。F067 现在走严格分支，而严格
+分支同样通过（`auth.json` 的 12 条与合同逐条一致）：`check-paths OK`、`verify OK / sealed /
+保护条目 18`、`audit OK (67 features, 7 revisions)`。所以**当前没有任何门禁变红**，代价是
+F067 自身失去「已验收历史」豁免资格。
+
+**为什么不自行修**：`recover --rollback` 只对未完成事务（`intent.json` 还在）生效，accept
+完成后该文件已删；要重做必须手工改写 `feature-list.json` 的 status/tx 并截断
+`accept-history.json` 最后一条 revisions——那等于改写一条已完成的验收事务，属明令禁止的
+「伪造/回填历史」。故此处只登记、不修改，等负责人裁决。
+
+**根因（工具侧，属受保护树，未改）**：`gate_evidence.py produce` 接受任意
+`[A-Za-z0-9._-]+` 的 `--run-id`，但下游 `_evidence_looks_real()` 只认带 UTC 时间戳的形状，
+两端不一致 → 一个能让验收记录在事后不可核对的入口。建议列为治理待办：produce 侧提前拒绝
+非合规 run_id（或把两种形状都接受，二者择一）。
