@@ -84,8 +84,9 @@ func order_log() -> Array[int]:
 	return _order.duplicate()
 
 
-## 已产生的动作结果（批量级拒绝不入账）。元素是 Outcome 本体，V1 约定宿主只读；
-## 需要可安全持有的副本用 outcome_dicts()。
+## 已产生的动作结果（批量级拒绝不入账）。
+## 返回的数组是副本（浅拷贝）：数组本身可安全持有，但**元素是与 Runner 内部共享的 Outcome 引用**。
+## V1 只读约定（EL-009 D6）：调用者不得修改任何元素（含其 meta）；需要完整快照用 outcome_dicts()。
 func outcomes() -> Array:
 	return _outcomes.duplicate()
 

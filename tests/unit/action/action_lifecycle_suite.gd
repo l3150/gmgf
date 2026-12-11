@@ -375,6 +375,15 @@ static func _check_malformed_and_boundaries(record: Callable) -> void:
 	record.call(batch[4].is_ok() and batch[4].value == &"fine"
 		and runner.order_log() == [40, 41, 42, 43, 44],
 		"F068-A9 CONTINUE 下畸形兄弟不影响正常动作 order=%s" % [runner.order_log()])
+	# EL-009 D3（Owner 批准 +1）：同一批次内 child_failed 的两类以上语义必须由 meta.reason
+	# 区分——这里断言三条畸形通道的 reason 两两不同，且正常项不带 reason。
+	var reasons: Array = [
+		str(declared_out.meta.get("reason", "")),
+		str(runtime_out.meta.get("reason", "")),
+		str(hook_out.meta.get("reason", ""))]
+	record.call(reasons[0] != reasons[1] and reasons[1] != reasons[2] and reasons[0] != reasons[2]
+		and str(batch[4].meta.get("reason", "")).is_empty(),
+		"F068-A8/D3 同批次 child_failed 的 reason 两两可区分 reasons=%s" % [reasons])
 
 	# expand() 覆写：extra 子动作必须被执行（Runner 不得直读 children）
 	var hidden: GmgfAction = GmgfAction.new(51, &"hidden", {"result": 1}, [])

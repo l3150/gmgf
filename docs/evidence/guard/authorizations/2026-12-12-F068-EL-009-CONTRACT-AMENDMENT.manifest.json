@@ -1,0 +1,62 @@
+{
+ "schema": "gmgf.contract-amendment/1",
+ "feature": "F068",
+ "kind": "contract-amendment-ratification",
+ "approved_by": "Project Owner",
+ "approval_basis": "GMGF-EL-009 §二 + Owner 裁决 2026-12-12（D1–D6 全部批准）",
+ "executed_by": "hermes",
+ "recorded_at": "2026-12-12",
+ "repo_base": "cbaef20f68179647ff49ecb024da03085569a037",
+ "contract": {
+  "path": "docs/features/F068.json",
+  "spec_digest": "c04977be0770aa0f8e5b4a9761985bfe50009802d37fc309e11149a6130949c2",
+  "blob": "41d89b272d0a99fd8330c6e4896c7c78cc1c9010",
+  "bytes_lf": 2673,
+  "sha256_lf": "0040d626f083dc5f7c84a1b5af61a1cf63bc540a8af9e2b1a5bc14f9ecc8618e",
+  "changed": false
+ },
+ "amendment": {
+  "path": "docs/evidence/guard/authorizations/2026-12-12-F068-EL-009-CONTRACT-AMENDMENT.md",
+  "sha256": "8f4710abc58a7a6a74180e87d6388f716ef4e2d8db39099715eb9a58805b2c86",
+  "bytes": 6969,
+  "scope": [
+   "D1",
+   "D2",
+   "D3",
+   "D4",
+   "D5",
+   "D6"
+  ]
+ },
+ "decisions": {
+  "D1": {
+   "quota_max": 112,
+   "suite_a_max": 88,
+   "suite_b_max": 26,
+   "current": 110,
+   "after_D3": 111
+  },
+  "D2": {
+   "A5": "F068 仅 Context 隔离；Recorder→F071；Pump/pumps=[2,2]→F072"
+  },
+  "D3": {
+   "new_assertions": 1,
+   "error_code_added": false
+  },
+  "D4": {
+   "business_paths": 8,
+   "controlled_writers": "policy.controlled"
+  },
+  "D5": {
+   "id": "G-018",
+   "implemented": false,
+   "register_only": true
+  },
+  "D6": {
+   "outcomes": "array copy, elements shared, read-only",
+   "outcome_dicts": "deep copy"
+  }
+ },
+ "machine_verified": false,
+ "note": "补记不被 check-paths/audit/verify 读取；机器检查全绿不构成本补记已获验证的证据。"
+}
