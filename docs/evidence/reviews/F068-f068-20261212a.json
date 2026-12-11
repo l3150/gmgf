@@ -1,0 +1,73 @@
+{
+ "schema": "gmgf.review/1",
+ "feature": "F068",
+ "run_id": "f068-20261212a",
+ "candidate_commit": "c29fd24538ce70530225b4c8a2f686ea98957e27",
+ "candidate_content_digest": "fc9066a7bd45f63f0246b488ccfcd0b7130ee41ced98334959dc922ea86bc969",
+ "reviewed_by": "dsh-independent-reviewer",
+ "independence": "independent",
+ "round": 6,
+ "verdict": "pass",
+ "findings": [
+  {
+   "id": "R6-1",
+   "severity": "S3",
+   "file": "docs/evidence/guard/authorizations/2026-12-12-F068-EL-009-CONTRACT-AMENDMENT.md",
+   "line": 59,
+   "quote": "| 批次级拒绝（已消费 / 重入 / 放弃 / 策略不支持 / 根为空） | `child_failed` | `batch_finished` / `batch_running` / `batch_abandoned` / `v2_policy_rejected` / `invalid_root` |",
+   "why": "补记 §4 的 `error` 列与实现不符（问题在补记文本，不在代码；代码符合 SPEC §14 且与 EL-008 基线逐字相同）。逐条实测：addons/gmgf/core/action/runner.gd:110 重入 → REENTRANT_RUN(&\"reentrant_run\")、:112 已消费 → RUNNER_CONSUMED(&\"runner_consumed\")、:114 放弃 → RUNNER_ABANDONED(&\"runner_abandoned\")、:116 策略 → UNSUPPORTED_POLICY(&\"unsupported_policy\")，只有 :118 根为空 → INVALID_INPUT(&\"child_failed\")；即该行 5 个场景里 4 个的 error 不是 child_failed。另 §4 第 64 行「| 深度骨架拒绝（深度 2+） | `child_failed` | `max_depth_exceeded` |」也不符：runner.gd:152-157 的 error 直接是 MAX_DEPTH_EXCEEDED(&\"max_depth_exceeded\")，meta 只有 {\"depth\":depth,\"limit\":max_depth()}，**没有 reason 键**；因此「meta.reason 取值集合」实测比 §2 C3 列举的 10 个多（另有 :163 reason=\"abandoned\"、:175-178 reason=\"invalid_child\" 无索引）且缺 max_depth_exceeded。§4 表还漏了一行：runner.gd:175-178 孙项（depth>=1 的非 GmgfAction 子项）是 child_failed + meta.reason=\"invalid_child\"，与表内 invalid_child:<index> 形式不同（测试 tests/unit/action/action_lifecycle_suite.gd:413-423 正依赖该无索引形式）。严重度定为 S3 的理由：A1–A12 无一条因此失败——A6「非 ok 必带 error」满足，§14 码族未扩张（runner.gd:17-25 常量集合与 cbaef20 逐项相同，见 R6 证据），D3 的三项实质要求（不新增 V1 码 / 两条以上语义可由 meta.reason 区分 / 110→111）全部满足。建议 Owner 二选一收口：改表（error 列按实现逐项写实、深度行改为 error=max_depth_exceeded 且 meta 无 reason、补孙项一行），或代码在 :155 的 meta 补 reason=max_depth_exceeded 后再改表一致。",
+   "repro": "sed -n '53,66p' docs/evidence/guard/authorizations/2026-12-12-F068-EL-009-CONTRACT-AMENDMENT.md ; git show HEAD:addons/gmgf/core/action/runner.gd | sed -n '108,120p;150,180p' ; py -3.12 -B tools/governance/check_guard.py check-paths --feature F068 --json   # 判定不受影响：verdict=ok"
+  },
+  {
+   "id": "R6-2",
+   "severity": "S3",
+   "file": "docs/evidence/guard/authorizations/2026-12-12-F068-EL-009-CONTRACT-AMENDMENT.md",
+   "line": 79,
+   "quote": "**依据：** 与 `check_guard.py` 实际判定一致——`controlled_patterns(manifest)`（954）排除上述受控路径，`field_guard`（1069）/`auth_scope_problems`（1938）/`delta_paths`（1016）各司其职。受控写入 ≠ 授权扩张。",
+   "why": "D4 的两处引用不准，但三层区分的实质与实现一致，故 S3。(1) 补记 :75 称受控面「由 policy 声明的受控写手维护」，实测 tools/governance/policy.json 的键只有 schema/rule_version/notes/feature_gate/governance_gate/evidence，**全文无 controlled 字段**；实际来源是 check_guard.py:945-951 的 CONTROLLED_BUILTIN（docs/feature-list.json、docs/feature-list-revisions.json、docs/PROJECT_STATUS.md、docs/progress.md、docs/evidence/**）加 tools/governance/guard_manifest.json 的 9 条 controlled（check_guard.py:954-963 逐条补 \"/**\"）；同名 manifest.json:49 的 `\"controlled_writers\": \"policy.controlled\"` 同样不准确（应写 guard_manifest.controlled + CONTROLLED_BUILTIN）。(2) auth_scope_problems 的定义行是 check_guard.py:1895，1938 是函数体内 `done_hist = (entry.get(\"status\") in (...))` 那一行。实质结论仍然成立：path_guard_violations（:1036-1052，受控命中在 :1043-1044 直接 continue）只跳过路径白名单，不碰 allowed_paths；本轮 allowed_paths 仍 8 条（F068-auth.json 未在 cbaef20..HEAD 变更内，合同字节未变），tools/governance/auth-scope-baseline.json blob 前后同为 7ec975849e4f523bd1ef3cbd9cdb936c59ae1b5e；check-paths 实测 ok / violations=[]，所以「受控写入 ≠ 授权扩张」成立。",
+   "repro": "py -3.12 -B -c \"import json;p=json.load(open('tools/governance/policy.json',encoding='utf-8'));print(list(p.keys()))\" ; grep -n 'CONTROLLED_BUILTIN\\|def controlled_patterns\\|def auth_scope_problems' tools/governance/check_guard.py ; git diff --name-only cbaef20..HEAD -- tools/   # 空"
+  },
+  {
+   "id": "R6-3",
+   "severity": "S3",
+   "file": "addons/gmgf/core/action/runner.gd",
+   "line": 94,
+   "quote": "## Outcome 的字典快照（逐条 to_dict，meta 深拷贝）。",
+   "why": "D6 里「完整副本」的口径偏乐观：outcome.gd:86-95 的 to_dict() 只对 meta 做 duplicate(true)，第 92 行是 `\"value\": value,`（原样引用）；make() 第 37 行同为 `outcome.value = value_value`（引用存放）。当动作结果值是引用类型（action.gd:49 `return payload.get(\"result\", null)`，例如 GmgfAction.new(1,&\"k\",{\"result\":{\"n\":1}})），outcome_dicts() 返回字典里的 value 与 Runner 内部仍是同一对象，调用方按补记 §7「需要可安全持有与比较的完整副本，用 outcome_dicts()」去改 value 的内层字段会回写 Runner 状态。现有断言只覆盖标量：suite:429-434 用 `snapshot[0][\"value\"] = 777` 后断言 :432 仍为 1（标量赋值本来就不共享），因此字典/数组 value 场景无断言。注释本身准确（只声称 meta 深拷贝），问题在补记用「完整副本」概括；建议后补 value 的复制或把注释/补记写实为「meta 深拷贝、value 按引用」。不构成 A1–A12 失败（A6 只要求五态与 error 语义）。",
+   "repro": "sed -n '86,95p' addons/gmgf/core/action/outcome.gd ; sed -n '93,99p' addons/gmgf/core/action/runner.gd ; sed -n '425,434p' tests/unit/action/action_lifecycle_suite.gd"
+  },
+  {
+   "id": "R6-4",
+   "severity": "S3",
+   "file": "tests/unit/action/reentry_parallel_suite.gd",
+   "line": 114,
+   "quote": "\trecord.call(pump_a[0] == 2 and pump_b[0] == 2,\n\t\t\"F068-A5a 各自 Context 泵计数 pumps=[%d,%d]\" % [pump_a[0], pump_b[0]])",
+   "why": "A5a 的两条计数断言对生产代码没有判别力（恒真）：计数器由测试自己调用 `ctx_a.pump.call()` / `ctx_b.pump.call()`（:111-113、:116）驱动，Runner 不参与该路径（runner.gd 全文不读 pump），因此 :114 与 :117 无论 Runner 实现如何都不会红；A5a 真正有判别力的是 :119-121（`runner_a.context().has_pump() and runner_b.context().has_pump() and runner_a.context() != runner_b.context()`，两个 Runner 的 Context 是不同实例）。另外断言文案仍输出字面 `pumps=[2,2]`，与合同 A5 原文（docs/features/F068.json:7）中的同一字符串在 grep 层面不可区分；因已有 A5a 前缀与 :98-100 的免责注释（“本段**不**主张泵调度联调——真实 Pump 调度与 pumps=[2,2] 由 F072 的独立集成测试验证”），**不构成虚假验收主张**（故不报 S2），仅建议后续把文案改成 host fixture 字样。附：三条 A5→A5a 是等价改标，tag 集对比仅 3 条改名、无删除（85→86 / 25→25，净 +1 = 111）；按 D1「不得为凑配额删断言」，改写受 Owner 授权约束，本轮不动。",
+   "repro": "sed -n '96,121p' tests/unit/action/reentry_parallel_suite.gd ; py -3.12 -B -c \"import re;t=open('tests/unit/action/reentry_parallel_suite.gd',encoding='utf-8').read();print(len(re.findall(r'\\\"(F068-[^\\\"%]*)',t)))\""
+  }
+ ],
+ "checks": {
+  "C1": "pass",
+  "C2": "pass",
+  "C3": "pass",
+  "C4": "pass",
+  "C5": "pass",
+  "C6": "pass",
+  "C7": "pass",
+  "C8": "pass"
+ },
+ "resolutions": [],
+ "sweep": "本轮覆盖（全部只读，未运行 Godot，未写正式仓；git status --porcelain -uall 审查前后均为 0 行，HEAD 保持 04eba88）：C1 合同与授权一致性（git diff --name-only cbaef20..c29fd24 = 候选 6 个文件全部落在 4 组允许集合内；合同 blob 41d89b272d0a99fd8330c6e4896c7c78cc1c9010 三点一致、LF 2673B/sha256 0040d626…；F068-auth.json 未改、spec_digest 复算 c04977be…、frozen_at/base_commit 未动、history 最近治理提交仍是 640f53e 即无重冻结；补记 sha256 复算 8f4710abc58a7a6a74180e87d6388f716ef4e2d8db39099715eb9a58805b2c86、6969B、blob==LF 字节）。C2 A1–A12 全矩阵（A1 action.gd:17-20；A2 runner.gd:104/145-150 + 6 条断言；A3 :111-112 + 8 条；A4 :109-110 + 10 条；A5→A5a 按补记 D2 只主张 Context 隔离、3 条标签已改题、无任何位置宣称由 F068 完成泵联调（不报 S2），仅 R6-4 文案建议；A6 outcome.gd:8 + 12 条；A7 context.gd:7-10 + 5 条；A8 :108-118/:239-243 + 26 条；A9 静态扫描 addons/gmgf/core/action/** 命中 process_frame|_process|Timer|add_child|Thread|Mutex|Semaphore = 0，另有 9 条 A9 断言；A10 自算 86+25=111 ≤ 上限 112（88/26），all 4471 = 冻结基线 4360 + 111，fail=0/skip=0，与 cbaef20 的 85+25=110 相比净 +1 且 tag 集合对比无删除；A11 verify --require-sealed = sealed/18；A12 check-paths → verdict=ok、violations=[]、delta=19/content=7/allowed_paths=8）。C3 D3 边界（meta.reason 实测取值：batch_running :110 / batch_finished :112 / batch_abandoned :114 / v2_policy_rejected :116 / invalid_root :118 / invalid_child:<idx> :132 / abandoned :163 / invalid_child :177 / malformed_declared_error :188 / hook_not_callable :198 / malformed_runtime_error :231，深度 :155 无 reason；错误码常量集与 cbaef20 逐项相同 = 未新增 V1 码；新增断言 suite:378-386 对三条通道 reason 做两两不等比较，若实现把 reason 合并成同一值即变红，属可失败断言，未改代码验证）。C4 D4 三层区分（见 R6-2：实质一致、来源表述与行号不准）。C5 D6 引用语义（runner.gd:88-89 注释与 duplicate() 浅拷贝语义相符、未误称深拷贝；调用方扫描 16 处 outcomes()/outcome_dicts() 用法，无任何调用方修改元素；R6-3 为 value 未深拷贝的补充观察）。C6 六向摘要链（见下）。C7 G-015/G-016 回归（verify sealed/18、audit 73 features/7 revisions、tools/** 与 tools/feature_status.py 在 cbaef20..HEAD 零变更、F061–F067 与 cbaef20 时点逐项相同 49/42/35/36/33/31/20 全 fail，归因与 G-016 §3.4 一致；brief 引用的 43/36/29/23/20/18/7 实为 640f53e 时点值，见 owner_items）。C8 G-017 现状复现（临时克隆内：插入仿真 revision+status=done → ok；删除该 revision 后仍 ok / reasons=[]，静默降级复现，clone 已删除）。六向摘要链复算：candidate_content_digest（c29fd24 树 349711ba…，用 git 对象逐 blob 按 policy exclude_content_digest 复算，922 文件）= fc9066a7bd45f63f0246b488ccfcd0b7130ee41ced98334959dc922ea86bc969 = 新 evidence.json 的 candidate_content_digest / content_digest_before / content_digest_after = docs/feature-list.json 记录值 = feature_status.content_digest() 工作区实算值；spec_digest = c04977be0770aa0f8e5b4a9761985bfe50009802d37fc309e11149a6130949c2（F068-auth.json = manifest.contract.spec_digest = evidence.json task_auth.spec_digest，按 check_guard.py:846-854 口径复算一致）；amendment_sha256 = 8f4710ab…（manifest 记录值 = 实算；6969B）；合同 blob = 41d89b272d0a99fd8330c6e4896c7c78cc1c9010；旧候选 8826aa9 按同一口径复算 = c2c6d8e5d96e7525bab0920d37e47ad0cbb03b753140cd9149165c6ce8214e2a（= 第五轮记录值，旧树 cfa9240 与旧 evidence 一致）。六向全部对上。",
+ "owner_items": [
+  "【Owner-裁决】G-017 仍是硬门禁，未修：本轮在临时克隆（C:\\Users\\...\\Temp\\gmgf-g017-probe，已删除）复现——把 F068 置 done 并插入一个形状合法的仿真 revision（evidence 目录名/run_id/log_dir 一致）后 check-paths 返回 ok；随后仅删除该 revision（status 仍 done），check-paths 仍返回 verdict=ok、reasons=[]、violations=[]，与「有合法验收记录」时**无法区分**，即删除验收历史不被发现（静默降级）。token 结论：verify sealed/18 与 check-paths ok 都不能当作 G-017 已闭合的证据；git diff cbaef20..HEAD 对 tools/governance/** 与 tools/feature_status.py 为空，G-017 未实施、封印面未动。",
+  "【Owner-裁决】补记不是机器验证的合同修订：check-paths / feature_status.audit / check_guard.verify 都不读 docs/evidence/guard/authorizations/**；本轮 A5（D2）、A10（D1）、A12（D4）的判定全部来自人工比对，机器侧只证明「合同字节未变、授权面仍 8 条、路径 ok」。",
+  "【Owner-裁决】HEAD 已比审查对象前进一步：HEAD=04eba88（c29fd24 之后仅 1 个证据入库/await 登记提交），该提交只改 3 个受控路径（docs/evidence/gates/F068/f068-20261212a/evidence.json、docs/feature-list.json、docs/progress.md），全部命中 policy.evidence.exclude_content_digest，故 candidate_content_digest 不变（fc9066a7…）；本审查按 brief 以 c29fd24 为候选、digest 绑定成立。accept 侧若要复核（04eba88..HEAD 之外的受控写入）请按 D4 口径处理，不属授权扩张。",
+  "【Owner-裁决/brief 口径】brief C7 引用的期望值 43/36/29/23/20/18/7 不是 EL-008 基线（cbaef20）的值，而是 G-016 验收时点（640f53e）的值：实测 640f53e → 43/36/29/23/20/18/7；cbaef20 → 49/42/35/36/33/31/20；当前 HEAD → 49/42/35/36/33/31/20（与 04eba88 上的实现者回归记录 t-el009-regression.txt 一致）。即「本轮不得改善也不得恶化」成立（同基线同值、全 fail/rc=3），相对 640f53e 的 +6 来自 F068 新增的 6 个非 docs 文件（action.gd/context.gd/outcome.gd/runner.gd + 2 个套件），属 G-016 §3.4 已声明的结构性质（新文件进 delta ⇒ 违规数上升），不构成回归。",
+  "【Owner-裁决/brief 口径】brief C8 要求核对 docs/evidence/guard/auth-scope-baseline.json，该路径不存在；实际文件是 tools/governance/auth-scope-baseline.json（blob 7ec975849e4f523bd1ef3cbd9cdb936c59ae1b5e，cbaef20 与 HEAD 相同、git diff 为空），G-015 快照未变。另该文件 F064 条目的 accept_tx 字段值形如占位符（第 397 行附近 \"accept_tx\": \"tx-F064-e236f4e99da8\"），属 G-015 期既有产物、本轮未动，仅提示核对是否为当时的脱敏占位而非损坏。",
+  "【Owner-裁决】补记文本修订需 Owner 授权：R6-1（D3 表 error 列/深度行/孙项行）与 R6-2（D4「policy 声明」来源与 1938 行号）都是 Owner 已批准的治理文本，实现者不得自行改写；请选择「改补记」或「补代码使之一致」并出具授权，避免 F069 在 §14/ADR 层按错误表格推演。",
+  "【验收操作】accept 前置：本轮证据 docs/evidence/gates/F068/f068-20261212a/evidence.json 已入库，其 run_id 与请求一致、import/all/compat exit 全 0、policy_version=G-001B/2（= policy.rule_version）、guard.verdict=ok 且 manifest_sha256=7ccf6f5c…（= trusted.json）、runner=independent、candidate_content_digest 与候选一致，满足 tools/feature_status.py:288-344 的可解析条件；缺的是把本审查记录落到 docs/evidence/reviews/F068-f068-20261212a.json（属受控写手路径，须由调度侧/审查记录入库方写入，本轮按要求只写到仓外 brief 指定路径），以及 accept 侧是否另需 gov 载体（evidence.json 的 gov_exit 为 null，若 carriers 含 gov 需在该候选上补跑）。"
+ ],
+ "reviewed_at": "2026-12-12",
+ "brief": "f068-review-brief-r6.md",
+ "note": "独立审查者（dsh headless，未参与实现、只读、未运行 Godot）；判据为合同正文 + 补记 + 勘误；补记非机器验证的合同修订，机器全绿不构成补记已被验证。"
+}

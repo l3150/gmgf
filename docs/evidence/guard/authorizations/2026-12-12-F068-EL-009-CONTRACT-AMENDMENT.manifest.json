@@ -31,11 +31,36 @@
  },
  "decisions": {
   "D1": {
-   "quota_max": 112,
-   "suite_a_max": 88,
-   "suite_b_max": 26,
-   "current": 110,
-   "after_D3": 111
+   "ceiling": 112,
+   "per_suite": {
+    "A": 88,
+    "B": 26
+   },
+   "current": [
+    86,
+    23
+   ],
+   "history": [
+    {
+     "state": "EL-008 终态",
+     "A": 85,
+     "B": 25,
+     "total": 110
+    },
+    {
+     "state": "EL-009 D3 后（c29fd24）",
+     "A": 86,
+     "B": 25,
+     "total": 111
+    },
+    {
+     "state": "R6-4 删 2 条恒真断言后（b9e149c 起）",
+     "A": 86,
+     "B": 23,
+     "total": 109
+    }
+   ],
+   "note": "111 只存在于 c29fd24..b9e149c 之间；当前 109 = 86 + 23，与 f068-20261212c 的 all=4469（基线 4360 +109）互证"
   },
   "D2": {
    "A5": "F068 仅 Context 隔离；Recorder→F071；Pump/pumps=[2,2]→F072"
@@ -98,6 +123,20 @@
     "R7-5"
    ],
    "scope_note": "更正深度行错误码、manifest 机器可读字段、行号指针、A5a 措辞；不改 D1–D6 实质"
+  },
+  {
+   "id": "ER-08..ER-11",
+   "path": "2026-12-12-F068-EL-009-CONTRACT-AMENDMENT-ERRATUM-03.md",
+   "sha256": "f2e682289ce16d31a857fa5972aa1a8cf5f5d22fe7cc4b00b5752ee21489c347",
+   "bytes": 4597,
+   "findings": [
+    "R8-1",
+    "R8-2",
+    "R8-3",
+    "R8-4",
+    "R8-5"
+   ],
+   "scope_note": "重锚指针（runner.gd 113/115/117/119/121 等）、更正 1938 行内容、补全 child_failed 6 项、同步 D1 配额"
   }
  ]
 }

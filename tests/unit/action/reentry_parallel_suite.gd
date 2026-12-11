@@ -97,7 +97,9 @@ static func _check_parallel(record: Callable) -> void:
 
 	# A5a（EL-009 D2 修订后）：只证 Context 注入点在两个 Runner 之间按实例隔离。
 	# 泵在 V1 是宿主注入点，Runner 不参与泵调度——所以本段**不断言计数**（计数只由测试自己驱动，
-	# 对实现无判别力，第六轮 R6-4 已删除），只断言注入点归属：不同 Context 实例、不同 Callable。
+	# 对实现无判别力，第六轮 R6-4 已删除），只断言注入点归属：两个 Context 是不同实例，
+	# 且各自持有**宿主注入的那一个**泵（`runner.context().pump == ctx.pump`）。
+	# 本段不断言「两个泵 Callable 不同」——泵由本测试自建，该命题无判别力（R8-2）。
 	# 本段**不**主张泵联调；真实 Pump 调度由 F072 的独立集成测试验证。
 	var pump_a: Array = [0]
 	var pump_b: Array = [0]
