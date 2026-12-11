@@ -151,6 +151,19 @@
     "R9-6"
    ],
    "scope_note": "重锚范围/深度块/复算说明；manifest 加 amendment_sha256 别名；测试组头注释收窄；R9-4 只登记不改"
+  },
+  {
+   "id": "ER-16",
+   "path": "2026-12-12-F068-EL-009-CONTRACT-AMENDMENT-ERRATUM-05.md",
+   "sha256": "8616fc473881f8624a0eebff67324e44c57cb1a07c210e0b1af20f66d411c68e",
+   "bytes": 1983,
+   "findings": [
+    "R10-1"
+   ],
+   "scope_note": "纯文档：invalid_child 发射点的函数归属（begin() 内，非 expand()）；不改代码/断言/证据",
+   "doc_only": true,
+   "reviewed_candidate": "882c18c",
+   "reviewed_run_id": "f068-20261212e"
   }
  ],
  "amendment_sha256": "8f4710abc58a7a6a74180e87d6388f716ef4e2d8db39099715eb9a58805b2c86",
