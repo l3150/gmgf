@@ -1,0 +1,137 @@
+{
+  "schema": "gmgf/review-record/1",
+  "review_id": "G-017-fix-20261212a",
+  "subject": {
+    "governance_item": "G-017",
+    "chain": {
+      "baseline": "343211c30eeae6e85c27d8ac397a57aef7520280",
+      "A": "2297d2f",
+      "B": "501221e",
+      "C": "ee85ac8"
+    },
+    "scope": "可信封印根 + legacy 白名单判据 + N1–N13 用例 + 三个 fixture 补齐封印态"
+  },
+  "reviewer": {
+    "mode": "isolated-session",
+    "implementer": "Hermes（同一运行时，不同会话；本记录作者不是实施会话）",
+    "read_only": true,
+    "repo_dirty_during_review": false,
+    "api_calls": 48,
+    "duration_s": 781
+  },
+  "verdict": "pass_with_findings",
+  "reproduced": {
+    "run_gov": "CASES 326 / pass 326 / fail 0 / skip 0",
+    "verify_require_sealed_rc": 0,
+    "protected_entries": 18,
+    "audit": "73 features / 7 revisions / accepted_now=6 / legacy_without_digest=7",
+    "check_paths_baseline_replay": "F061–F068 = 49/42/35/36/33/31/20/ok(0)，与 343211c 基线逐项一致",
+    "rc_chain": {"A": 5, "B": 0, "B_strict": 4, "seal": 0, "C_strict": 0},
+    "commits_isolated": {"A_paths": 13, "B_paths": 3, "C_paths": 1, "extra_files": 0},
+    "pyc_unchanged": 2,
+    "fixture_diff": "只动 setup（trusted.json / legacy-revisions.json / _seal_fixture），断言零改动，check=True 保留",
+    "n_tests": "N1–N13 单跑 14/14 OK"
+  },
+  "checks": [
+    {"id": "C-01", "item": "提交隔离与文件集合", "result": "A/B/C = 13/3/1，无 .log、无新增 .pyc、无临时脚本，git status 干净", "status": "ok"},
+    {"id": "C-02", "item": "fixture diff 是否只动 setup", "result": "三文件均只改 fixture 初始化与封印；无断言改动；test_path_guard 的 check=True 已恢复", "status": "ok"},
+    {"id": "C-03", "item": "封印与清单一致性", "result": "manifest_sha256 与实测 tree_digest 一致；governance tree 10 文件；trusted_governance_commit = B 完整 sha", "status": "ok"},
+    {"id": "C-04", "item": "白名单摘要正确性", "result": "7/7 条 evidence_sha256 按 LF 归一重算全部相符", "status": "ok"},
+    {"id": "C-05", "item": "负向用例拦截力", "result": "N1–N13 单跑 14/14 OK；抽查 3 例（删 revision / 改证据 / 白名单漂移）均按预期报码", "status": "ok"},
+    {"id": "C-06", "item": "RED 证据可复现", "result": "在 343211c 克隆上复现 OLD_ACCEPTED_AFTER_EVIDENCE_EDIT True 与关键词计数 0", "status": "ok"},
+    {"id": "C-07", "item": "audit 在判据缺失时的行为", "result": "移走 acceptance_history.py 后 audit 仍 rc=0 并打印 AUDIT OK（仅 HISTORY UNKNOWN 一行）", "status": "deviation"},
+    {"id": "C-08", "item": "audit 对 MISMATCH/DRIFT/MISSING 的升级", "result": "代码只把 HISTORY_UNKNOWN/HISTORY_REGRESSION 计入 problems，其余四码不进 problems", "status": "deviation"},
+    {"id": "C-09", "item": "攻击面：改证据 + 改白名单 + 重封印", "result": "隔离克隆实测 4 步（篡改→改摘要→baseline→seal）后 verify rc=0，历史被洗白", "status": "deviation"},
+    {"id": "C-10", "item": "攻击面：revision 集合被删到只剩子集", "result": "整文件删除 accept-history.json 后 evaluate 在非根提交 continue，codes 为空", "status": "deviation"},
+    {"id": "C-11", "item": "攻击面：封印后追加 revision", "result": "追加的 revision 不参与判定（集合固定为封印树），无提示", "status": "deviation"},
+    {"id": "C-12", "item": "证据路径形状用例是否仍有效", "result": "补封印后 test_path_guard 两个 P1-09 用例落到 HISTORY_UNKNOWN 早退，把 evidence_shape_ok 改恒 True 仍 ok", "status": "deviation"},
+    {"id": "C-13", "item": "封印后证据内容漂移", "result": "实际摘要恒取封印树，HEAD 上改证据不产生码，只靠 P-2 路径检查兜底", "status": "deviation"},
+    {"id": "C-14", "item": "授权记录引用的依据文档是否可查", "result": "仓内不存在 report/EL-010-*；依据文档在工作区外的研究目录", "status": "deviation"},
+    {"id": "C-15", "item": "Godot 门禁回归", "result": "all 4469/0、compat 10/0，import exit=0", "status": "ok"},
+    {"id": "C-16", "item": "F061–F067 违规集合与基线", "result": "以 343211c 为 candidate 重放集合逐项相同；HEAD 新增项全部落在 A/B/C 自身路径", "status": "ok"},
+    {"id": "C-17", "item": "F068 判定变化", "result": "ok(0) → fail(10)，10 条全为 P-5「不在合同 allowed_paths」，消失 0 条", "status": "deviation"},
+    {"id": "C-18", "item": ".pyc 与解释器", "result": "两个已入库 .pyc 哈希未变；py3.12 不加载 cpython-314 缓存", "status": "ok"},
+    {"id": "C-19", "item": "PYTHONDONTWRITEBYTECODE / -B", "result": "全部子进程带 -B 与环境变量，未发现清除该变量的调用", "status": "ok"},
+    {"id": "C-20", "item": "工作区只读性", "result": "审查全程未修改任何已跟踪文件，git status 为空", "status": "ok"}
+  ],
+  "findings": [
+    {
+      "id": "F-01",
+      "severity": "S2",
+      "title": "audit 在判据不可用或其四码报错时仍返回成功（fail-open 的报告面）",
+      "evidence": "tools/feature_status.py:818-838：AH.evaluate 异常 → hist=None → 只打印 HISTORY UNKNOWN，不追加 problems；codes 循环只把 HISTORY_UNKNOWN/HISTORY_REGRESSION 升级为 problems。隔离克隆实测：移走 acceptance_history.py 后 audit rc=0 且输出 AUDIT OK (73 features, 7 revisions)。",
+      "impact": "运维看到的 audit 绿灯不能证明验收历史判据在生效；与 C2「不确定必须 fail-closed」在报告面不一致（check_guard 的判定面是 fail-closed 的）。",
+      "recommendation": "audit 在 hist is None 或 codes 含 EVIDENCE_DIGEST_MISMATCH / LEGACY_WHITELIST_DRIFT / EVIDENCE_DIGEST_MISSING / DUPLICATE_REVISION 时计入 problems 并返回非零；作为 G-021 登记，不在本次改动（超出 G-017 授权范围）。"
+    },
+    {
+      "id": "F-02",
+      "severity": "S2",
+      "title": "信任边界落在 seal，且再封印不要求血统（改证据 + 改白名单 + 重封印即可洗白）",
+      "evidence": "cmd_seal 只校验工作区干净且工作区清单==HEAD 清单，不校验新 HEAD 是否 descends 自旧 trusted_governance_commit，也不校验新封印的 revision 集合 ⊇ 旧封印；baseline 的 --authorized-by/--reason 为自由文本。隔离克隆实测：篡改 F061 evidence.json → 更新 legacy-revisions.json 摘要 → baseline → seal → verify --require-sealed rc=0。",
+      "impact": "该设计不提供不可否认性（已在 G-017 文档声明），但缺链式约束意味着「一次性拿到 seal 权限」即可永久改写历史，且事后无痕迹可区分「合法重建」与「洗白」。",
+      "recommendation": "作为 G-021 主条目：seal 增加两条硬约束——新 trusted_governance_commit 必须是旧值的后代；新封印的 revision 集合必须是旧集合的超集（删除需显式 --drop 并留痕）。连同 F-01 一并登记。"
+    },
+    {
+      "id": "F-03",
+      "severity": "S3",
+      "title": "整文件删除 accept-history.json 被静默跳过，不产生 HISTORY_REGRESSION",
+      "evidence": "acceptance_history.evaluate:228-237：revs is None 时仅 commits[0] 报 HISTORY_UNKNOWN，其余 continue 且不更新 prev。",
+      "impact": "单条删除有 N6 拦截，整体删除无码；只能靠 check_guard 的路径/内容检查间接发现。",
+      "recommendation": "非根提交取不到历史文件时记 HISTORY_REGRESSION（或新的 HISTORY_FILE_VANISHED），与单条删除同档处理。"
+    },
+    {
+      "id": "F-04",
+      "severity": "S3",
+      "title": "封印后追加的 revision 不参与判定且无提示",
+      "evidence": "判定集合固定为 commits[0]（封印树）的 revisions；克隆内追加带正确摘要的 F069 revision 后 codes 为空、accepted_now 不含 F069。",
+      "impact": "accept 流程写入的历史在下次 seal 前对判据不可见；行为正确但缺少可观测提示，易被误读为「已生效」。",
+      "recommendation": "evaluate 增加 unsealed_revisions 计数并在 audit/check-paths 输出，提示「需重新 seal 才生效」。"
+    },
+    {
+      "id": "F-05",
+      "severity": "S3",
+      "title": "fixture 补封印后，test_path_guard 两个 P1-09 负向用例退化为平凡通过",
+      "evidence": "test_fake_evidence_path_is_not_exempt / test_bare_accept_history_row_is_not_exempt 不调用 _accept_fixture，判据落到 HISTORY_UNKNOWN；把 evidence_shape_ok 改成恒 True 后两例仍 ok（实测）。",
+      "impact": "「证据路径形状」这层不再被任何用例覆盖；断言未改但保护力被削弱（属于 fixture 变更的副作用，非实施者故意）。",
+      "recommendation": "为这两例补最小封印态（或新增 N14 专测证据路径形状），恢复覆盖；属新增用例，需另立授权。"
+    },
+    {
+      "id": "F-06",
+      "severity": "S3",
+      "title": "封印后证据内容漂移不产生任何码",
+      "evidence": "where = first_seen.get(tx) or commits[0]；封印 revision 的 first_seen 恒为 commits[0]，故 actual 恒取封印树。HEAD 上改 evidence.json 后 evaluate 无码。",
+      "impact": "内容防篡改完全依赖 check_guard 的 P-2/内容扫描，判据层不自证；与 G-017 宣称的「摘要绑定内容」存在口径差。",
+      "recommendation": "在 evaluate 中对 HEAD 的每份证据与白名单摘要做比对，产出 EVIDENCE_HEAD_DRIFT（新码），交由 check_guard 决定是否阻断。"
+    },
+    {
+      "id": "F-07",
+      "severity": "S3",
+      "title": "授权记录引用的三份依据文档不在仓库内",
+      "evidence": "2026-12-12-G-017-FIX-AUTH.md 引用 report/EL-010-G017-FINAL-PREFLIGHT.md 等；git ls-files | grep report/ 为空，find 在仓内无 EL-010 文件（实际位于工作区外的研究目录）。",
+      "impact": "入库证据无法自证其授权依据；外部审计（只拿到仓库）无法复核。",
+      "recommendation": "下一次授权记录改为引用仓内可定位的提交/文件，或把依据文档副本入库（需授权）。"
+    }
+  ],
+  "independent_verification": {
+    "by": "Hermes（总管会话，与审查会话、实施会话均不同）",
+    "method": "对审查者报出的结论逐条自跑，不采信自述",
+    "confirmed": [
+      "F-01：在 _scratch/rv1 克隆移走 acceptance_history.py，audit rc=0 + AUDIT OK（实测）",
+      "F-02：在 _scratch/rv1 克隆篡改 F061 evidence.json + 同步白名单摘要 + baseline + seal，verify --require-sealed rc=0（实测；篡改后未重封印时为 rc=2）",
+      "F-03：读 acceptance_history.py:228-237，非根提交 revs is None → continue（代码级确认）",
+      "run_gov 326/326/0/0、verify rc=0/18、audit 73/7、check-paths 基线重放一致（本会话独立重跑）"
+    ],
+    "not_rechecked": [
+      "F-05 的「evidence_shape_ok 改恒 True 仍 ok」实验（未重复执行，依赖审查者输出）"
+    ]
+  },
+  "decision_items": [
+    "F068 在 check-paths 下由 ok(0) 变 fail(10)：10 条均为 A/B/C 自身路径的 P-5，属「任何入库提交都会发生」的结构性后果；需 Owner 裁定口径（重放口径 ok/0 或修改 F068 合同 allowed_paths）。",
+    "F-01/F-02 属 S2，修复超出本次授权，建议登记为 G-021 后另行授权。",
+    "证据日志后缀由 .log 改为 .txt（FORBIDDEN_GLOBS 含 **/*.log），已在 g017-n1..n13-red.txt 内注明。"
+  ],
+  "notes": [
+    "本记录不构成不可否认性证明；seal 权限持有者可重建封印，见 F-02。",
+    "审查只读；审查期间正式仓 git status 为空。"
+  ]
+}
