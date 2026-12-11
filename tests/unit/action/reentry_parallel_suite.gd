@@ -109,7 +109,10 @@ static func _check_parallel(record: Callable) -> void:
 	var runner_b: GmgfActionRunner = GmgfActionRunner.new(ctx_b)
 	runner_a.begin(GmgfAction.new(6, &"a", {"result": 1}, []))
 	runner_b.begin(GmgfAction.new(7, &"b", {"result": 2}, []))
+	# 判别点：Runner 必须持有**注入进来**的那个泵，而不是自建/共用；
+	# （`has_pump` 只证明有泵，`== ctx_a.pump` 才证明是宿主注入的那一个。）
 	record.call(runner_a.context().has_pump() and runner_b.context().has_pump()
-		and runner_a.context() != runner_b.context()
-		and ctx_a.pump != ctx_b.pump,
-		"F068-A5a 注入点分属各自 Context（不同实例、不同 Callable）")
+		and runner_a.context().pump == ctx_a.pump
+		and runner_b.context().pump == ctx_b.pump
+		and runner_a.context() != runner_b.context(),
+		"F068-A5a 两个 Runner 各自持有宿主注入的泵（不同 Context 实例）")

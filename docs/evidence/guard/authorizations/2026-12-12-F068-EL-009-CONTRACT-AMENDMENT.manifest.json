@@ -42,11 +42,23 @@
   },
   "D3": {
    "new_assertions": 1,
-   "error_code_added": false
+   "error_code_added": false,
+   "reason_set": [
+    "batch_finished",
+    "batch_running",
+    "batch_abandoned",
+    "v2_policy_rejected",
+    "invalid_root",
+    "invalid_child:<index>",
+    "malformed_declared_error",
+    "malformed_runtime_error",
+    "hook_not_callable"
+   ],
+   "max_depth_exceeded_is_error_not_reason": true
   },
   "D4": {
    "business_paths": 8,
-   "controlled_writers": "policy.controlled"
+   "controlled_writers": "CONTROLLED_BUILTIN (check_guard.py:945-951) + guard_manifest.controlled (9 条)"
   },
   "D5": {
    "id": "G-018",
@@ -55,7 +67,7 @@
   },
   "D6": {
    "outcomes": "array copy, elements shared, read-only",
-   "outcome_dicts": "deep copy"
+   "outcome_dicts": "meta deep copy; value shared by reference（引用类型不隔离）"
   }
  },
  "machine_verified": false,
@@ -72,6 +84,20 @@
     "R6-3"
    ],
    "scope_note": "只更正补记文字；不改 D1–D6 实质，补记正文保持字节不变"
+  },
+  {
+   "id": "ER-04..ER-07",
+   "path": "2026-12-12-F068-EL-009-CONTRACT-AMENDMENT-ERRATUM-02.md",
+   "sha256": "e91703acdd60c1986f7de5d689deb76d68e723a526dc7f2b587fd4159aa79e32",
+   "bytes": 3898,
+   "findings": [
+    "R7-1",
+    "R7-2",
+    "R7-3",
+    "R7-4",
+    "R7-5"
+   ],
+   "scope_note": "更正深度行错误码、manifest 机器可读字段、行号指针、A5a 措辞；不改 D1–D6 实质"
   }
  ]
 }

@@ -422,7 +422,9 @@ static func _check_malformed_and_boundaries(record: Callable) -> void:
 			gc_failed = true
 	record.call(gc_failed, "F068-A9 非法孙项产生可读失败而非静默跳过 n=%d" % gc_batch.size())
 
-	# 快照：outcome_dicts 与 outcomes() 不共享可变状态
+	# 快照：outcome_dicts() 的字典结构独立（改快照不回写）。
+	# 边界（R7-7）：只有 meta 深拷贝，value 原样引用；本例 value 为 int，故只证值类型不回写，
+	# 引用类型结果值不在本断言覆盖范围内。
 	var snap_runner: GmgfActionRunner = GmgfActionRunner.new()
 	var snap_action: GmgfAction = GmgfAction.new(80, &"k", {"result": 1}, [])
 	snap_runner.begin(snap_action)
