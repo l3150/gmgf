@@ -26,7 +26,8 @@
    "D4",
    "D5",
    "D6"
-  ]
+  ],
+  "sha256_basis": "git blob 内容（LF 规范化后的规范字节），可用 git cat-file -p <blob> | sha256sum 复算"
  },
  "decisions": {
   "D1": {
