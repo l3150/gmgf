@@ -38,6 +38,12 @@ REV_REL = "docs/evidence/reviews/%s-review.md" % FID
 DIGEST = "a" * 64
 
 
+def _sha256_file(path):
+    import hashlib
+    with open(str(path), "rb") as fh:
+        return hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def _git(repo, *args):
     return subprocess.run(["git"] + list(args), cwd=str(repo), capture_output=True, text=True,
                           check=True).stdout.strip()
@@ -140,11 +146,22 @@ class Fixture(object):
                 "review": REV_REL,
                 "at": "2026-01-01T00:00:00Z",
             }]})
+            # G-017：历史记录缺内容摘要 → 由白名单（同一提交进树）担保
+            _write(self.repo / "tools" / "governance" / "legacy-revisions.json",
+                   {"schema": "gmgf/legacy-revisions/1",
+                    "revisions": [{"tx_id": "tx-%s-0123456789ab" % FID, "feature": FID,
+                                   "evidence_sha256": _sha256_file(self.repo / EV_REL)}]})
         if snapshot == "feature":
             self.write_snapshot(source=snapshot_source or self.candidate)
         _git(self.repo, "add", "-A")
         _git(self.repo, "commit", "-q", "-m", "fixture: 验收提交（证据 + 事务）")
         self.accept_commit = _git(self.repo, "rev-parse", "HEAD")
+        if accepted:
+            # G-017：封印可信根（判定只读该提交的树）
+            _write(self.repo / "tools" / "governance" / "trusted.json",
+                   {"sealed": True, "trusted_governance_commit": self.accept_commit})
+            _git(self.repo, "add", "-A")
+            _git(self.repo, "commit", "-q", "-m", "fixture: 封印可信根")
 
     def write_feature_list(self, status, base_commit):
         entry = {"id": FID, "title": "fixture", "status": status,

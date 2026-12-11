@@ -41,6 +41,12 @@ def _write(path, payload):
             fh.write("\n")
 
 
+def _sha256_file(path):
+    import hashlib
+    with open(str(path), "rb") as fh:
+        return hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def _init(repo):
     _git(repo, "init", "-q")
     _git(repo, "config", "user.email", "g015@example.invalid")
@@ -76,10 +82,21 @@ class Fixture(object):
                    {"revisions": [{"feature": "F001", "tx_id": "tx-F001-0123456789ab",
                                    "evidence": ev_rel,
                                    "review": "docs/evidence/reviews/F001-review.md"}]})
+            # G-017：历史记录没有内容摘要，必须由白名单（随同一提交进树）担保
+            _write(self.repo / "tools" / "governance" / "legacy-revisions.json",
+                   {"schema": "gmgf/legacy-revisions/1",
+                    "revisions": [{"tx_id": "tx-F001-0123456789ab", "feature": "F001",
+                                   "evidence_sha256": _sha256_file(self.repo / ev_rel)}]})
         _write(self.repo / "README.md", "fixture\n")
         _git(self.repo, "add", "-A")
         _git(self.repo, "commit", "-q", "-m", "fixture: 初始合同与历史授权面")
         self.source_commit = _git(self.repo, "rev-parse", "HEAD")
+        if accepted:
+            # G-017：可信根封印（判定只读该提交的树，不读工作区）
+            _write(self.repo / "tools" / "governance" / "trusted.json",
+                   {"sealed": True, "trusted_governance_commit": self.source_commit})
+            _git(self.repo, "add", "-A")
+            _git(self.repo, "commit", "-q", "-m", "fixture: 封印可信根")
         if snapshot:
             self.write_snapshot()
 

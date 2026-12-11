@@ -394,13 +394,44 @@ class AuthAnchorTest(unittest.TestCase):
             "feature": "F001", "tx_id": "tx-F001-aaaaaaaaaaaa",
             "evidence": "docs/evidence/gates/F001/20260101T000000Z-f001-abcdef0/evidence.json",
             "review": "docs/evidence/reviews/F001.json"}]})
+        # G-017：历史记录缺内容摘要 → 白名单（同一提交进树）担保
+        import hashlib
+        import os as _os
+        with open(_os.path.join(self.tmp, "docs/evidence/gates/F001/20260101T000000Z-f001-abcdef0/evidence.json"), "rb") as fh:
+            ev_sha = hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+        self.write("tools/governance/legacy-revisions.json", {
+            "schema": "gmgf/legacy-revisions/1",
+            "revisions": [{"tx_id": "tx-F001-aaaaaaaaaaaa", "feature": "F001",
+                           "evidence_sha256": ev_sha}]})
+        self._seal_fixture()
+
+    def _seal_fixture(self):
+        """G-017：把 fixture 做成真实封印态（可信根指向含历史的提交）。"""
+        import os as _os
+        import subprocess as _sp
+
+        def g(*a):
+            return _sp.run(["git"] + list(a), cwd=self.tmp, capture_output=True, text=True,
+                           check=True).stdout.strip()
+
+        if not _os.path.isdir(_os.path.join(self.tmp, ".git")):
+            g("init", "-q")
+            g("config", "user.email", "g017@example.invalid")
+            g("config", "user.name", "G-017 fixture")
+        g("add", "-A")
+        g("commit", "-q", "-m", "fixture: 验收提交（证据 + 历史 + 白名单）")
+        src = g("rev-parse", "HEAD")
+        self.write("tools/governance/trusted.json", {"sealed": True, "trusted_governance_commit": src})
+        g("add", "-A")
+        g("commit", "-q", "-m", "fixture: 封印可信根")
 
     def _commit_and_snapshot(self, paths):
         """G-015：快照必须锚在真实提交上——临时仓库也要真 git init/commit，不能 mock。"""
         import subprocess
 
         def g(*args):
-            subprocess.run(["git"] + list(args), cwd=self.tmp, capture_output=True, text=True, check=True)
+            subprocess.run(["git"] + list(args), cwd=self.tmp, capture_output=True, text=True,
+                           check=True)
 
         g("init", "-q")
         g("config", "user.email", "g015@example.invalid")
@@ -409,6 +440,7 @@ class AuthAnchorTest(unittest.TestCase):
         g("commit", "-q", "-m", "fixture: 已验收历史")
         src = subprocess.run(["git", "rev-parse", "HEAD"], cwd=self.tmp,
                              capture_output=True, text=True).stdout.strip()
+
         self.write("tools/governance/auth-scope-baseline.json", {
             "schema": "gmgf.auth-scope-baseline/1",
             "features": {"F001": {"allowed_paths": sorted(paths), "source_commit": src}}})

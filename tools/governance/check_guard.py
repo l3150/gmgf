@@ -1576,20 +1576,30 @@ def accepted_in_history(repo, fid):
 
     P1-09：只有 feature 名的记录、或自建一个空 JSON 就能激活豁免，改用产物形状校验：
     tx_id 形状 + 证据路径形状与内容（64 位摘要、命令列表）+ 审查文件存在且非空。
+
+    G-017：判定统一交给 acceptance_history（唯一实现，与 audit / check-paths 共用）：
+      * 只读封印提交的 Git 树（`trusted_governance_commit`），**不读工作区**；
+      * 沿 HEAD 一级父链校验 tx_id 集合单调、白名单集合等式、证据摘要三元组；
+      * 任何不确定（模块缺失、异常、浅克隆）一律 fail-closed 返回 False。
     """
-    doc = load_json(os.path.join(repo, "docs", "evidence", "accept-history.json")) or {}
-    tx_re = re.compile(r"^tx-%s-[0-9a-f]{12}$" % re.escape(fid))
-    for rev in (doc.get("revisions") or []):
-        if not isinstance(rev, dict) or rev.get("feature") != fid:
-            continue
-        if not tx_re.match(str(rev.get("tx_id") or "")):
-            continue
-        if not _evidence_looks_real(repo, fid, rev.get("evidence")):
-            continue
-        if not _review_looks_real(repo, rev.get("review")):
-            continue
-        return True
-    return False
+    try:
+        import acceptance_history as _ah
+    except Exception:
+        # 本模块可能被以文件路径方式加载（测试里用 importlib.spec_from_file_location），
+        # 此时 sys.path 不含 tools/governance。按同目录文件加载同一实现，不要在这里降级。
+        try:
+            import importlib.util as _ilu
+            _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "acceptance_history.py")
+            _spec = _ilu.spec_from_file_location("_gmgf_acceptance_history", _p)
+            _ah = _ilu.module_from_spec(_spec)
+            _spec.loader.exec_module(_ah)
+        except Exception:
+            return False
+    try:
+        res = _ah.evaluate(repo)
+    except Exception:
+        return False
+    return bool(_ah.accepted_now(res, fid))
 
 
 def load_auth_scope_baseline(repo):

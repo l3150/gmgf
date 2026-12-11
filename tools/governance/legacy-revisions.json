@@ -1,0 +1,40 @@
+{
+  "revisions": [
+    {
+      "evidence_sha256": "f43905b112aecfe799a2ac642a99150d17209d4ab239fbcfc1cd2f63c9beb99e",
+      "feature": "F061",
+      "tx_id": "tx-F061-7fd90580c625"
+    },
+    {
+      "evidence_sha256": "97467d29cd4a3c942ac086caeacc7ae5003711a789e21c87a9159920f4e6e20e",
+      "feature": "F062",
+      "tx_id": "tx-F062-79788b84cf9c"
+    },
+    {
+      "evidence_sha256": "5e3b6360acc0f3e13320053b328622c7a218b2c509ef6e5537aa92e98a726c3e",
+      "feature": "F063",
+      "tx_id": "tx-F063-6c1d2707763e"
+    },
+    {
+      "evidence_sha256": "6dead5e03fed1277d43caa05af3c881a32c98b20533b1b15b0b7d3541bc54aae",
+      "feature": "F064",
+      "tx_id": "tx-F064-e236f4e99da8"
+    },
+    {
+      "evidence_sha256": "c72d8e785d289da89ea0bfde86da0560437d278b4c258e4bbbc7088d0bdaa7aa",
+      "feature": "F065",
+      "tx_id": "tx-F065-0c10ff4de3cc"
+    },
+    {
+      "evidence_sha256": "ba390ff8834ab11fd3970d6774c75416f2b883036d49cbeaa098b918078f4f03",
+      "feature": "F066",
+      "tx_id": "tx-F066-3460fa8b1fe0"
+    },
+    {
+      "evidence_sha256": "90d9571a782910839dccdad0ed7f5db80a3f873922cee7e8f36858981cfe58b9",
+      "feature": "F067",
+      "tx_id": "tx-F067-ce9236efd043"
+    }
+  ],
+  "schema": "gmgf/legacy-revisions/1"
+}

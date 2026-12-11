@@ -32,6 +32,13 @@ import sys
 import datetime
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+GOV = os.path.join(ROOT, "tools", "governance")
+if GOV not in sys.path:
+    sys.path.insert(0, GOV)
+try:
+    import acceptance_history as AH          # G-017：与 check-paths 共用的唯一判据
+except Exception:                             # 缺模块 → 相关判据一律 fail-closed
+    AH = None
 DOCS = os.path.join(ROOT, "docs")
 IDX = os.path.join(DOCS, "feature-list.json")
 REV = os.path.join(DOCS, "evidence", "accept-history.json")
@@ -189,6 +196,15 @@ def _glob(path, pattern):
         return r
 
     return go(0, 0)
+
+
+def _evidence_digest(rel):
+    """证据文件内容摘要（LF 归一）。G-017 的 forward-only evidence_sha256 用它。"""
+    try:
+        with open(os.path.join(ROOT, rel), "rb") as fh:
+            return hashlib.sha256(fh.read().replace(b"\r\n", b"\n")).hexdigest()
+    except OSError:
+        return ""
 
 
 def content_digest():
@@ -517,6 +533,13 @@ def cmd_accept(d, fid, args):
     if f.get("candidate_content_digest") != dg:
         _write_failure(fid, run_id, "content-drift", ["await 之后候选内容发生变化"])
         die(E_DRIFT, "候选内容在 await 之后变化，旧证据失效：重新跑门禁并再次 await")
+    # G-017：候选提交必须可达 HEAD，否则验收事实钉不进历史（CANDIDATE_UNREACHABLE）
+    if AH is not None:
+        bad = AH.candidate_unreachable(ROOT, f.get("candidate_commit"))
+        if bad:
+            _write_failure(fid, run_id, "candidate-unreachable", [str(bad)])
+            die(E_DRIFT, "%s：候选提交 %r 不在 HEAD 历史内，无法把验收事实钉进历史"
+                         % (bad, f.get("candidate_commit")))
 
     ev_path, ev, parsed = check_evidence(fid, run_id, dg, carriers)
     rv_path, rv = load_review(fid, run_id, dg)
@@ -625,6 +648,7 @@ def cmd_accept(d, fid, args):
         "before": {k: int(frozen.get(k) or 0) for k in ("all", "compat", "gov") if k in frozen},
         "after": {k: parsed[k]["pass"] for k in ("all", "compat", "gov") if k in parsed},
         "evidence": intent["evidence"], "review": intent["review"],
+        "evidence_sha256": _evidence_digest(intent["evidence"]),
         "candidate_commit": intent["candidate_commit"],
         "candidate_content_digest": dg,
         "policy_version": pol.get("rule_version"),
@@ -788,6 +812,31 @@ def cmd_audit(d):
             problems.append("%s 的证据文件缺失：%s" % (r.get("feature"), ev))
         if not r.get("candidate_content_digest"):
             problems.append("%s 的历史记录缺内容指纹" % r.get("feature"))
+
+    # G-017：历史判据（与 check-paths 共用 acceptance_history，只读封印树）
+    hist = None
+    if AH is not None:
+        try:
+            hist = AH.evaluate(ROOT)
+        except Exception:
+            hist = None
+    if hist is None:
+        print("HISTORY UNKNOWN（acceptance_history 不可用：判据 fail-closed）")
+    else:
+        known = hist.get("codes") or {}
+        acc = sorted([k for k, v in (hist.get("features") or {}).items()
+                      if v.get("accepted_now")])
+        print("HISTORY accepted_now=%d (%s) ever_accepted=%d legacy_without_digest=%d "
+              "revisions=%d codes=%s"
+              % (len(acc), ",".join(acc) or "-",
+                 len([k for k, v in (hist.get("features") or {}).items()
+                      if v.get("ever_accepted")]),
+                 hist.get("legacy_without_digest") or 0,
+                 hist.get("sealed_revisions") or 0,
+                 ",".join(sorted(set(known.values()))) or "-"))
+        for k in sorted(known):
+            if AH is not None and known[k] in (AH.HISTORY_UNKNOWN, AH.HISTORY_REGRESSION):
+                problems.append("%s：%s" % (k, known[k]))
 
     print("\n".join(problems) if problems
           else "AUDIT OK (%d features, %d revisions)" % (len(ids), len(txs)))

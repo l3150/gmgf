@@ -1,0 +1,33 @@
+test_n10_duplicate_tx_id (tests.governance.test_accept_history_monotonic.Base.test_n10_duplicate_tx_id)
+N10 同一 tx_id 出现两次 → DUPLICATE_REVISION。 ... ok
+test_n11_sealed_whitelist_drift (tests.governance.test_accept_history_monotonic.Base.test_n11_sealed_whitelist_drift)
+N11 封印树内的白名单条目被改（并重新封印）→ LEGACY_WHITELIST_DRIFT。 ... ok
+test_n12a_committed_whitelist_without_reseal (tests.governance.test_accept_history_monotonic.Base.test_n12a_committed_whitelist_without_reseal)
+N12a 改白名单并提交但不重封印 → verify 变红，判定仍用旧封印树。 ... ok
+test_n12b_workspace_only_change_is_byte_identical (tests.governance.test_accept_history_monotonic.Base.test_n12b_workspace_only_change_is_byte_identical)
+N12b 只改工作区、不跑 verify → 输出逐字节不变，且不报漂移。 ... ok
+test_n13_fresh_repo_is_clean_and_audit_reports_history (tests.governance.test_accept_history_monotonic.Base.test_n13_fresh_repo_is_clean_and_audit_reports_history)
+N13 正向：封印态下 7 条 legacy 全部有据，audit 输出 HISTORY 行。 ... ok
+test_n1_new_revision_without_digest_is_fail_closed (tests.governance.test_accept_history_monotonic.Base.test_n1_new_revision_without_digest_is_fail_closed)
+N1 删掉新 revision 的 evidence_sha256（不在白名单）→ 必须拦。 ... ok
+test_n2_new_revision_disguised_as_legacy (tests.governance.test_accept_history_monotonic.Base.test_n2_new_revision_disguised_as_legacy)
+N2 新 revision 无 digest 且白名单里塞一条不匹配的摘要 → 必须拦。 ... ok
+test_n3_whitelist_tx_id_rewritten (tests.governance.test_accept_history_monotonic.Base.test_n3_whitelist_tx_id_rewritten)
+N3 改白名单里的 revision ID → 集合等式破裂。 ... ok
+test_n4_whitelist_extra_entry (tests.governance.test_accept_history_monotonic.Base.test_n4_whitelist_extra_entry)
+N4 白名单多一条未批准记录 → 漂移。 ... ok
+test_n5_mixed_new_and_legacy_accepted (tests.governance.test_accept_history_monotonic.Base.test_n5_mixed_new_and_legacy_accepted)
+N5 新旧混合（新记录带正确摘要）→ 都能正常认定，无码。 ... ok
+test_n6_history_shrinks_after_seal (tests.governance.test_accept_history_monotonic.Base.test_n6_history_shrinks_after_seal)
+N6 封印后删掉一条 revision → HISTORY_REGRESSION。 ... ok
+test_n7_evidence_digest_tampered (tests.governance.test_accept_history_monotonic.Base.test_n7_evidence_digest_tampered)
+N7 摘要值被改 → EVIDENCE_DIGEST_MISMATCH。 ... ok
+test_n8_whitelist_missing_entry (tests.governance.test_accept_history_monotonic.Base.test_n8_whitelist_missing_entry)
+N8 白名单少一条 → 漂移。 ... ok
+test_n9_trusted_unreachable_is_unknown (tests.governance.test_accept_history_monotonic.Base.test_n9_trusted_unreachable_is_unknown)
+N9 可信根不可达（伪造提交）→ HISTORY_UNKNOWN，不得放行任何人。 ... ok
+
+----------------------------------------------------------------------
+Ran 14 tests in 88.756s
+
+OK

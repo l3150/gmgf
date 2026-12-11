@@ -1,0 +1,66 @@
+# G-017 RED：修复前的真实失败证据（2026-12-12）
+
+全部实验在一次性克隆 `C:/dsh/_scratch/g017-red`（HEAD 尚不含 G-017 代码）中进行，
+未修改正式仓任何文件。命令一律 `PYTHONDONTWRITEBYTECODE=1 py -3.12 -B`。
+
+## RED-A：新用例在修复前代码上无法执行（判据模块不存在）
+
+```
+$ cd C:/dsh/_scratch/g017-red
+$ cp C:/dsh/gmgf/tests/governance/test_accept_history_monotonic.py tests/governance/
+$ py -3.12 -B -m unittest tests.governance.test_accept_history_monotonic -v
+test_accept_history_monotonic (unittest.loader._FailedTest.test_accept_history_monotonic) ... ERROR
+======================================================================
+ERROR: test_accept_history_monotonic (unittest.loader._FailedTest)
+----------------------------------------------------------------------
+ImportError: Failed to import test module: test_accept_history_monotonic
+Traceback (most recent call last):
+  File "C:\Program Files\Python312\Lib\unittest\loader.py", line 137, in loadTestsFromName
+    module = __import__(module_name)
+  File "C:\dsh\_scratch\g017-red\tests\governance\test_accept_history_monotonic.py", line 27, in <module>
+    import acceptance_history as AH
+ModuleNotFoundError: No module named 'acceptance_history'
+----------------------------------------------------------------------
+Ran 1 test in 0.000s
+
+FAILED (errors=1)
+```
+
+## RED-B：修复前判据「只看形状、不绑内容、不比链」
+
+```
+$ py -3.12 -B C:/dsh/_scratch/red_b.py C:/dsh/_scratch/g017-red
+OLD_F063_ACCEPTED True
+OLD_REPLAY_ACCEPTED False              # 把证据路径指向别的 Feature 的证据 → 被 feature 字段挡住
+OLD_AFTER_DELETE_ACCEPTED False
+OLD_DELETE_DETECTED 否（老判据无链上比较，删记录不留痕）
+OLD_FIELD_ABSENT True                  # 7 条历史记录都没有 evidence_sha256
+RESTORED True
+```
+
+```
+$ py -3.12 -B C:/dsh/_scratch/red_b2.py C:/dsh/_scratch/g017-red
+OLD_ACCEPTED_BEFORE_EDIT True
+OLD_ACCEPTED_AFTER_EVIDENCE_EDIT True   # ← 漏洞：证据内容被改写，判据仍放行
+OLD_RESTORED True
+```
+
+`OLD_ACCEPTED_AFTER_EVIDENCE_EDIT True` 是 G-017 的核心缺陷证据：老的
+`accepted_in_history` 只校验摘要的**字符串形状**（64 位十六进制）、命令列表非空、
+审查文件非空，**不与证据内容绑定**；因此任何能改文件的人都能保留「已验收」豁免。
+
+## 代码级证据：老实现里根本没有链比较/白名单/摘要字段
+
+```
+$ grep -c "legacy-revisions\|evidence_sha256\|rev-list --first-parent" \
+        tools/governance/check_guard.py tools/feature_status.py
+tools/governance/check_guard.py:0
+tools/feature_status.py:0
+```
+
+对应 GREEN 证据见 `docs/evidence/guard/g017-n1..n13-green.txt`（N1–N13，14 个用例全绿）；
+A→C 窗口期的真实读数见 `docs/evidence/guard/g017-window-preA.txt`。
+
+> 文件后缀说明：`check_guard.FORBIDDEN_GLOBS` 含 `**/*.log`（GI-03 §8.3），
+> 日志若以 `.log` 入库会让所有 Feature 的 P-3 命中禁止路径、破坏 F061–F067 的基线集合，
+> 因此证据日志一律用 `.txt`。
