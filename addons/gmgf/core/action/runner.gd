@@ -86,12 +86,15 @@ func order_log() -> Array[int]:
 
 ## 已产生的动作结果（批量级拒绝不入账）。
 ## 返回的数组是副本（浅拷贝）：数组本身可安全持有，但**元素是与 Runner 内部共享的 Outcome 引用**。
-## V1 只读约定（EL-009 D6）：调用者不得修改任何元素（含其 meta）；需要完整快照用 outcome_dicts()。
+## V1 只读约定（EL-009 D6）：调用者不得修改任何元素（含其 meta）。
 func outcomes() -> Array:
 	return _outcomes.duplicate()
 
 
-## Outcome 的字典快照（逐条 to_dict，meta 深拷贝）。
+## Outcome 的字典快照（逐条 to_dict）。
+## 边界（EL-009 D6 补记 + 第六轮 R6-3）：只有 meta 是深拷贝；`value` 原样引用——
+## 结果值若是引用类型（Dictionary/Array/对象），快照里的 value 仍与 Runner 内部同一对象，
+## 需要独立副本时由调用方自行深拷贝，本方法不承诺值级隔离。
 func outcome_dicts() -> Array:
 	var snapshot: Array = []
 	for outcome: GmgfActionOutcome in _outcomes:

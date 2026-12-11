@@ -59,5 +59,19 @@
   }
  },
  "machine_verified": false,
- "note": "补记不被 check-paths/audit/verify 读取；机器检查全绿不构成本补记已获验证的证据。"
+ "note": "补记不被 check-paths/audit/verify 读取；机器检查全绿不构成本补记已获验证的证据。",
+ "errata": [
+  {
+   "id": "ER-01",
+   "path": "2026-12-12-F068-EL-009-CONTRACT-AMENDMENT-ERRATUM-01.md",
+   "sha256": "89b58aa04a2cff547ca4ff1b1a8aade9dcf554b9a6ad194f9fbe283c861855b8",
+   "bytes": 3654,
+   "findings": [
+    "R6-1",
+    "R6-2",
+    "R6-3"
+   ],
+   "scope_note": "只更正补记文字；不改 D1–D6 实质，补记正文保持字节不变"
+  }
+ ]
 }
