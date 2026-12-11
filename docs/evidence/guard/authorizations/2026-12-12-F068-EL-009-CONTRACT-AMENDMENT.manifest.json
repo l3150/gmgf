@@ -137,6 +137,22 @@
     "R8-5"
    ],
    "scope_note": "重锚指针（runner.gd 113/115/117/119/121 等）、更正 1938 行内容、补全 child_failed 6 项、同步 D1 配额"
+  },
+  {
+   "id": "ER-12..ER-15",
+   "path": "2026-12-12-F068-EL-009-CONTRACT-AMENDMENT-ERRATUM-04.md",
+   "sha256": "f7ea39c5cc5cdff9c7f5dfd1b96ec4cc2d474fad057238867d80eb994ef2ecfd",
+   "bytes": 4705,
+   "findings": [
+    "R9-1",
+    "R9-2",
+    "R9-3",
+    "R9-5",
+    "R9-6"
+   ],
+   "scope_note": "重锚范围/深度块/复算说明；manifest 加 amendment_sha256 别名；测试组头注释收窄；R9-4 只登记不改"
   }
- ]
+ ],
+ "amendment_sha256": "8f4710abc58a7a6a74180e87d6388f716ef4e2d8db39099715eb9a58805b2c86",
+ "amendment_sha256_note": "为与补记 §1 的表述（amendment_sha256）对齐而设的别名，值与 amendment.sha256 相同（R9-5）"
 }

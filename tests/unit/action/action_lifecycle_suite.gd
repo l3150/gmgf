@@ -347,7 +347,8 @@ static func _check_context(record: Callable) -> void:
 		"F068-A5 两个缺省 Runner 的 Context 不是同一实例")
 
 ## 第二轮审查 C1/C3/C7 的回归：畸形输入不得 fail-open，expand() 覆写必须生效，
-## 深度拒绝不得占用 id，非法孙项不得静默丢弃，快照不共享可变状态。
+## 深度拒绝不得占用 id，非法孙项不得静默丢弃，快照字典结构独立（meta 深拷贝；
+## value 原样引用——本例 value 为 int，只证值类型不回写，引用类型不在本组覆盖范围内）。
 static func _check_malformed_and_boundaries(record: Callable) -> void:
 	var runner: GmgfActionRunner = GmgfActionRunner.new()
 	var bad_declared: GmgfAction = GmgfAction.new(41, &"k", {"error": 42}, [])

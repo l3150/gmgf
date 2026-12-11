@@ -1,0 +1,115 @@
+{
+ "schema": "gmgf.review/1",
+ "feature": "F068",
+ "run_id": "f068-20261212d",
+ "candidate_commit": "6d569cc4c57aec9d22252772c987054f916b5641",
+ "candidate_content_digest": "02beb759035e334588836df1563c334eca668422df25ac93ce9fc0e09eed2a0b",
+ "reviewed_by": "dsh-independent-reviewer",
+ "independence": "independent",
+ "round": 9,
+ "verdict": "pass",
+ "findings": [
+  {
+   "id": "R9-1",
+   "severity": "S3",
+   "file": "docs/evidence/guard/authorizations/2026-12-12-F068-EL-009-CONTRACT-AMENDMENT-ERRATUM-02.md",
+   "line": 9,
+   "quote": "实测 `addons/gmgf/core/action/runner.gd:154-159`：",
+   "why": "指针不成立。深度拒绝块现为 155-159（155 `if depth > max_depth():`、156 `batch.append(...`、157 参数行、158 `MAX_DEPTH_EXCEEDED, {...}`、159 `))`），154 行是注释「深度判定先于身份登记…」。写成 154-159 会多夹一行注释。该指针在写作时点（37d1907）亦不成立：当时该块为 152-156，偏 2 行；b9e149c 净 +3 行后偏 1 行。勘误 03 的 ER-08 只重锚了 ER-01 表格的 5 个行号，未覆盖 ER-04 这处指针。",
+   "repro": "cd C:/dsh/gmgf && sed -n '154,160p' addons/gmgf/core/action/runner.gd；对比 `git show 37d1907:addons/gmgf/core/action/runner.gd | sed -n '151,157p'`"
+  },
+  {
+   "id": "R9-2",
+   "severity": "S3",
+   "file": "docs/evidence/guard/authorizations/2026-12-12-F068-EL-009-CONTRACT-AMENDMENT-ERRATUM-01.md",
+   "line": 10,
+   "quote": "实测 `addons/gmgf/core/action/runner.gd:109-119`：",
+   "why": "范围指针已漂移且不再自洽：5 处 `return [_rejection(` 现为 113/115/117/119/121，范围 109-119 覆盖前四条却漏掉第五条（`invalid_root` 在 121）。勘误 03 的 ER-08 给出了逐行新值（113/115/117/119/121）与旧值对照，但范围提示 109-119 属同族残留、未被重锚，严格照抄 `:109-119` 的读者会看不到第 5 行。",
+   "repro": "cd C:/dsh/gmgf && grep -n 'return \\[_rejection' addons/gmgf/core/action/runner.gd  # 113,115,117,119,121"
+  },
+  {
+   "id": "R9-3",
+   "severity": "S3",
+   "file": "docs/evidence/guard/authorizations/2026-12-12-F068-EL-009-CONTRACT-AMENDMENT-ERRATUM-03.md",
+   "line": 31,
+   "quote": "完整枚举（`grep -n 'INVALID_INPUT' runner.gd`，排除 `:25` 常量声明与 `:242/:245` 的 `_rejection` 实现）：",
+   "why": "括号里的排除说明与实测不符：`grep -n 'INVALID_INPUT' runner.gd` 共 7 行命中（25、121、135、179、190、201、233），`:242`/`:245` 是 `func _rejection(...)` 与 meta 字典行，本身不含 `INVALID_INPUT`，不存在需要排除的命中。读者按字面复算会多核两行并不存在的排除项。结论（6 个发射点，121/135/179/190/201/233）不受影响，故仅 S3。",
+   "repro": "cd C:/dsh/gmgf && grep -n 'INVALID_INPUT' addons/gmgf/core/action/runner.gd  # 7 行；:242/:245 不在其中"
+  },
+  {
+   "id": "R9-4",
+   "severity": "S3",
+   "file": "docs/evidence/guard/authorizations/2026-12-08-F064-SUPPLEMENT-RATIFICATION.md",
+   "line": 82,
+   "quote": "| 原始授权归档 | `docs/evidence/guard/archive/F064-auth.20261207T141504Z.json`，`sha256(LF)=7001c587…`，与 `git blob 0e9e940` 一致 |",
+   "why": "哈希值对、对象引用错：`0e9e940` 在库中是 commit `0e9e9402f7e76b9eb61b788be015d1f7d56ae71d`（feat(governance): B-L01 …），不是 blob；该归档文件的实际 blob 为 `e4b9acb5df3b4ad9b0ef19df260528c8eed85798`，其内容 sha256=7001c58737235b713d56582dcf7222b7c5dcf35ac670729fee9c0ec57e84cae2（与声明的 sha256(LF) 一致）。属历史 F064 文档、非本候选引入，按同族全量扫描记 S3。",
+   "repro": "cd C:/dsh/gmgf && git cat-file -t 0e9e940 && git rev-parse 'HEAD:docs/evidence/guard/archive/F064-auth.20261207T141504Z.json'"
+  },
+  {
+   "id": "R9-5",
+   "severity": "S3",
+   "file": "docs/evidence/guard/authorizations/2026-12-12-F068-EL-009-CONTRACT-AMENDMENT.md",
+   "line": 26,
+   "quote": "| 本补记摘要 | 见同目录 `2026-12-12-F068-EL-009-CONTRACT-AMENDMENT.manifest.json` 的 `amendment_sha256`（补记无法在自身内写入自己的摘要） |",
+   "why": "manifest 无 `amendment_sha256` 键（全仓仅本行出现该字符串），实际键为 `amendment.sha256`＝8f4710abc58a7a6a74180e87d6388f716ef4e2d8db39099715eb9a58805b2c86（值正确、字节 6969 正确）。读者按 `amendment_sha256` 检索会得到空结果，属机器可读字段与正文脱节的同族残留（ER-05 只同步了 D3/D4/D6，未涉及此处）。",
+   "repro": "cd C:/dsh/gmgf && grep -rn 'amendment_sha256' docs/evidence/guard/authorizations/ && python -c \"import json;print(json.load(open('docs/evidence/guard/authorizations/2026-12-12-F068-EL-009-CONTRACT-AMENDMENT.manifest.json'))['amendment']['sha256'])\""
+  },
+  {
+   "id": "R9-6",
+   "severity": "S3",
+   "file": "tests/unit/action/action_lifecycle_suite.gd",
+   "line": 350,
+   "quote": "## 深度拒绝不得占用 id，非法孙项不得静默丢弃，快照不共享可变状态。",
+   "why": "注释强于断言（R8-2 同族）：本段实际断言在 L433-436，`snap_action` 的结果值是 int，只能证明 `to_dict()` 返回的字典结构独立；引用类型 value 仍与 Runner 内部共享，故「快照不共享可变状态」这一概括不成立，且与紧邻的局部边界注释 L426-427（「引用类型结果值不在本断言覆盖范围内」）以及勘误 02/03 更正后的口径自相矛盾。断言本身合规，仅头注释需收窄。",
+   "repro": "cd C:/dsh/gmgf && sed -n '349,350p;425,436p' tests/unit/action/action_lifecycle_suite.gd"
+  }
+ ],
+ "checks": {
+  "R8清算": "pass",
+  "同族收尾扫描": "pass",
+  "摘要链": "pass",
+  "回归": "pass",
+  "G017登记": "pass",
+  "断言配额": "pass"
+ },
+ "resolutions": [
+  {
+   "id": "R8-1",
+   "status": "cleared",
+   "evidence": "grep -n 'return \\[_rejection' addons/gmgf/core/action/runner.gd → 113/115/117/119/121（与勘误 03 ER-08 表一致，旧值 110/112/114/116/118 保留为对照列）；`func _rejection(code: StringName, reason: String)` def 在 242，meta 字典 {\"batch_rejection\": String(code), \"reason\": reason} 在 245；净 +3 行可复算（37d1907 总 243 行 → b9e149c 246 行）。"
+  },
+  {
+   "id": "R8-2",
+   "status": "cleared",
+   "evidence": "reentry_parallel_suite.gd L98-103 注释已改为「只证 Context 注入点按实例隔离 / 两个 Context 是不同实例 + 各自持有宿主注入的那一个泵（== ctx.pump）」，L102 明写「本段不断言『两个泵 Callable 不同』——泵由本测试自建，该命题无判别力」；L116-119 断言与注释一致（has_pump + 两次 == ctx.pump + context 不等）。"
+  },
+  {
+   "id": "R8-3",
+   "status": "cleared",
+   "evidence": "`def auth_scope_problems(repo, fid, auth):` 在 check_guard.py:1895；1938 行为代码 `done_hist = (entry.get(\"status\") in (\"done\", \"obsolete_done\")`，注释在 1936-1937；旁证三处复算仍成立：controlled_patterns:954、field_guard_violations:1069、delta_paths:1016。"
+  },
+  {
+   "id": "R8-4",
+   "status": "cleared",
+   "evidence": "INVALID_INPUT 六个发射点实测 121/135/179/190/201/233，reason 依次 invalid_root（经 _rejection）/ invalid_child:<index>（经 _rejection，135 `\"invalid_child:%d\" % index`）/ invalid_child（L179-181 直接构造，带 parent_id）/ malformed_declared_error（L188-193）/ hook_not_callable（L199-202）/ malformed_runtime_error（L231-236，fail-closed）；`invalid_child:<index>` 与 `invalid_child` 为子项/孙项两入口，故计 6 项。附带发现：ER-10 括号里的 `:242/:245` 排除说明不实（见 R9-3）。"
+  },
+  {
+   "id": "R8-5",
+   "status": "cleared",
+   "evidence": "manifest decisions.D1：ceiling 112、per_suite A88/B26、current [86,23]（=109）、history 三段 110(EL-008 终态) → 111(c29fd24) → 109(R6-4/b9e149c 起)，note 注明 111 只存在于 c29fd24..b9e149c；互证成立：实测 record.call = 86 + 23 = 109，f068-20261212a all=4471（4360+111）、b/c/d all=4469（4360+109），基线 docs/evidence/feature-baseline.json all=4360。"
+  }
+ ],
+ "sweep": "同族收尾扫描覆盖 docs/evidence/guard/authorizations/ 全部 8 个文件（2026-12-08-F064-SUPPLEMENT-RATIFICATION.md、CONTRACT-AMENDMENT.md 正文、ERRATUM-01/02/03、G-017-REGISTRATION.md、G-018-DEBT-REGISTRATION.md、CONTRACT-AMENDMENT.manifest.json），逐条核对 50 处 `文件:行号` 指针（含 4 处范围指针）、12 处计数/枚举断言（9 项 reason_set、6 项 child_failed、9 条 controlled、2/10/12 条 allowed_paths、73/7、112/88/26/86/23/109、4469/4360、18 条封印、31/20/0 违规数）、10 项哈希与 git 对象断言（8f4710ab、89b58aa0、e91703ac、f2e68228、41d89b27、0040d626/2673B、7001c587、02beb759、7ccf6f5c、44699d5 的 3 文件/+375−5），其中 49/50 指针、12/12 计数、9/10 哈希对象复现（R9-1、R9-2、R9-3、R9-4、R9-5 为不复现的残留，均 S3）。两套件 109 条 record.call 全部点名测试自建子句：A 套件 action_lifecycle_suite.gd L70-72 与 L485-488（A1 构造回读）、L443（A8 由测试自身 expand() 覆写置位的 flag）、L475-477（A4 内层批次由测试在 expand() 内自建调用产生）、L433-436（A9 快照，value=int 仅证字典结构独立，局部注释 L426-427 已声明边界）；B 套件 reentry_parallel_suite.gd L116-120（A5a 泵由测试注入，L102 已明示不断言两泵 Callable 不同）、L23/L60（由测试回调自建的批次返回）。除 R9-6 一处头注释强于断言外，其余自建子句均在注释中声明了边界或仍携带实现判据，未发现新的恒真断言或计数自证；未发现 S1/S2。",
+ "owner_items": [
+  "勘误 04（或下一轮勘误）：重锚 ERRATUM-01:10 的 `runner.gd:109-119`（现应写作 112-122，或删去范围只留符号与逐行值），以及 ERRATUM-02:9 的 `runner.gd:154-159`（现为 155-159，154 是注释）。",
+  "修正 ERRATUM-03:31 的 grep 说明：`grep -n 'INVALID_INPUT' runner.gd` 共 7 行命中，`:242/:245` 不含该标识符、无需排除；6 项结论不变。",
+  "补记 §1 L26 的 `amendment_sha256` 与 manifest 实际键 `amendment.sha256` 对齐（现有值 8f4710ab… 正确，仅键名不符）。",
+  "F064 追认 L82 的对象引用更正为 `git blob e4b9acb5`（0e9e940 实为 commit 0e9e9402…）；属历史文档、非本候选引入，建议随下次预算修正。",
+  "action_lifecycle_suite.gd:350 头注释收窄为「快照字典结构独立（meta 深拷贝）」，避免与 ER-03 更正后的 value 引用口径冲突。",
+  "G-017 未解除：F068 不得以本轮 pass 宣告验收完成；G-017 修复需单独授权（tools/governance/** 本轮未获授权，本候选未改）。",
+  "环境侧风险（非本候选缺陷）：`tools/governance/__pycache__/{gate_evidence,check_guard}.cpython-314.pyc` 被跟踪且计入 content_digest，任何一次 import 都会改写字节并使其漂移——本次审查一次 `import gate_evidence` 曾把 digest 变成 f6afe7c8…，已用 `git checkout -- tools/governance/__pycache__/gate_evidence.cpython-314.pyc` 还原至 HEAD，复算恢复 02beb759…，工作树 git status 干净；建议将 `**/__pycache__/**` 移出版本库或加入 policy.evidence.exclude_content_digest。"
+ ],
+ "reviewed_at": "2026-12-12",
+ "brief": "f068-review-brief-r9.md",
+ "note": "独立审查者（dsh headless，未参与实现、只读、未运行 Godot）；判据为合同正文 + 补记 + 四份勘误；补记非机器验证的合同修订。"
+}
