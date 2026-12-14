@@ -89,6 +89,21 @@ class ReservedShapeSweep(_Fixture):
         self.assertIn("保留前缀", self._out(GREEN_ALL.replace(
             "[suite] compat pass=2 fail=0", "[suite]  compat pass=2 fail=0")))
 
+    # EL-014（R4 独立审查 P1-01）：`[suite]` 后 Tab / 混合空白的变体曾整行被忽略，
+    # 与 SUMMARY 自相矛盾的明细因此能留在日志里而判决仍绿。
+    def test_suite_line_tab_separator_is_red(self):
+        self.assertIn("保留前缀", self._out(GREEN_ALL.replace(
+            "[suite] compat pass=2 fail=0", "[suite]\tcompat pass=2 fail=0")))
+
+    def test_suite_line_mixed_whitespace_is_red(self):
+        self.assertIn("保留前缀", self._out(GREEN_ALL.replace(
+            "[suite] compat pass=2 fail=0", "[suite] \t compat pass=2 fail=0")))
+
+    def test_suite_line_tab_with_contradicting_counts_is_red(self):
+        # 审查给出的原样攻击：明细 fail=1 与 SUMMARY fail=0 冲突，Tab 分隔不得被忽略。
+        self.assertIn("保留前缀", self._out(GREEN_ALL.replace(
+            "[suite] compat pass=2 fail=0", "[suite]\tcompat pass=1 fail=1")))
+
     def test_gov_double_space_is_red(self):
         text = ("[gov] TESTID a\n[gov]  TESTID b\n[gov] CASES 2\n"
                 "[gov] EXECASSERTS 8\n[gov] SUMMARY suite=gov pass=2 fail=0 skip=0\n")

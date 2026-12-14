@@ -228,8 +228,11 @@ def check_blocks(segments, suite):
 # 事实：判据只看能解析的行，解析失败的行会静默消失。于是每一类保留前缀都出现同一族
 # 绕过形状——分隔符换成 Tab、多打一个空格、行首缩进、BOM、尾词、前导零。
 # 修法不是逐个形状打补丁，而是：只要一行「像」保留前缀，它就必须逐字符合正式语法。
+# EL-014（R4 P1-01）：`[suite]` 的候选识别只看前缀本身（`^\[suite\]`），
+# 因此 `[suite]	compat …` / `[suite] 	 compat …` 这类 Tab 与混合空白变体
+# 都进入严格校验并被判红，不再因为「字面空格」而整行被忽略。
 SHAPE_GOV_RE = re.compile(r"^\[gov\]\s+(?:TESTID|CASES|EXECASSERTS|FAILTEST|EMPTYASSERT|SUMMARY)")
-SHAPE_SUITE_RE = re.compile(r"^\[suite\] ")
+SHAPE_SUITE_RE = re.compile(r"^\[suite\]")
 SHAPE_RECORD_HEAD_RE = re.compile(r"^(?:PASS|FAIL)(?:\s|$)")
 STRICT_SUITE_RE = re.compile(r"^\[suite\] (\S+) pass=(0|[1-9][0-9]*) fail=(0|[1-9][0-9]*)$")
 STRICT_GOV_TESTID_RE = re.compile(r"^\[gov\] TESTID (\S+)$")
