@@ -1,4 +1,0 @@
-P1-1_loadfail_marker         want_red=True  got_red=False MISMATCH | （无问题）
-P1-1_scripterr_marker        want_red=True  got_red=False MISMATCH | （无问题）
-P1-3_registry_has_canary     want_red=True  got_red=False MISMATCH | （无问题）
-MATRIX PREV-b14c19c bad=3/3

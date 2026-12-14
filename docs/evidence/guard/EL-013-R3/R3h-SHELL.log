@@ -1,8 +1,0 @@
-== impl=C:/dsh/_work/r7prev
-empty_arg rc=0
-glob_arg rc=0
-== impl=C:/dsh/_work/r2
-empty_arg rc=64
-[gate] 套件参数为空：显式空参数不等于使用默认套件
-glob_arg rc=64
-[gate] 未知套件名：a[l]l（只接受 all / compat / gov）

@@ -1,4 +1,0 @@
-P1-1_loadfail_marker         want_red=True  got_red=True  OK | 探针侧故障（不是断言失败），不能作为判据有效的证据：[canary] LOADFAIL 无法加载故意失败探针
-P1-1_scripterr_marker        want_red=True  got_red=True  OK | 探针侧故障（不是断言失败），不能作为判据有效的证据：[canary] SCRIPTERR Godot 报告脚本错误 1 条
-P1-3_registry_has_canary     want_red=True  got_red=True  OK | 登记表不得包含探针套件 failcheck（探针名与普通集合必须互斥）
-MATRIX R3g-FIX bad=0/3

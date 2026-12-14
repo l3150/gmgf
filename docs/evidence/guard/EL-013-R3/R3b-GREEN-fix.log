@@ -1,7 +1,0 @@
-IMPL R3b-FIX (C:/dsh/_work/r2)
-CASE F1_canary_padded   expect=red   got=red   OK  ! 第 1 行 SUMMARY 不符合正式协议（suite/pass/fail/skip 四字段按序齐全、规范十进制、不得重复或带未知字段）：SUMMARY suite=failcheck p
-CASE F3_gov_dup_id      expect=red   got=red   OK  ! gov TESTID 重复 1 个（首例：t1）——记录被覆盖
-CASE F3_gov_cases       expect=red   got=red   OK  ! gov CASES=5 与 SUMMARY pass=4 不一致（全绿时两者必须相等）
-CASE F3_gov_exec2       expect=red   got=red   OK  ! gov EXECASSERTS 出现 2 次（只允许一条，冲突总数不采信）
-CASE P2_gov_prefix      expect=red   got=red   OK  ! 非 gov 套件使用了 [gov] 摘要前缀（第 5 行）：[gov] SUMMARY suite=probe pass=3 fail=0 skip=0
-MATRIX R3b-FIX bad=0/5

@@ -1,6 +1,0 @@
-P1-1_empty_body_green        want_red=False got_red=True  MISMATCH | 第 1 行以保留前缀开头但不符合正式语法（分隔符/空白/大小写/尾词/前导零都不允许）：PASS compat#1 
-P1-1_gov_trailing_tab        want_red=True  got_red=False MISMATCH | （无问题）
-P1-2_seq_leading_zero        want_red=True  got_red=True  OK | 第 1 行以保留前缀开头但不符合正式语法（分隔符/空白/大小写/尾词/前导零都不允许）：PASS compat#01 
-P1-2_seq_fullwidth           want_red=True  got_red=True  OK | 第 1 行以保留前缀开头但不符合正式语法（分隔符/空白/大小写/尾词/前导零都不允许）：PASS compat#１ 
-P1-3_canary_other_suite      want_red=True  got_red=False MISMATCH | （无问题）
-MATRIX PREV-8932fdd bad=3/5

@@ -1,9 +1,0 @@
-CASE R01a_lower_39_to_38              expect=red   got=green MISMATCH  -
-CASE R01b_same_39                     expect=green got=green OK  -
-CASE R01c_raise_39_to_40              expect=green got=green OK  -
-CASE R01d_lower_after_root_cleared    expect=red   got=green MISMATCH  -
-CASE R01e_delete_floor_file           expect=red   got=green MISMATCH  -
-CASE R01f_corrupt_history_blob        expect=red   got=green MISMATCH  -
-CASE R01g_bad_trusted_snapshot        expect=red   got=green MISMATCH  -
-CASE R01h_first_registration          expect=green got=green OK  -
-MATRIX OLD bad=5/8

@@ -14,3 +14,6 @@ demo.avi
 
 # G-001C：门禁原始日志体积大，本机归档 + CI artifact 保存，不入 Git（证据 JSON 入库）
 docs/evidence/gates/**/*.log
+# EL-017: **/*.log 属禁止路径，过程日志不入 Git；原始日志见仓外归档 el17-guard-logs-20261214T1120Z
+docs/evidence/guard/EL-013-R2/*.log
+docs/evidence/guard/EL-013-R3/*.log
