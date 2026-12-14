@@ -1,8 +1,10 @@
 {
-  "manifest_sha256": "d5b2483a06fb3fa60acff2de326bd7e5361a2c16d05d8a22471518c9b228e04d",
+  "manifest_sha256": "ca77704a1725ba4d07428e42231b3ded7a904e211851df1b7255e4d1e39fd725",
   "note": "封印（seal）前不得作为可信依据",
+  "previous_root": "501221e72dfc7d5464b4a915a45ed16f1b8767e2",
+  "reseal_of": "501221e72dfc7d5464b4a915a45ed16f1b8767e2",
   "schema": "gmgf.guard-trusted/1",
-  "sealed_at": "2026-12-11T10:05:27Z",
-  "sealed_by": "Hermes (G-017 实施者)",
-  "trusted_governance_commit": "501221e72dfc7d5464b4a915a45ed16f1b8767e2"
+  "sealed_at": null,
+  "sealed_by": null,
+  "trusted_governance_commit": null
 }
