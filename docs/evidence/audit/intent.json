@@ -1,0 +1,44 @@
+{
+  "acceptance_profile": "game_framework",
+  "accepted_by": "GMGF-Project-Owner via PM-002",
+  "before": {
+    "awaiting_review": true,
+    "baseline": {
+      "acceptance_profile": "game_framework",
+      "all": 4360,
+      "at": "2026-12-10T04:20:26Z",
+      "compat": 10,
+      "feature": "F067",
+      "tx_id": "tx-F067-ce9236efd043"
+    },
+    "completed_at": null,
+    "progress_size": 33641,
+    "revisions_len": 7,
+    "status": "in_progress"
+  },
+  "candidate_commit": "ff8139a9385c0f2a8a05ae2575353f97c24df16e",
+  "candidate_content_digest": "c742187e7dd22c256e5ac5b7745c7af5d87b3e1663855be2ed4b9cb810fa220a",
+  "evidence": "docs/evidence/gates/F068/20261214T135326Z-f068-f45a23590fc1/evidence.json",
+  "feature": "F068",
+  "frozen_baseline": {
+    "all": 4360,
+    "compat": 10,
+    "profile": "game_framework"
+  },
+  "gate": {
+    "all": {
+      "baseline": 4360,
+      "delta": 109,
+      "min": 4380,
+      "pass": 4469
+    }
+  },
+  "implemented_by": "codex-impl-agent (git author l3150)",
+  "phase": "written",
+  "review": "docs/evidence/reviews/F068-20261214T135326Z-f068-f45a23590fc1.json",
+  "reviewed_by": "codex-gpt-6.3-astra",
+  "run_id": "20261214T135326Z-f068-f45a23590fc1",
+  "schema": "gmgf.accept-intent/1",
+  "started_at": "2026-12-14T16:39:55Z",
+  "tx_id": "tx-F068-7acb250a1369"
+}

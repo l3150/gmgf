@@ -1,6 +1,6 @@
 {
   "meta": {
-    "last_tx_id": "tx-F067-ce9236efd043",
+    "last_tx_id": "tx-F068-7acb250a1369",
     "note": "G-001B 起的验收事务历史。F001–F060 在旧流程下验收，无 tx_id 与候选指纹，不在此补造。",
     "schema": "gmgf.accept-history/1"
   },
@@ -175,6 +175,31 @@
       "review": "docs/evidence/reviews/F067-f067-accept-20261210d.json",
       "reviewed_by": "independent-reviewer-hermes-r2",
       "tx_id": "tx-F067-ce9236efd043"
+    },
+    {
+      "acceptance_profile": "game_framework",
+      "accepted_by": "GMGF-Project-Owner via PM-002",
+      "after": {
+        "all": 4469,
+        "compat": 10
+      },
+      "at": "2026-12-14T16:39:55Z",
+      "before": {
+        "all": 4360,
+        "compat": 10
+      },
+      "candidate_commit": "ff8139a9385c0f2a8a05ae2575353f97c24df16e",
+      "candidate_content_digest": "c742187e7dd22c256e5ac5b7745c7af5d87b3e1663855be2ed4b9cb810fa220a",
+      "checker_version": "G-001A/2",
+      "evidence": "docs/evidence/gates/F068/20261214T135326Z-f068-f45a23590fc1/evidence.json",
+      "evidence_sha256": "2b8cca6a1a90a3fa1a610d73793a7692bfacafaa61c33ae6ab70c562f2db822a",
+      "feature": "F068",
+      "identity_note": "记录不同不等于身份认证；同权限环境下只提供流程级可追溯性",
+      "implemented_by": "codex-impl-agent (git author l3150)",
+      "policy_version": "G-001B/2",
+      "review": "docs/evidence/reviews/F068-20261214T135326Z-f068-f45a23590fc1.json",
+      "reviewed_by": "codex-gpt-6.3-astra",
+      "tx_id": "tx-F068-7acb250a1369"
     }
   ]
 }

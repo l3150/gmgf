@@ -1,8 +1,8 @@
 {
   "acceptance_profile": "game_framework",
-  "all": 4360,
-  "at": "2026-12-10T04:20:26Z",
+  "all": 4469,
+  "at": "2026-12-14T16:39:55Z",
   "compat": 10,
-  "feature": "F067",
-  "tx_id": "tx-F067-ce9236efd043"
+  "feature": "F068",
+  "tx_id": "tx-F068-7acb250a1369"
 }
