@@ -68,7 +68,7 @@ FILES = {
 
 
 class Fixture(object):
-    def __init__(self):
+    def __init__(self, seal=True):
         self.root = Path(tempfile.mkdtemp(prefix="gmgf-guard-"))
         (self.root / "tools" / "governance").mkdir(parents=True)
         shutil.copy2(CHECKER, self.root / "tools" / "governance" / "check_guard.py")
@@ -86,6 +86,8 @@ class Fixture(object):
         assert rc == 0, out
         self.git("add", "-A")
         self.git("commit", "-q", "-m", "governance: manifest")
+        if not seal:
+            return
         rc, out = self.guard("seal", "--by", "fixture")
         assert rc == 0, out
         self.git("add", "-A")
@@ -214,8 +216,13 @@ class GuardBaselineTest(unittest.TestCase):
         self.assertEqual(rc, 2, out)
         self.assertIn("既有分支被修改：beta", out)
 
-    # A6 合法新增注册必须通过
-    def test_new_registration_allowed(self):
+    # A6 新增注册必须走重新 baseline（15th R15-01 语义变更）
+    #
+    # 旧版这里断言「不重建清单也 rc=0」。R15 证明那正是漏洞：清单里的 arms / suite_names
+    # 是声明式跳过，删掉一行分支摘要或清空 suite_names 后，往受保护 tests/run.gd 注入仍
+    # verify rc=0、gate.sh GATE OK（CI 判据 gate.yml:43 就是 verify）。现在改为双向：
+    # 文件里有而未登记 → 拒绝；合法演进 = 重新 baseline + 治理变更记录 + seal。
+    def test_new_registration_requires_rebaseline(self):
         text = self.f.read("tests/run.gd")
         text = text.replace('["alpha", "beta"]', '["alpha", "beta", "gamma"]')
         text = text.replace('\t\t"beta": preload("res://tests/unit/beta.gd").run()',
@@ -223,9 +230,70 @@ class GuardBaselineTest(unittest.TestCase):
                             '\t\t"gamma": preload("res://tests/unit/gamma.gd").run()')
         self.f.write("tests/run.gd", text)
         rc, out = self.verify()
-        self.assertEqual(rc, 0, out)
+        self.assertEqual(rc, 2, out)
+        self.assertIn("未登记的分支", out)
+        self.assertIn("gamma", out)
+        # 合法演进仍可行：重新 baseline 后即可重新封印并通过
+        self.rebaseline()
+        rc2, out2 = self.verify()
+        self.assertEqual(rc2, 0, out2)
+
+    # A7 协议标记被删（16th R16-01 blocker 的回归）
+    #
+    # 删掉 `# === PROTOCOL:... ===` 行后，文件侧解析出 blocks=[]。此前清单侧以
+    # `info["blocks"] and info["suite_line"]` 为前提，于是「没有协议块」被当成合法，
+    # baseline 会生成 blocks=[] / residual_sha256="" 的清单、seal rc=0，随后分支体之外
+    # 的区域（_run 的 SUMMARY/_pass/_fail/quit、_run_suite 序言）全部失守。
+    def test_protocol_markers_deleted_rejected(self):
+        text = self.f.read("tests/run.gd")
+        kept = [l for l in text.replace("\r\n", "\n").split("\n")
+                if "=== PROTOCOL:" not in l]
+        self.f.write("tests/run.gd", "\n".join(kept))
+        rc, out = self.verify()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("协议区", out)
+
+    # A8 SUITES 行尾同行追加（17th R17-01 blocker 的回归）
+    #
+    # SUITES 行原本被残差整行剔除，行内只比对引号里的名字，所以在 `]` 后追加
+    # `; func _finalize()...` 既不入残差也不改名字。现在整行进残差，必须被拒。
+    def test_suites_line_inline_append_rejected(self):
+        text = self.f.read("tests/run.gd").replace("\r\n", "\n")
+        lines = text.split("\n")
+        idx = [i for i, l in enumerate(lines) if l.startswith("const SUITES")][0]
+        lines[idx] = lines[idx] + ' ; var _pwn = 1'
+        self.f.write("tests/run.gd", "\n".join(lines))
+        rc, out = self.verify()
+        self.assertEqual(rc, 2, out)
+        self.assertIn("未授权修改", out)
+
+    # A9 删协议标记时 seal 也必须拒（16th R16-01 的 seal 侧回归，R17-04）
+    def test_protocol_markers_deleted_seal_rejected(self):
+        text = self.f.read("tests/run.gd")
+        kept = [l for l in text.replace("\r\n", "\n").split("\n")
+                if "=== PROTOCOL:" not in l]
+        self.f.write("tests/run.gd", "\n".join(kept))
+        self.f.git("add", "-A")
+        self.f.git("commit", "-q", "-m", "markers gone")
+        rc, out = self.f.guard("seal", "--by", "fixture")
+        self.assertEqual(rc, 9, out)
+        # 两条防线任一命中即可：血统门（重锚未授权）或内容门（清单未登记任何协议块）
+        self.assertTrue("协议块" in out or "REANCHOR" in out, out)
 
     def rebaseline(self):
+        # G1（v10）：tests/run.gd 属受保护载体（gdscript_protocol），重锚必须留下
+        # 按内容的治理变更授权；否则 seal 会按 SEAL_PROTECTED_REANCHOR 拒绝——
+        # 那正是保护面生效的证据，不是缺陷。
+        import hashlib
+        body = self.f.read("tests/run.gd").replace("\r\n", "\n")
+        rec = {"authorized_by": "fixture",
+               "reason": "契约测试：重锚测试载体",
+               "files": [{"path": "tests/run.gd",
+                          "sha256": hashlib.sha256(body.encode("utf-8")).hexdigest()}]}
+        gp = self.f.root / "docs/evidence/guard/governance-changes.jsonl"
+        gp.parent.mkdir(parents=True, exist_ok=True)
+        with open(gp, "a", encoding="utf-8", newline="") as fh:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
         self.f.git("add", "-A")
         self.f.git("commit", "-q", "-m", "wip")
         rc, out = self.f.guard("baseline", "--authorized-by", "fixture", "--reason", "test")
@@ -300,15 +368,20 @@ class GuardBaselineTest(unittest.TestCase):
 
     # 未封印也必须如实报告
     def test_unsealed_reports_warning(self):
-        trusted = self.f.root / "tools/governance/trusted.json"
-        data = json.loads(trusted.read_text(encoding="utf-8"))
-        data["trusted_governance_commit"] = None
-        trusted.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n",
-                           encoding="utf-8", newline="\n")
-        self.f.git("add", "-A")
-        self.f.git("commit", "-q", "-m", "governance: unseal")
-        rc, out = self.verify()
-        self.assertEqual(rc, 0, out)
+        # 11th R11-05：封过印的仓再「只清 root」属于剪掉封印证据（rc=2），
+        # 不再是 rc=4。这里要测的是真正的「从未封印」首次初始化仓。
+        f = Fixture(seal=False)
+        try:
+            p = subprocess.run([sys.executable, str(f.root / "tools/governance/check_guard.py"),
+                                "verify", "--repo", str(f.root)],
+                               cwd=str(f.root), capture_output=True, text=True)
+            rc, out = p.returncode, p.stdout + p.stderr
+        finally:
+            f.cleanup()
+        # EL-013 v16（复审 9th N-01）：未封印不再算「校验通过」。
+        # 未封印仓的 verify 必须 fail-closed（rc=4），否则「清空封印 + 削弱保护面」
+        # 会得到 rc=0 —— 那正是第九轮的 blocker。
+        self.assertEqual(rc, 4, out)
         self.assertIn("未封印", out)
 
 
@@ -421,3 +494,30 @@ class GuardStatusTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
+
+class SealDirtyPolicyTest(unittest.TestCase):
+    """20th（第二审查者 V-09）：闸门跑完留下的 `*.uid` 不该把 seal 挡成 rc=6。
+
+    `policy.allowed_untracked` 是清单里被授权过的声明；verify/scope 认它，seal 也得认——
+    否则「先跑门禁、再封印」在同一工作副本里永远走不通（而这是正常开发流）。
+    """
+
+    def setUp(self):
+        self.f = Fixture(seal=False)
+
+    def tearDown(self):
+        self.f.cleanup()
+
+    def test_allowed_untracked_does_not_block_seal(self):
+        (self.f.root / "addons/gmgf/core/x").mkdir(parents=True, exist_ok=True)
+        (self.f.root / "addons/gmgf/core/x/a.gd.uid").write_text("uid://abc\n",
+                                                                 encoding="utf-8")
+        rc, out = self.f.guard("seal", "--by", "fixture")
+        self.assertEqual(rc, 0, out)
+
+    def test_other_untracked_still_blocks_seal(self):
+        (self.f.root / "notes.txt").write_text("scratch\n", encoding="utf-8")
+        rc, out = self.f.guard("seal", "--by", "fixture")
+        self.assertEqual(rc, 6, out)
+        self.assertIn("工作区不干净", out)
+

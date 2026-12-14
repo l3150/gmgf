@@ -22,6 +22,8 @@ CHECKER = REPO / "tools" / "governance" / "check_guard.py"
 EVIDENCE = REPO / "tools" / "governance" / "gate_evidence.py"
 POLICY = REPO / "tools" / "governance" / "policy.json"
 STATUS = REPO / "tools" / "feature_status.py"
+# G-021-A：audit 的判据模块必须与真实仓库同形装配，否则 fixture 会让 audit 因「判据缺失」fail-closed
+HISTORY = REPO / "tools" / "governance" / "acceptance_history.py"
 
 STUB_GATE = r"""#!/usr/bin/env bash
 set -u
@@ -119,6 +121,7 @@ class Fixture(object):
         for src, dst in ((CHECKER, "tools/governance/check_guard.py"),
                          (EVIDENCE, "tools/governance/gate_evidence.py"),
                          (POLICY, "tools/governance/policy.json"),
+                         (HISTORY, "tools/governance/acceptance_history.py"),
                          (STATUS, "tools/feature_status.py")):
             shutil.copy2(src, self.root / dst)
         # 替身门禁只跑 all=40 / compat=10 条：把 policy 的下限按同一量级缩放，

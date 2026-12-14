@@ -1,0 +1,15 @@
+src=d555b56 tag=NEWKEEP
+gov_changes_appended
+warning: in the working copy of 'docs/evidence/guard/governance-changes.jsonl', LF will be replaced by CRLF the next time Git touches it
+  仓库 C:\Users\Administrator\AppData\Local\Temp\r2seal_NEWKEEP
+  ! 清单已重建，记住：必须提交后用 seal 封印
+warning: in the working copy of 'docs/evidence/guard/baseline-log.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/governance/guard_manifest.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/governance/trusted.json', LF will be replaced by CRLF the next time Git touches it
+seal_rc=9
+GUARD seal FAIL
+  仓库 C:\Users\Administrator\AppData\Local\Temp\r2seal_NEWKEEP
+  ! 封印继承失败：重封印既无 Owner 授权记录、也没有已授权的受保护内容变更（docs/evidence/guard/governance-changes.jsonl 需一条含 reseal_from=6dc28b580ee1、manifest_sha256=<当前清单摘要>、authorized_by、reason 的记录，或一份按内容授权的受保护变更）（SEAL_RESEAL_UNAUTHORIZED）
+  ~ 本次为重封印：可信根曾清空，现按 reseal_of=6dc28b580ee1 与 docs/evidence/guard/baseline-log.jsonl 恢复；请核对 docs/evidence/guard/baseline-log.jsonl 最新记录的授权人/时刻/清单摘要
+WANT=ok
+PROOF BAD 合法封印被误拒 rc=9

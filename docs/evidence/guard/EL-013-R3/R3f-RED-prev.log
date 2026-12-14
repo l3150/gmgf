@@ -1,0 +1,6 @@
+P1-1_canary_legit_green      want_red=False got_red=False OK | （无问题）
+P1-1_canary_seq_from_2       want_red=True  got_red=False MISMATCH | （无问题）
+P1-1_canary_foreign_pass     want_red=True  got_red=False MISMATCH | （无问题）
+P1-2_canary_noop_marker      want_red=True  got_red=False MISMATCH | （无问题）
+P1-3_green_canary_normal_path want_red=True  got_red=False MISMATCH | （无问题）
+MATRIX PREV-8fc58ed bad=4/5

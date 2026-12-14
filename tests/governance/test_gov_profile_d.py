@@ -26,6 +26,8 @@ EVIDENCE = REPO / "tools" / "governance" / "gate_evidence.py"
 
 RUN_GD = """extends SceneTree
 
+const SUITES: Array[String] = ["alpha"]
+
 
 # === PROTOCOL:run BEGIN ===
 func _initialize() -> void:
@@ -35,13 +37,15 @@ func _initialize() -> void:
 
 
 func _run_suite(_suite: String) -> void:
-\tpass
+\tmatch _suite:
+\t\t"alpha": pass
+\t\t_: pass
 
 
 func _record(_condition: bool, _observation: String) -> void:
 \tpass
-# === PROTOCOL:record END ===
-"""
+# === PROTOCOL:record BEGIN ===
+# === PROTOCOL:record END ==="""
 
 GATE_STUB = """#!/usr/bin/env bash
 set -u
@@ -577,11 +581,29 @@ class T(unittest.TestCase):
     def setUp(self):
         self.f = GovFixture()
         shutil.copy2(REPO / "tools" / "gate.sh", self.f.root / "tools/gate.sh")
+        # 18th R18-01：真实 gate.sh 现在依赖 gate_check.py 与门禁下限文件（信任锚）。
+        # 夹具必须把它们一起搬过来，否则 gate.sh 会 fail-closed——这正是设计意图。
+        shutil.copy2(REPO / "tools" / "governance" / "gate_check.py",
+                     self.f.root / "tools" / "governance" / "gate_check.py")
+        self.f.write("tools/governance/gate_expectations.json", json.dumps({
+            "schema": 1, "canary_suite": "failcheck", "suites": ["gov"],
+            "per_suite_min_pass": {"gov": 2}, "all_min_pass": 2,
+            "governance": {"min_execasserts": 2}}, ensure_ascii=False, indent=2) + "\n")
         self.f.write("tests/governance/test_sample.py", self.SAMPLE)
         self.f.write("tools/fake_godot.sh", FAKE_GODOT)
         # 假引擎要真被执行（gate.sh 直接调用它），POSIX 下必须有执行位；
         # 缺执行位时 Linux 报 Permission denied（rc=126），_import_ 步骤失败。
         os.chmod(str(self.f.root / "tools" / "fake_godot.sh"), 0o755)
+        # G-021：tools/gate.sh 是受保护文件，替换它有独立治理变更授权
+        # （按内容摘要授权，一条授权只覆盖这一次字节，不能永久放行）。
+        import hashlib
+        changed = ["tools/gate.sh", "tools/governance/gate_check.py",
+                   "tools/governance/gate_expectations.json"]
+        self.f.write("docs/evidence/guard/governance-changes.jsonl", json.dumps(
+            {"authorized_by": "fixture", "reason": "契约测试：换成真实 gate.sh + 门禁判据",
+             "files": [{"path": p, "sha256": hashlib.sha256(
+                 (self.f.root / p).read_bytes()).hexdigest()} for p in changed]},
+            ensure_ascii=False) + "\n")
         self.f.commit("contract: real gate.sh + fake engine")
         rc, out = self.f.checker("baseline", "--authorized-by", "fixture", "--reason", "contract")
         self.assertEqual(rc, 0, out)

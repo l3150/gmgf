@@ -1,0 +1,18 @@
+src=5b75d35 tag=OLDFIX
+ability_floor=38
+warning: in the working copy of 'tools/governance/gate_expectations.json', LF will be replaced by CRLF the next time Git touches it
+gov_changes_appended
+warning: in the working copy of 'docs/evidence/guard/governance-changes.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/governance/gate_expectations.json', LF will be replaced by CRLF the next time Git touches it
+  仓库 C:\Users\Administrator\AppData\Local\Temp\r2seal_OLDFIX
+  ! 清单已重建，记住：必须提交后用 seal 封印
+warning: in the working copy of 'docs/evidence/guard/baseline-log.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'docs/evidence/guard/governance-changes.jsonl', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/governance/guard_manifest.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'tools/governance/trusted.json', LF will be replaced by CRLF the next time Git touches it
+seal_rc=0
+GUARD seal OK
+  仓库 C:\Users\Administrator\AppData\Local\Temp\r2seal_OLDFIX
+  ~ 本次为重封印：可信根曾清空，现按 reseal_of=4b8f42c86b43 与 docs/evidence/guard/baseline-log.jsonl 恢复；请核对 docs/evidence/guard/baseline-log.jsonl 最新记录的授权人/时刻/清单摘要
+WANT=red
+PROOF BAD 首封窗口降下限仍然封印成功（缺陷）

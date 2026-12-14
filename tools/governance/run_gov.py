@@ -252,6 +252,9 @@ def aggregate():
         print("[gov] MODULE %s %d" % (mod, n))
     for tid in sorted(set(passed)):
         print("[gov] TESTID %s" % tid)
+    for tid in sorted(set(failed)):
+        # 失败用例必须点名，否则只能看到计数（v14 排障代价：整轮重跑 25 分钟）
+        print("[gov] FAILTEST %s" % tid)
     for tid in sorted(set(empty)):
         print("[gov] EMPTYASSERT %s" % tid)
     print("[gov] CASES %d" % (len(set(passed)) + len(set(failed)) + len(set(skipped))))

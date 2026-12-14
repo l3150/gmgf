@@ -470,26 +470,70 @@ class AuthAnchorTest(unittest.TestCase):
         probs = self.cg.auth_scope_problems(self.tmp, "F001", auth)
         self.assertTrue(any("加宽" in p for p in probs), probs)
 
-    def test_fake_evidence_path_is_not_exempt(self):
-        """P1-09：凭据指向一个形状不对的自建 JSON，不能激活 done 豁免。"""
+    def _sealed_fake_history(self, revision, extra_files=None):
+        """G-021-D：把「伪造历史」做成真封印态，否则判据早退到 HISTORY_UNKNOWN，
+        用例会因为「没有可信根」而通过，而不是因为证据形状不合格而通过。"""
+        import hashlib
+        import os as _os
         self.write("docs/feature-list.json", {"features": [{
             "id": "F001", "status": "done", "base_commit": "a" * 40,
             "frozen_baseline": {"gov": 1}}]})
-        self.write("docs/evidence/fake.json", {"candidate_content_digest": "d" * 64})
+        for rel, doc in (extra_files or {}).items():
+            self.write(rel, doc)
         self.write("docs/evidence/reviews/F001.json", {"verdict": "pass"})
-        self.write("docs/evidence/accept-history.json", {"revisions": [{
+        self.write("docs/evidence/accept-history.json", {"revisions": [revision]})
+        ev = revision.get("evidence")
+        entries = []
+        if ev and _os.path.exists(_os.path.join(self.tmp, ev)):
+            with open(_os.path.join(self.tmp, ev), "rb") as fh:
+                entries.append({"tx_id": revision.get("tx_id"), "feature": "F001",
+                                "evidence_sha256": hashlib.sha256(
+                                    fh.read().replace(b"\r\n", b"\n")).hexdigest()})
+        self.write("tools/governance/legacy-revisions.json",
+                   {"schema": "gmgf/legacy-revisions/1", "revisions": entries})
+        self._seal_fixture()
+
+    def test_fake_evidence_path_is_not_exempt(self):
+        """P1-09 + G-021-D：证据路径形状不合格 → done 豁免不成立（封印态下也必须如此）。"""
+        self._sealed_fake_history({
             "feature": "F001", "tx_id": "tx-F001-aaaaaaaaaaaa",
             "evidence": "docs/evidence/fake.json",
-            "review": "docs/evidence/reviews/F001.json"}]})
+            "review": "docs/evidence/reviews/F001.json"}, extra_files={
+            "docs/evidence/fake.json": {"candidate_content_digest": "d" * 64,
+                                        "commands": [{"cmd": "x", "rc": 0}]}})
+        self.assertFalse(self.cg.accepted_in_history(self.tmp, "F001"))
         probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
         self.assertTrue(probs, probs)
 
+    def test_shape_gate_is_load_bearing(self):
+        """G-021-D：把证据形状判据换成恒 True，上述负向结论必须翻转（否则拦住它的不是形状判据）。"""
+        self._sealed_fake_history({
+            "feature": "F001", "tx_id": "tx-F001-aaaaaaaaaaaa",
+            "evidence": "docs/evidence/fake.json",
+            "review": "docs/evidence/reviews/F001.json"}, extra_files={
+            "docs/evidence/fake.json": {"candidate_content_digest": "d" * 64,
+                                        "commands": [{"cmd": "x", "rc": 0}]}})
+        ah = self.cg._load_acceptance_history()
+        self.assertFalse(ah.accepted_now(ah.evaluate(self.tmp, use_cache=False), "F001"))
+        original = ah.evidence_shape_ok
+        try:
+            ah.evidence_shape_ok = lambda fid, rel: True
+            ah.clear_cache()
+            flipped = ah.accepted_now(ah.evaluate(self.tmp, use_cache=False), "F001")
+        finally:
+            ah.evidence_shape_ok = original
+            ah.clear_cache()
+        self.assertTrue(flipped, "证据形状判据失去约束力：换成恒 True 后结论未翻转")
+
+    def test_valid_fixture_is_exempt(self):
+        """合法印刷态是对照组：同一装配流程下，形状合法时必须通过。"""
+        self._accept_fixture()
+        self.assertTrue(self.cg.accepted_in_history(self.tmp, "F001"))
+
     def test_bare_accept_history_row_is_not_exempt(self):
-        """P1-09：只写一个 {"feature": "F001"} 不能激活 done 豁免。"""
-        self.write("docs/feature-list.json", {"features": [{
-            "id": "F001", "status": "done", "base_commit": "a" * 40,
-            "frozen_baseline": {"gov": 1}}]})
-        self.write("docs/evidence/accept-history.json", {"revisions": [{"feature": "F001"}]})
+        """P1-09 + G-021-D：只写一个 {"feature": "F001"} 不能激活 done 豁免。"""
+        self._sealed_fake_history({"feature": "F001"})
+        self.assertFalse(self.cg.accepted_in_history(self.tmp, "F001"))
         probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
         self.assertTrue(probs, probs)
 
@@ -499,7 +543,11 @@ class AuthAnchorTest(unittest.TestCase):
             "id": "F001", "status": "done", "base_commit": "a" * 40,
             "frozen_baseline": {"gov": 1}}]})
         probs = self.cg.auth_scope_problems(self.tmp, "F001", self.auth(allowed_paths=["tools/**", "docs/**"]))
-        self.assertTrue(any("与合同不一致" in p for p in probs), probs)
+        # 复审 v11 S3-a：历史不可核对时不再伪装成「与合同不一致（疑似自我扩权）」，
+        # 而是明说「无法证明」；两种都属于「没有豁免」，本用例要防的是「豁免生效」。
+        self.assertTrue(probs, probs)
+        self.assertTrue(any(("与合同不一致" in p) or p.startswith("HISTORY_NOT_SEALED")
+                            for p in probs), probs)
 
 
 class FreezeAnchorTest(unittest.TestCase):

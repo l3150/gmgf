@@ -1,0 +1,10 @@
+IMPL R3-NEW (C:/dsh/_work/r2)
+CASE B16_swap       expect=red   got=red   OK  套件 alpha 有 2 条记录缺少身份标记（应为 `PASS alpha#<序号> <文本>`；第 1 行：PASS alpha 检查一号）
+CASE B16_swap_tagged expect=red   got=red   OK  套件 alpha 的段内出现 1 条属于其它套件的记录（第 1 行：beta#1）
+CASE B23_dup        expect=red   got=red   OK  套件 alpha 有 3 条记录缺少身份标记（应为 `PASS alpha#<序号> <文本>`；第 1 行：PASS alpha 检查一号）
+CASE B14_noskip     expect=red   got=red   OK  第 1 行 SUMMARY 不符合正式协议（suite/pass/fail/skip 四字段按序齐全、规范十进制、不得重复或带未知字段）：SUMMARY suite=all pass=1 fail=0
+CASE B14_unknown_field expect=red   got=red   OK  第 3 行 SUMMARY 不符合正式协议（suite/pass/fail/skip 四字段按序齐全、规范十进制、不得重复或带未知字段）：SUMMARY suite=all pass=1 fail=0 skip=0 ex
+CASE B14_reordered  expect=red   got=red   OK  第 3 行 SUMMARY 不符合正式协议（suite/pass/fail/skip 四字段按序齐全、规范十进制、不得重复或带未知字段）：SUMMARY pass=1 suite=all fail=0 skip=0
+CASE B14_zero_padded expect=red   got=red   OK  第 3 行 SUMMARY 不符合正式协议（suite/pass/fail/skip 四字段按序齐全、规范十进制、不得重复或带未知字段）：SUMMARY suite=all pass=01 fail=0 skip=0
+CASE B14_duplicate_field expect=red   got=red   OK  第 3 行 SUMMARY 不符合正式协议（suite/pass/fail/skip 四字段按序齐全、规范十进制、不得重复或带未知字段）：SUMMARY suite=all pass=1 pass=1 fail=0 sk
+MATRIX R3-NEW bad=0/8

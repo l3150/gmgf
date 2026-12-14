@@ -87,14 +87,77 @@ def build_base():
     for rel in ("tools/governance/acceptance_history.py",
                 "tools/governance/legacy-revisions.json",
                 "tools/governance/check_guard.py",
+                "tools/governance/run_gov.py",
                 "tools/feature_status.py"):
         src = os.path.join(REPO, rel)
         if os.path.exists(src):
             shutil.copyfile(src, os.path.join(dst, rel))
     commit(dst, "A: G-017 代码与白名单")
+    # G-021：受保护代码相对旧可信根发生了变化，必须有独立的治理变更授权记录
+    # （生产里这份记录由 Owner 出具；这里由 fixture 代表 Owner 出具）。
+    gchg = os.path.join(dst, "docs/evidence/guard/governance-changes.jsonl")
+    os.makedirs(os.path.dirname(gchg), exist_ok=True)
+    with open(gchg, "w", encoding="utf-8", newline="") as fh:
+        import hashlib
+        _files = []
+        # 授权面要覆盖「相对正式仓 4b8f42c 发生变化的**全部**受保护文件」，
+        # 否则候选每新增一个受保护文件（如 run_gov.py 加固）夹具就整类 fail。
+        # 清单里被点名的受保护 file 条目就是这条边界。
+        _rels = ["tools/governance/acceptance_history.py",
+                 "tools/governance/check_guard.py",
+                 "tools/governance/build_auth_index.py",
+                 "tools/governance/run_gov.py",
+                 "tools/feature_status.py",
+                 "tests/run.gd"]   # 协议载体：受保护面下限里的 extra file
+        try:
+            _man = read_json(REPO, "tools/governance/guard_manifest.json")
+        except Exception:
+            _man = {}
+        for _e in (_man.get("protected") or []):
+            _p = str(_e.get("path") or "")
+            _kind = str(_e.get("kind") or "file")
+            if _kind == "file" and _p and _p not in _rels:
+                _rels.append(_p)
+            elif _kind == "tree" and _p:
+                # 18th R18-01：受保护**树**里的每个文件都要进授权面（新增受保护文件
+                # 同样属于「相对旧可信根发生变化」），否则夹具每加一个判据文件就整类 fail。
+                _root = os.path.join(dst, _p)
+                for _d, _dn, _fn in os.walk(_root):
+                    for _n in sorted(_fn):
+                        _rel = os.path.relpath(os.path.join(_d, _n), dst).replace(os.sep, "/")
+                        if _rel not in _rels:
+                            _rels.append(_rel)
+        for _rel in _rels:
+            _p = os.path.join(dst, _rel)
+            if not os.path.isfile(_p):
+                continue
+            # 与 check_guard 的 blob() 同口径：CRLF→LF 后再摘要（受保护树里含图片等
+            # 二进制文件，不能走文本解码）。
+            _raw = open(_p, "rb").read().replace(b"\r\n", b"\n")
+            _files.append({"path": _rel, "sha256": hashlib.sha256(_raw).hexdigest()})
+        fh.write(json.dumps({"authorized_by": "Project Owner (fixture)",
+                             "reason": "G-021 治理修复：检查器与判据文件变更",
+                             "files": _files},
+                            ensure_ascii=False) + "\n")
+    commit(dst, "A2: 治理变更授权")
     p = gov(dst, "check_guard.py", "baseline", "--authorized-by", "fixture",
             "--reason", "G-017 test base")
     assert p.returncode == 0, p.stdout + p.stderr
+    # 复审 8th L-03：宿仓已封印时，克隆里文件内容没变 → baseline 不会写内容授权，
+    # seal 会以 SEAL_RESEAL_UNAUTHORIZED 拒绝，整套治理测试在「已封印仓」上自毁。
+    # 夹具既扮演 Owner，就补一条点名本次 reseal_from 的重封印授权。
+    _t = read_json(dst, "tools/governance/trusted.json") or {}
+    if _t.get("reseal_of"):
+        import json as _json
+        _gchg = os.path.join(dst, "docs/evidence/guard/governance-changes.jsonl")
+        os.makedirs(os.path.dirname(_gchg), exist_ok=True)
+        with open(_gchg, "a", encoding="utf-8", newline="") as _fh:
+            _fh.write(_json.dumps({"authorized_by": "Project Owner (fixture)",
+                                   "reason": "fixture 基准仓重封印",
+                                   "files": [], "reseal_from": _t.get("reseal_of"),
+                                   "manifest_sha256": _t.get("manifest_sha256")},
+                                  ensure_ascii=False) + "\n")
+        commit(dst, "B2: 重封印授权")
     commit(dst, "B: 清单")
     p = gov(dst, "check_guard.py", "seal", "--by", "fixture")
     assert p.returncode == 0, p.stdout + p.stderr
@@ -136,15 +199,65 @@ class Base(unittest.TestCase):
         write_json(self.root, rel, doc)
         return doc
 
-    def reseal(self, msg="mutation"):
+    def _grant_reseal(self, root, msg):
+        """v14：清根重封印必须有点名本次重锚的 Owner 记录（fixture 里 Owner 就是夹具）。"""
+        t = read_json(self.root, "tools/governance/trusted.json")
+        rec = {"authorized_by": "Project Owner", "reason": "fixture 重封印：" + msg,
+               "files": [], "reseal_from": root,
+               "manifest_sha256": t.get("manifest_sha256")}
+        path = os.path.join(self.root, "docs/evidence/guard/governance-changes.jsonl")
+        with open(path, "a", encoding="utf-8", newline="") as fh:
+            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+    def _root_before_baseline(self):
+        t = read_json(self.root, "tools/governance/trusted.json")
+        return t.get("trusted_governance_commit") or t.get("reseal_of")
+
+    def try_reseal(self, msg="mutation"):
+        """同 reseal，但不要求 seal 成功：返回 seal 的 CompletedProcess。"""
         commit(self.root, msg)
+        root = self._root_before_baseline()
         p = gov(self.root, "check_guard.py", "baseline", "--authorized-by", "fixture",
                 "--reason", msg)
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        if root:
+            self._grant_reseal(root, msg)
+        commit(self.root, "B': " + msg)
+        return gov(self.root, "check_guard.py", "seal", "--by", "fixture")
+
+    def reseal(self, msg="mutation"):
+        commit(self.root, msg)
+        root = self._root_before_baseline()
+        p = gov(self.root, "check_guard.py", "baseline", "--authorized-by", "fixture",
+                "--reason", msg)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        if root:
+            self._grant_reseal(root, msg)
         commit(self.root, "B': " + msg)
         p = gov(self.root, "check_guard.py", "seal", "--by", "fixture")
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
         commit(self.root, "C': " + msg)
+
+    def force_seal(self, msg="mutation"):
+        """G-021：模拟「同时拥有 seal 权限的攻击者」绕过封印继承校验。
+
+        `seal` 现在会拒绝「删除/改写历史再重封印」，所以篡改型负向用例不能用
+        `reseal()` 建态。这里直接复刻攻击者的完整动作：改完证据/白名单 → `baseline`
+        重算清单 → 手写 `trusted.json` 指向当前 HEAD → 提交。篡改因此进入封印态，
+        由 N2/N3/N4/N8/N11 的判据（摘要不匹配 / 集合等式 / 白名单漂移）负责发现。
+        这正是 EL-012 §三 G-021-B 声明的边界：不宣称防御持有封印权限的管理员（R-1）。
+        """
+        commit(self.root, msg)
+        p = gov(self.root, "check_guard.py", "baseline", "--authorized-by", "attacker",
+                "--reason", msg)
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        commit(self.root, "B': " + msg)
+        head = git(self.root, "rev-parse", "HEAD").stdout.strip()
+        t = read_json(self.root, "tools/governance/trusted.json")
+        t["sealed"] = True
+        t["trusted_governance_commit"] = head
+        write_json(self.root, "tools/governance/trusted.json", t)
+        commit(self.root, "C': force seal " + msg)
 
     def evaluate(self):
         AH.clear_cache()
@@ -178,7 +291,11 @@ class Base(unittest.TestCase):
     def test_n1_new_revision_without_digest_is_fail_closed(self):
         """N1 删掉新 revision 的 evidence_sha256（不在白名单）→ 必须拦。"""
         self.add_new_revision(digest=False)
-        self.reseal("N1 drop digest")
+        p = self.try_reseal("N1 drop digest")
+        # F5：seal 与 audit 同等级——这种状态不允许被封成基线
+        self.assertEqual(p.returncode, 9, p.stdout + p.stderr)
+        self.assertIn("EVIDENCE_DIGEST_MISSING", p.stdout + p.stderr)
+        self.force_seal("N1 drop digest (attacker)")
         res = self.evaluate()
         self.assertIn(AH.EVIDENCE_DIGEST_MISSING, set(res["codes"].values()))
         self.assertFalse(self.accepted(res, "F069"))
@@ -191,7 +308,7 @@ class Base(unittest.TestCase):
         wl["revisions"].append({"tx_id": "tx-F069-001122334455", "feature": "F069",
                                 "evidence_sha256": "0" * 64})
         write_json(self.root, WL, wl)
-        self.reseal("N2 disguised legacy")
+        self.force_seal("N2 disguised legacy")
         res = self.evaluate()
         self.assertIn(AH.EVIDENCE_DIGEST_MISMATCH, set(res["codes"].values()))
         self.assertFalse(self.accepted(res, "F069"))
@@ -201,7 +318,7 @@ class Base(unittest.TestCase):
         wl = read_json(self.root, WL)
         wl["revisions"][0]["tx_id"] = "tx-F061-ffffffffffff"
         write_json(self.root, WL, wl)
-        self.reseal("N3 rewrite tx id")
+        self.force_seal("N3 rewrite tx id")
         res = self.evaluate()
         self.assertIn(AH.LEGACY_WHITELIST_DRIFT, set(res["codes"].values()))
         self.assertFalse(self.accepted(res, "F061"))
@@ -212,7 +329,7 @@ class Base(unittest.TestCase):
         wl["revisions"].append({"tx_id": "tx-F070-aaaabbbbcccc", "feature": "F070",
                                 "evidence_sha256": "1" * 64})
         write_json(self.root, WL, wl)
-        self.reseal("N4 extra whitelist entry")
+        self.force_seal("N4 extra whitelist entry")
         self.assertIn(AH.LEGACY_WHITELIST_DRIFT, self.codes())
 
     def test_n5_mixed_new_and_legacy_accepted(self):
@@ -241,7 +358,10 @@ class Base(unittest.TestCase):
         hist = read_json(self.root, HIST)
         hist["revisions"][-1]["evidence_sha256"] = "d" * 64
         write_json(self.root, HIST, hist)
-        self.reseal("N7 tamper digest")
+        p = self.try_reseal("N7 tamper digest")
+        # 无损检测：改写单个 revision 的摘要 → seal 必须拒（历史摘要被改写）
+        self.assertEqual(p.returncode, 9, p.stdout + p.stderr)
+        self.force_seal("N7 tamper digest (attacker)")
         res = self.evaluate()
         self.assertIn(AH.EVIDENCE_DIGEST_MISMATCH, set(res["codes"].values()))
         self.assertFalse(self.accepted(res, "F069"))
@@ -251,7 +371,7 @@ class Base(unittest.TestCase):
         wl = read_json(self.root, WL)
         wl["revisions"] = [r for r in wl["revisions"] if r["feature"] != "F065"]
         write_json(self.root, WL, wl)
-        self.reseal("N8 drop whitelist entry")
+        self.force_seal("N8 drop whitelist entry")
         res = self.evaluate()
         self.assertIn(AH.LEGACY_WHITELIST_DRIFT, set(res["codes"].values()))
         self.assertFalse(self.accepted(res, "F065"))
@@ -270,7 +390,10 @@ class Base(unittest.TestCase):
         hist = read_json(self.root, HIST)
         hist["revisions"].append(dict(hist["revisions"][0]))
         write_json(self.root, HIST, hist)
-        self.reseal("N10 duplicate tx")
+        p = self.try_reseal("N10 duplicate tx")
+        self.assertEqual(p.returncode, 9, p.stdout + p.stderr)
+        self.assertIn("DUPLICATE_REVISION", p.stdout + p.stderr)
+        self.force_seal("N10 duplicate tx (attacker)")
         self.assertIn(AH.DUPLICATE_REVISION, self.codes())
 
     # ------------------------------------------------------------------ N11–N13
@@ -281,7 +404,7 @@ class Base(unittest.TestCase):
             if r["feature"] == "F062":
                 r["tx_id"] = "tx-F062-FORGED0000"
         write_json(self.root, WL, wl)
-        self.reseal("N11 sealed whitelist drift")
+        self.force_seal("N11 sealed whitelist drift")
         res = self.evaluate()
         self.assertEqual(res["codes"].get("whitelist"), AH.LEGACY_WHITELIST_DRIFT)
         self.assertFalse(self.accepted(res, "F062"))

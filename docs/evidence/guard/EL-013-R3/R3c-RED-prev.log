@@ -1,0 +1,10 @@
+IMPL PREV-05f68ad (C:/dsh/_work/r3prev)
+CASE F2_joined            expect=red got=green MISMATCH 
+CASE F2_suffix2           expect=red got=green MISMATCH 
+CASE F2_gov_joined        expect=red got=green MISMATCH 
+CASE F3_blank_testid      expect=red got=red   OK       ! gov SUMMARY pass=1 与 TESTID 行数 2 不一致
+CASE F3_id_tailword       expect=red got=green MISMATCH 
+CASE F3_cases_tailword    expect=red got=green MISMATCH 
+CASE F3_exec_tailword     expect=red got=red   OK       ! gov 缺少 EXECASSERTS（无法独立核验断言数）
+CASE CAN_joined           expect=red got=green MISMATCH 
+MATRIX PREV-05f68ad bad=6/8

@@ -21,11 +21,25 @@
 退出码：0 合规；2 保护文件被改/哈希漂移/清单被篡改；3 超出允许路径；
         4 未封印或可信状态不可用；5 检查器自校验失败；6 Git 状态异常；
         7 未授权重建清单；8 任务授权未冻结或已失效。
+
+按子命令细分的退出码（这是实际行为，不是承诺；reviewer 可直接实测）：
+  verify   0 已封印且一致；2 篡改/形状不合法/未授权改动保护面；
+           4 未封印（含交付候选、baseline 重封印前置态、首次初始化）；
+           5 检查器自身被改；6 Git 状态异常。
+  seal     0 封印成功；2 清单摘要与 trusted 不一致（须先 baseline）；
+           4 缺少清单/封印文件（先跑 baseline）；
+           6 工作区脏；9 血统/保护面/授权判据拒绝（含重封印未授权、
+           删除未点名、清单结构不合法、self 摘要被删/与磁盘不符、
+           清单与工作区内容不一致）。
+  baseline 0 重建完成；2 清单写入失败；9 历史不完整（浅克隆等）。
+  注：seal 的 2 与 6 是「操作前提不满足」，9 是「判据拒绝」——
+      归并成一个码会丢掉这个区分，审计时分不清「没准备好」和「被判定为攻击」。
 """
 
 import argparse
 import fnmatch
 import hashlib
+import io
 import json
 import os
 import posixpath
@@ -43,6 +57,11 @@ RULE_VERSION = "G-001A/2"
 
 MANIFEST_REL = "tools/governance/guard_manifest.json"
 TRUSTED_REL = "tools/governance/trusted.json"
+HISTORY_REL = "docs/evidence/accept-history.json"
+WHITELIST_REL = "tools/governance/legacy-revisions.json"
+REVOCATIONS_REL = "docs/evidence/guard/revocations.jsonl"
+# G-021-B（F2）：受保护文件在两次封印之间被改动时，必须有的独立授权记录。
+GOVERNANCE_CHANGES_REL = "docs/evidence/guard/governance-changes.jsonl"
 # G-11 / F066：封印时确认的验收锚快照（历史 Feature 的 frozen_baseline / base_commit）
 ACCEPTED_ANCHORS_REL = "tools/governance/accepted-anchors.json"
 AUTH_DIR = "docs/evidence/guard"
@@ -262,6 +281,12 @@ def parse_run_gd(text):
         if m:
             if cur:
                 arms[cur] = sha256_bytes("\n".join(buf).encode("utf-8"))
+            # 14th R14-01：GDScript 的 match 执行**首个**匹配分支，而按名写 dict 是后者
+            # 覆盖前者 —— 于是「在原分支前插一个同名分支」既能执行注入代码，又让摘要
+            # 比对看的是原分支、残差又被整段剔除，verify 一片绿。
+            if m.group(1) in arms or m.group(1) == cur:
+                info["errors"].append("match 存在重复分支：%s（同名分支只允许一个）"
+                                      % m.group(1))
             cur = m.group(1)
             buf = [line]
             continue
@@ -285,9 +310,11 @@ def run_gd_residual(text, info):
     for b in info["blocks"].values():
         for i in range(b["begin"], b["end"] + 1):
             drop.add(i)
-    if info["suite_line"]:
-        for i in range(info["suite_line"][0], info["suite_line"][1] + 1):
-            drop.add(i)
+    # 17th R17-01（blocker）：SUITES 行此前被整行剔除，行内只比对引号里的名字，于是
+    # `const SUITES ... ]` 行尾追加 `; func _finalize()...: print("SUMMARY ... fail=0"); quit(0)`
+    # 既不入残差也不改名字——250 行盲区扫描里它是唯一可同行追加的行。追加后真跑出
+    # `FAIL 故意失败` 的套件仍被 `gate.sh` 判 GATE OK，且能 baseline+seal 固化成合法根。
+    # 现在 SUITES 行**不再剔除**：整行（含类型声明、顺序、行尾追加）都进残差。
     for idx, line in enumerate(lines):
         if CONST_PRELOAD_RE.match(line):
             drop.add(idx)          # 纯注册管线行，新增不改变行为，单列校验
@@ -312,14 +339,15 @@ def run_gd_residual(text, info):
     return sha256_bytes("\n".join(kept).encode("utf-8"))
 
 
-def check_run_gd(root, entry):
+def check_run_gd(root, entry, digest_only=False):
     problems = []
     path = os.path.join(root, entry["path"])
     if not os.path.exists(path):
         return ["协议文件缺失：%s" % entry["path"]]
     text = read_text(path)
     info = parse_run_gd(text)
-    problems.extend(info["errors"])
+    if not digest_only:
+        problems.extend(info["errors"])
 
     for name, want in (entry.get("blocks") or {}).items():
         got = info["blocks"].get(name)
@@ -327,7 +355,24 @@ def check_run_gd(root, entry):
             problems.append("协议区 %s 缺失（标记被删或改名）" % name)
         elif got["sha256"] != want["sha256"]:
             problems.append("协议区 %s 内容被修改" % name)
+        # 16th R16-03：begin/end 只是报错文案用的模板，此前从不校验，声明与实际可以长期不一致。
+        if str(want.get("begin") or "") != PROTO_BEGIN.format(name=name) or \
+                str(want.get("end") or "") != PROTO_END.format(name=name):
+            problems.append("协议区 %s 的 begin/end 模板与协议格式不一致（清单声明被改写）" % name)
 
+    # 13th R13-01：只有「已登记块」被逐一比对，但残差又把**所有**块（含未登记块）
+    # 整段剔除。于是用 `# === PROTOCOL:x BEGIN/END ===` 包住任意可执行 GDScript，
+    # verify 仍 rc=0。这里反向要求：文件里的块集合必须与清单登记的一致，多一个都不行。
+    _declared = set((entry.get("blocks") or {}).keys())
+    _extra = sorted(set(info["blocks"]) - _declared)
+    if _extra:
+        problems.append("存在未登记的协议块（用标记包裹任意代码即可绕过残差）：%s"
+                        % ", ".join(_extra))
+
+    # 16th R16-02（low，有意保留）：const preload 只有正向判据，文件里可以多一行
+    # `const X = preload(...)` 而不被发现。实测它**不构成注入原语**——preload 只是注册，
+    # 不被任何分支引用就不会执行，而要加分支必须先重新 baseline（R15-01 已关）。所以这里
+    # 不加反向判据，保持「新增测试只需改 runner + 加文件」的开发流程（test_const_preload_added_allowed）。
     for name, target in (entry.get("const_preloads") or {}).items():
         got = info["const_preloads"].get(name)
         if got is None:
@@ -352,6 +397,32 @@ def check_run_gd(root, entry):
         if name not in info["arms"]:
             problems.append("SUITES 注册了 %s 但没有对应分支" % name)
 
+    # 15th R15-01：协议单元的内部字段（arms / suite_names / residual_sha256）此前是
+    # **声明式跳过**——清单里删掉一行分支摘要、或把 suite_names 清空，seal/verify 都不比对，
+    # 于是「删声明 + 注入受保护文件」仍 rc=0。这里补齐反向判据：文件里有什么，清单就必须
+    # 登记什么；清单缺了残差摘要本身就是不合格清单。代价是改 tests/run.gd 必须重新 baseline
+    # （它本来就是受保护文件，改它本就该走治理变更，与其它受保护文件同口径）。
+    # 16th R16-01（blocker）：残差与协议块的「存在性」此前由**被保护文件自己**的注释行决定——
+    # 删掉 4 行 `# === PROTOCOL:... ===` 后，baseline 会生成 blocks=[]、residual_sha256="" 的
+    # 「合法」清单，seal rc=0；随后分支体之外的区域（_run 的 SUMMARY/_pass/_fail/quit、
+    # _run_suite 序言与「未执行断言」守卫）全部失守，可以就地伪造 pass/fail 与退出码：
+    # 真跑出 `FAIL ...` 时 `gate.sh all` 仍报 pass=4469 fail=0 / GATE OK。
+    # 判据改成正向下限 + 与文件标记解耦：协议载体必须至少登记一个协议块，且必须有残差摘要；
+    # 缺标记时文件侧会报「协议区 X 缺失」，这里是清单侧的第二道。
+    if not (entry.get("blocks") or {}):
+        problems.append("清单未登记任何协议块（协议载体不允许以「无协议块」形态封印）")
+    if not str(entry.get("residual_sha256") or "").strip():
+        problems.append("清单缺少协议残差摘要（residual_sha256）：无法判定协议段之外是否被改")
+    _undeclared_arms = sorted(n for n in info["arms"] if n not in recorded_arms)
+    if _undeclared_arms:
+        problems.append("存在未登记的分支（需重新 baseline 并走治理变更）：%s"
+                        % ", ".join(_undeclared_arms))
+    _declared_suites = list(entry.get("suite_names") or [])
+    _undeclared_suites = sorted(n for n in current if n not in _declared_suites)
+    if _undeclared_suites:
+        problems.append("存在未登记的测试注册（需重新 baseline 并走治理变更）：%s"
+                        % ", ".join(_undeclared_suites))
+
     if entry.get("residual_sha256") and info["blocks"] and info["suite_line"]:
         got = run_gd_residual(text, info)
         if got != entry["residual_sha256"]:
@@ -360,6 +431,224 @@ def check_run_gd(root, entry):
 
 
 # ---------------------------------------------------------------- 清单
+def _manifest_sha_aliases(raw_text):
+    """清单的两种 sha256：原始字节 / 规范化 JSON。仅格式不同，语义同一。"""
+    out = {hashlib.sha256(raw_text.encode("utf-8")).hexdigest()}
+    try:
+        out.add(hashlib.sha256(json.dumps(json.loads(raw_text), ensure_ascii=False,
+                                          indent=2, sort_keys=True).encode("utf-8")).hexdigest())
+    except ValueError:
+        pass
+    return out
+
+
+GATE_EXP_REL = "tools/governance/gate_expectations.json"
+
+
+def _floor_norm(doc):
+    """把下限文件归一成可比较的形状；调用方保证 doc 是 dict。"""
+    return {
+        "suites": [str(x) for x in (doc.get("suites") or [])],
+        "per_suite": {str(k): int(v) for k, v in (doc.get("per_suite_min_pass") or {}).items()},
+        "all": int(doc.get("all_min_pass") or 0),
+        "gov": int((doc.get("governance") or {}).get("min_execasserts") or 0),
+        "canary": str(doc.get("canary_suite") or ""),
+    }
+
+
+def _floor_from_rev(repo, rev):
+    """读某提交里的下限文件，三态返回 (status, row)。
+
+    status: `ok` = 读到了且形状合法；`absent` = 该提交没有这个文件；
+    `bad` = 有文件但读不出/解析不了/不是对象 —— 必须与「没有历史」区分开，
+    否则把坏数据当「无历史」就等于给攻击者一个 fail-open 开关。
+    """
+    ok, raw = git_ok(repo, "show", "%s:%s" % (rev, GATE_EXP_REL))
+    if not ok:
+        return "absent", None, ""
+    try:
+        doc = json.loads(raw)
+    except Exception:                                             # noqa: BLE001
+        return "bad", None, "JSON 解析失败"
+    if not isinstance(doc, dict):
+        return "bad", None, "不是对象"
+    return "ok", _floor_norm(doc), ""
+
+
+def _floor_from_blob(repo, rev):
+    """兼容旧调用：只取可解析的那一份，坏形状返回 None（新代码用 _floor_from_rev）。"""
+    status, row, _detail = _floor_from_rev(repo, rev)
+    return row if status == "ok" else None
+
+
+def _floor_max_merge(rows):
+    """把多份历史下限逐项取最大值，合成一个「曾经达到过的最高门槛」。
+
+    逐项取最大值与「逐行比较」等价，但只需比较一次，也不会因为某一行缺套件
+    而漏掉别的行里登记过的高值。
+    """
+    agg = {"suites": [], "per_suite": {}, "all": 0, "gov": 0, "canary": "",
+           "canaries": []}
+    for row in rows:
+        for name in row["suites"]:
+            if name not in agg["suites"]:
+                agg["suites"].append(name)
+        for name, floor in row["per_suite"].items():
+            agg["per_suite"][name] = max(agg["per_suite"].get(name, 0), floor)
+        agg["all"] = max(agg["all"], row["all"])
+        agg["gov"] = max(agg["gov"], row["gov"])
+        if row["canary"] and row["canary"] not in agg["canaries"]:
+            agg["canaries"].append(row["canary"])
+        if not agg["canary"] and row["canary"]:
+            agg["canary"] = row["canary"]
+    # 历史里探针名出现过多个值 = 冲突。不能只留第一个（那样「先改成 secondary
+    # 再改回 failcheck」会被合并成「没变过」而静默丢掉改名事实）。
+    agg["canary_conflict"] = sorted(agg["canaries"]) if len(agg["canaries"]) > 1 else []
+    return agg
+
+
+def _gate_floor_history(repo, old_com, head=None):
+    """收集「历史上下限曾经达到过的高度」，并报告取不到的部分。
+
+    19th（第二审查者 V-04）：只跟**旧可信根单点**比，会让「下限文件首次进入保护面的那次封印」
+    整体 no-op。22nd（R2/R01）：原实现只从**碰过 `trusted.json` 的提交**里取历史，
+    于是「下限文件已入库、但 trusted.json 之后再没变过」的仓（候选与首封流程正是这种形态）
+    一条历史都取不到 → 把某套件下限 39→38 时 `problems=[]`。改为按**下限文件自身的历史**
+    枚举 HEAD 祖先里的每一条提交，再与旧根、trusted 快照逐项取最大值。
+
+    返回 (rows, problems)：`problems` 非空表示历史不可用/被破坏，调用方必须 fail-closed，
+    不能把它当成「没有历史」。
+    """
+    rows = []
+    problems = []
+    revs = []
+    seen = set()
+    if old_com:
+        revs.append(old_com)
+    if head:
+        revs.append(head)
+    ok, out = git_ok(repo, "log", "--format=%H", "--max-count=5000",
+                     head or "HEAD", "--", GATE_EXP_REL)
+    if not ok:
+        problems.append("无法枚举 %s 的提交历史（git log 失败）：拒绝按「无历史」放行" % GATE_EXP_REL)
+    else:
+        revs.extend(out.split())
+    for rev in revs:
+        if not rev or rev in seen:
+            continue
+        seen.add(rev)
+        status, row, detail = _floor_from_rev(repo, rev)
+        if status == "ok":
+            rows.append(row)
+        elif status == "bad":
+            problems.append("提交 %s 里的 %s 形状非法（%s）：拒绝封印"
+                            % (rev[:12], GATE_EXP_REL, detail))
+    try:
+        doc = load_json(os.path.join(repo, TRUSTED_REL)) or {}
+        snap = doc.get("gate_floor")
+        if isinstance(snap, dict):
+            rows.append(_floor_norm(snap))
+        elif snap is not None:
+            problems.append("%s 的 gate_floor 快照形状非法：拒绝封印" % TRUSTED_REL)
+    except Exception as exc:                                      # noqa: BLE001
+        problems.append("无法读取 %s 的 gate_floor 快照：%s" % (TRUSTED_REL, exc))
+    return rows, problems
+
+
+def _gate_floor_problems(repo, old_com, head):
+    """封印侧：门禁下限只许升不许降（18th R18-01，19th 补首封窗口）。
+
+    `gate_expectations.json` 是 gate 判据的信任锚：每套件通过数下限、汇总下限、
+    gov 断言下限、探针套件名。它能被改，就等价于把门禁门槛改低——所以
+    封印时必须与**历史上达到过的最高值**逐项比较：套件集合只增不减、每个下限不得降低、
+    探针名不得改；文件被删直接拒绝。
+    """
+    ok_new, raw_new = git_ok(repo, "show", "%s:%s" % (head, GATE_EXP_REL))
+    rows, hist_problems = _gate_floor_history(repo, old_com, head)
+    if hist_problems:
+        # fail-closed：历史取不到或坏掉时，不许按「没有历史」放行（R2/R01）。
+        return hist_problems
+    if not ok_new:
+        # 只有「历史上有过」才叫被删除。仓里从未登记过该文件（例如最小夹具仓）＝
+        # 本仓不登记门禁下限，跳过；不能因为夹具没有它就把所有 seal 打红。
+        if rows:
+            return ["门禁下限文件被删除（%s）：拒绝裁剪式封印" % GATE_EXP_REL]
+        return []
+    try:
+        doc_new = json.loads(raw_new)
+    except Exception as exc:                                      # noqa: BLE001
+        return ["门禁下限文件无法解析：%s" % exc]
+    if not isinstance(doc_new, dict):
+        # 第二审查者 V-05：`null`/`[]` 之类会崩在 .get() 上（rc=1 + traceback），
+        # 那不是「判据拒绝」而是判据自己坏了；这里改成 rc=9 的判据文案。
+        return ["门禁下限文件不是对象（%s）：拒绝封印" % type(doc_new).__name__]
+    new = _floor_norm(doc_new)
+
+    # 结构下限：空文件/空登记等于把门禁关掉，不能算「没变化」。
+    if not new["suites"]:
+        return ["门禁下限文件没有登记任何套件：拒绝封印"]
+    if not new["per_suite"]:
+        return ["门禁下限文件没有登记任何套件下限：拒绝封印"]
+    if not new["canary"]:
+        return ["门禁下限文件没有登记探针套件：拒绝封印"]
+    if new["all"] <= 0 or new["gov"] <= 0:
+        return ["门禁下限文件的汇总/gov 下限不是正数：拒绝封印"]
+    if new["all"] < sum(new["per_suite"].values()):
+        return ["门禁下限文件自相矛盾：all_min_pass=%d 小于各套件下限之和 %d"
+                % (new["all"], sum(new["per_suite"].values()))]
+
+    # 合并历史时把「当前候选版本」剔除：候选自己报的值不是历史事实，
+    # 留在这里会把「本次改名」误算成「历史里出现过两个探针名」。
+    # 只剔除「HEAD 那一份」（列表末位），不能按值剔除——同值的旧提交要保留，
+    # 否则「改成 secondary 又改回 failcheck」会被当成没发生过。
+    _hist_rows = rows[:-1] if (new and rows and rows[-1] == new) else rows
+    agg = _floor_max_merge(_hist_rows)
+    if not rows:                                                  # 历史里从未出现过：首次登记
+        return []
+    out = []
+    missing = [x for x in agg["suites"] if x not in new["suites"]]
+    if missing:
+        out.append("门禁登记的套件被删除：%s" % ", ".join(missing[:5]))
+    for name, floor in sorted(agg["per_suite"].items()):
+        if name not in new["per_suite"]:
+            out.append("套件 %s 的通过数下限被删除" % name)
+        elif new["per_suite"][name] < floor:
+            out.append("套件 %s 的通过数下限被降低：%d → %d"
+                       % (name, floor, new["per_suite"][name]))
+    if new["all"] < agg["all"]:
+        out.append("all_min_pass 被降低：%d → %d" % (agg["all"], new["all"]))
+    if new["gov"] < agg["gov"]:
+        out.append("gov 断言下限被降低：%d → %d" % (agg["gov"], new["gov"]))
+    if agg["canary_conflict"]:
+        out.append("探针套件名在历史里出现过多个值 %s，无法确定唯一基准：拒绝封印"
+                   % ", ".join(agg["canary_conflict"]))
+    elif agg["canary"] and agg["canary"] != new["canary"]:
+        out.append("探针套件被改名：%s → %s" % (agg["canary"], new["canary"]))
+    return out
+
+
+_STATIC_FILES = (
+    "tools/gate.sh", "tools/gate_evidence.py", "tools/run_phase1_gate.sh",
+    "tools/feature_status.py", "tools/run_features.sh",
+    "tools/governance/check_guard.py",
+    "AGENTS.md", "docs/00-project/PROJECT_CONSTITUTION.md",
+    "docs/02-standards/ENGINEERING_STANDARD.md", "docs/02-standards/TESTING_STANDARD.md",
+    "docs/02-standards/AI_AGENT_PROTOCOL.md", "docs/02-standards/MODULE_STANDARD.md",
+    "docs/02-standards/CODING_STANDARD.md", "docs/02-standards/VERSIONING_STANDARD.md",
+    "docs/05-adr/ADR-0005-gate-integrity.md",
+    ".github/workflows/gate.yml",
+)
+_STATIC_TREES = ("tests/compatibility", "tools/compat_host", "tools/governance")
+# 14th R14-02：协议载体 tests/run.gd 自成一类保护单元（gdscript_protocol），
+# 不在 _STATIC_FILES 里，于是「删掉该条目 + 同步 trusted 摘要」就能让整块协议判据停用。
+# 下限必须把载体本身也算进去：它只在磁盘存在时要求，删文件后由 removed[] 收口。
+_FLOOR_EXTRA_FILES = ("tests/run.gd",)
+
+
+def _static_surface(files_only=False):
+    return list(_STATIC_FILES) if files_only else list(_STATIC_TREES)
+
+
 def build_manifest(repo, old=None):
     man = {
         "schema": SCHEMA_MANIFEST,
@@ -369,7 +658,11 @@ def build_manifest(repo, old=None):
         "repo": {
             "branch": git(repo, "rev-parse", "--abbrev-ref", "HEAD").strip(),
             "remote": (git_ok(repo, "remote", "get-url", "origin")[1] or "").strip(),
-            "head": git(repo, "rev-parse", "HEAD").strip(),
+            # P4（复审 G6）：这里记录的是**生成清单时的 HEAD**。清单自身还要再提交一次，
+            # 因此封印后 HEAD 必然比该值前进一格——这是定义使然而不是漂移。
+            "head_at_generation": git(repo, "rev-parse", "HEAD").strip(),
+            "head": git(repo, "rev-parse", "HEAD").strip(),   # 兼容旧清单读取方
+            "note": "head_at_generation 是生成清单时的 HEAD；承载清单的提交必然晚于它",
         },
         "policy": {
             "allowed_untracked": [
@@ -407,18 +700,8 @@ def build_manifest(repo, old=None):
         ],
     }
 
-    static_files = [
-        "tools/gate.sh", "tools/gate_evidence.py", "tools/run_phase1_gate.sh",
-        "tools/feature_status.py", "tools/run_features.sh",
-        "tools/governance/check_guard.py",
-        "AGENTS.md", "docs/00-project/PROJECT_CONSTITUTION.md",
-        "docs/02-standards/ENGINEERING_STANDARD.md", "docs/02-standards/TESTING_STANDARD.md",
-        "docs/02-standards/AI_AGENT_PROTOCOL.md", "docs/02-standards/MODULE_STANDARD.md",
-        "docs/02-standards/CODING_STANDARD.md", "docs/02-standards/VERSIONING_STANDARD.md",
-        "docs/05-adr/ADR-0005-gate-integrity.md",
-        ".github/workflows/gate.yml",
-    ]
-    static_trees = ["tests/compatibility", "tools/compat_host", "tools/governance"]
+    static_files = _static_surface(files_only=True)
+    static_trees = _static_surface(files_only=False)
 
     for rel in static_files:
         full = os.path.join(repo, rel)
@@ -461,6 +744,75 @@ def manifest_digest(man):
 
 
 # ---------------------------------------------------------------- verify
+def _protected_problems(repo, man, auth_ref=None, include_protocol=True,
+                        protocol_digest_only=False):
+    """清单 vs 工作区：保护文件缺失/被改/目录内容变更（verify 的唯一判据实现）。
+
+    抽成函数是为了让「未封印」状态也能查内容：否则「擦掉封印 + 改保护文件」
+    只会得到 rc=4（未封印），篡改本身不可见（复审 9th N-01 第二层）。
+    两处共用同一实现，杜绝口径分叉。
+    """
+    # 保护文件
+    problems = []
+    # F-07（复审 7th）：同一 (path,kind) 出现两次时，seal 全量遍历、verify 先到先得，
+    # 后插的「影子条目」（exclude 掉检查器）就能让 verify 对真实篡改彻底失明。
+    # 这里不再跳过重复，而是把重复本身记为问题。
+    _seen_prot = set()
+    try:
+        _okrm, _rawrm = git_ok(repo, "rev-parse", "HEAD")
+        _removed_names = set(_governance_removed(repo, _rawrm.strip(), auth_ref)[1]) if _okrm else set()
+    except Exception:
+        _removed_names = set()
+    for entry in man.get("protected", []):
+        if (entry.get("path"), entry.get("kind")) in _seen_prot:
+            problems.append("清单里重复的保护单元（MANIFEST_DUPLICATE_ENTRY）：%s[%s]"
+                            % (entry.get("path"), entry.get("kind")))
+            continue
+        _seen_prot.add((entry.get("path"), entry.get("kind")))
+        # 9th N-03b：seal 侧对「治理记录点名的 removed 路径」是放过不存在的，
+        # verify 侧却仍按「保护文件被删除」判 —— 于是 seal rc=0 封出的根被自己 verify 判 rc=2。
+        # 两侧同口径：被 removed[] 点名的路径在这里也不要求存在（点名本身留在记录里可审计）。
+        # 11th R11-01/R11-02：removed[] 豁免必须看「文件到底在不在」。
+        # 只按名字豁免时，封印根里一条「不删文件」的空转记录就能让该路径封印后
+        # 被任意改写而 verify 仍 rc=0；授权删除后把文件重建也能蒙过去。
+        path = os.path.join(repo, entry["path"])
+        if entry["path"] in _removed_names:
+            # 唯一合法形态：路径在磁盘上确实不存在（授权删除）。exclude 不是豁免通道——
+            # 它是「跳过 volatile 文件」的固定声明，不是「把某路径移出保护面」的授权。
+            if not os.path.exists(path):
+                continue
+            problems.append(
+                "removed[] 点名了仍存在且未删除的路径（REMOVED_STILL_PROTECTED）：%s"
+                % entry["path"])
+            continue
+        if entry["kind"] == "file":
+            if not os.path.exists(path):
+                problems.append("保护文件被删除：%s" % entry["path"])
+            elif sha256_file(path) != entry["sha256"]:
+                problems.append("保护文件被修改：%s" % entry["path"])
+        elif entry["kind"] == "tree":
+            if not os.path.isdir(path):
+                problems.append("保护目录被删除：%s" % entry["path"])
+            else:
+                digest, count = tree_digest(repo, entry["path"], entry.get("exclude"))
+                if digest != entry["sha256"]:
+                    _old_n = entry.get("files", -1)
+                    # P3（复审 G4 残留）：文件数相同而摘要不同说「文件数 N→N」会误导，
+                    # 改说「内容摘要不同」；数量真的变了才报增减。
+                    if count == _old_n:
+                        problems.append("保护目录内容变更：%s（文件数仍为 %d，内容摘要不同）"
+                                        % (entry["path"], count))
+                    else:
+                        problems.append("保护目录内容变更：%s（文件数 %d→%d）"
+                                        % (entry["path"], _old_n, count))
+        elif entry["kind"] == "gdscript_protocol":
+            # seal 侧不查协议语义：夹具/文档仓里的协议文件常是占位内容，
+            # 语义判据属于 verify（内容漂移用摘要就能发现）。
+            if include_protocol:
+                problems.extend(check_run_gd(repo, entry, protocol_digest_only))
+    return problems
+
+
 def cmd_verify(repo, args, report):
     man_path = os.path.join(repo, MANIFEST_REL)
     trusted_path = os.path.join(repo, TRUSTED_REL)
@@ -470,14 +822,35 @@ def cmd_verify(repo, args, report):
         report["reasons"].append("缺少清单 %s（先跑 baseline 并提交）" % MANIFEST_REL)
         return 2
 
+    # 复审 9th N-03a/N-06：形状门必须**先于**自摘要比对与封印状态判定执行，
+    # 否则 self.path 被改名会先撞「检查器自身被修改」rc=5、盘符绝对路径会先撞摘要漂移，
+    # 真正的清单结构问题反而被掩盖（不同状态给出互相矛盾的错误码）。
+    _shape0 = _manifest_shape_problems(repo, man)
+    if _shape0:
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "清单结构不合法（MANIFEST_MISMATCH）：%s" % "；".join(_shape0[:5]))
+        return 2
+
     # 自校验
-    self_entry = man.get("self") or {}
-    if self_entry:
+    self_entry = man.get("self")
+    # 复审 8th L-01：删掉 self 曾经等于「跳过 rc=5 自检」，零授权就关掉检查器自摘要比对。
+    if isinstance(self_entry, dict) and self_entry:
         checker = os.path.join(repo, self_entry["path"])
         if not os.path.exists(checker) or sha256_file(checker) != self_entry["sha256"]:
             report["verdict"] = "fail"
             report["reasons"].append("检查器自身被修改（%s）" % self_entry["path"])
             return 5
+
+    # D2：浅克隆无法证明「没有旧可信事实」，也不能证明根没被倒推 → 不得报告 sealed。
+    if _is_shallow(repo):
+        report["verdict"] = "fail"
+        report["trusted_state"] = "unavailable"
+        report["reasons"].append(
+            "仓库是浅克隆（--depth），历史不完整，无法校验封印血统；"
+            "请先 fetch 完整历史（SEAL_SHALLOW_HISTORY）")
+        if args.require_sealed:
+            return 4
 
     # 可信封印：以 HEAD 中的封印为准；工作区里改过但未提交的封印不生效
     wt_trusted = load_json(trusted_path)
@@ -492,9 +865,147 @@ def cmd_verify(repo, args, report):
     man_digest = sha256_bytes(
         json.dumps(man, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8"))
 
+    _ever_sealed = _trusted_ever_sealed(repo)
     if head_trusted is None:
-        report["trusted_state"] = "unsealed"
-        report["reasons"].append("未封印：HEAD 中没有 %s" % TRUSTED_REL)
+        if _ever_sealed:
+            # 9th N-01：删掉封印文件 ≠ 从未封印。
+            report["trusted_state"] = "tampered-seal"
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印被抹除：历史中 %s 曾带 sealed_at，但 HEAD 里没有该文件；"
+                "删除封印证据按篡改处理" % TRUSTED_REL)
+        else:
+            report["trusted_state"] = "unsealed"
+            report["reasons"].append("未封印：HEAD 中没有 %s，历史也从未封印" % TRUSTED_REL)
+    elif not head_trusted.get("sealed_at"):
+        # sealed_at 为空有两种完全不同的处境，必须分开判（复审 8th B-01/L-02）：
+        #  (a) 真正的首次初始化：没有 root，历史里也从没封过印 → 未封印（rc=4）。
+        #  (b) 封印被抹除：root 还在，或历史里出现过可信根 → 这是删证据，rc=2。
+        #      旧版的早退分支把 (b) 也当「未封印」，于是「封过印的仓只要清空
+        #      sealed_at 再削弱清单」就能让 verify 从 rc=2 变成 rc=0。
+        _root_now = str(head_trusted.get("trusted_governance_commit") or "").strip()
+        try:
+            _root_hist = str(_last_sealed_root(repo) or "").strip()
+        except Exception:
+            _root_hist = ""
+        # 交付/安装候选：**必须显式声明**（install_candidate + parent_seal），
+        # 不能靠「root 还在」之类可被清空/重指的信号推断 —— 9th N-01/N-07 就是
+        # 清空 root、重指 root、或塞 15 个填充提交把证据推出窗口。
+        # 声明之后仍要能对账：parent_seal 必须可达且其清单摘要与 trusted 记的一致，
+        # 当前清单相对 parent_seal 的每一处保护面变化必须被 governance-changes 覆盖。
+        if head_trusted.get("install_candidate") is True:
+            _probs = []
+            _parent = str(head_trusted.get("parent_seal") or "").strip()
+            if not _parent:
+                _probs.append("install_candidate 缺少 parent_seal")
+            elif not git_ok(repo, "cat-file", "-e", _parent + "^{commit}")[0]:
+                _probs.append("parent_seal %s 不可达（SEAL_LINEAGE_BROKEN）" % _parent[:12])
+            elif _root_now != _parent:
+                _probs.append("install_candidate 的 trusted_governance_commit 必须等于 parent_seal")
+            else:
+                _okpm, _pm_raw = git_ok(repo, "show", "%s:%s" % (_parent, MANIFEST_REL))
+                _pm = None
+                if _okpm:
+                    try:
+                        _pm = json.loads(_pm_raw)
+                    except ValueError:
+                        _pm = None
+                if not isinstance(_pm, dict):
+                    _probs.append("parent_seal %s 中没有可解析的清单" % _parent[:12])
+                else:
+                    if str(head_trusted.get("manifest_sha256") or "") != manifest_digest(_pm):
+                        _probs.append("install_candidate 的 manifest_sha256 必须等于 parent_seal 的清单摘要")
+                    _head = git(repo, "rev-parse", "HEAD").strip()
+                    _op = _code_digests_at(repo, _parent, _pm)
+                    _np = _code_digests_at(repo, _head, _pm)
+                    _chg = sorted(set(_op) | set(_np))
+                    _chg = [q for q in _chg if _op.get(q) != _np.get(q)]
+                    _dl = [q for q in _chg if q not in _np]
+                    _ct = [q for q in _chg if q in _np]
+                    if _dl:
+                        _okr, _rm = _governance_removed(repo, _head)
+                        _bad = [q for q in _dl if q not in _rm]
+                        if not _okr or _bad:
+                            _probs.append("相对 parent_seal 删除的保护路径未在治理记录中点名：%s"
+                                          % ", ".join((_bad or _dl)[:3]))
+                    # 10th R10-04：只比文件内容会漏掉「清单里直接删一个单元」——
+                    # 保护面 18→17 不动任何文件也能成为「干净安装候选」。
+                    _units_p = {(str(x.get("path") or ""), str(x.get("kind") or ""))
+                                for x in (_pm.get("protected") or []) if isinstance(x, dict)}
+                    _units_c = {(str(x.get("path") or ""), str(x.get("kind") or ""))
+                                for x in (man.get("protected") or []) if isinstance(x, dict)}
+                    _gone = sorted(p for p, k in (_units_p - _units_c))
+                    if _gone:
+                        _okr3, _rm3 = _governance_removed(repo, _head)
+                        _bad3 = [q for q in _gone if q not in _rm3]
+                        if not _okr3 or _bad3:
+                            _probs.append("相对 parent_seal 少了保护单元且未点名：%s"
+                                          % ", ".join((_bad3 or _gone)[:3]))
+                    if _ct:
+                        _oka, _auth = _governance_change_auth(repo, _head)
+                        _bad = [q for q in _ct if _auth.get(q) != _np.get(q)]
+                        if not _oka or _bad:
+                            _probs.append("相对 parent_seal 的保护面变化未被内容授权覆盖：%s"
+                                          % ", ".join((_bad or _ct)[:3]))
+            if _probs:
+                report["trusted_state"] = "tampered-seal"
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "安装候选状态不成立（INSTALL_CANDIDATE_INVALID）：%s" % "；".join(_probs[:4]))
+            else:
+                report["trusted_state"] = "unsealed"
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "未封印：安装候选状态，继承 parent_seal %s，本仓尚未 seal"
+                    % str(head_trusted.get("parent_seal") or "")[:12])
+        elif str(head_trusted.get("reseal_of") or "").strip():
+            # baseline 主动进入的重封印前置态（显式声明，不是推断）。
+            # 10th R10-03：reseal_of 只是一行可手写的声明，不能让「清空 sealed_at」
+            # 从 rc=2（篡改）降级成 rc=4（等待 seal）。判据：这个仓历史上封过印
+            # 时，reseal_of 必须正是最后一次封印的根；不是就按篡改处理。
+            _rs = str(head_trusted.get("reseal_of") or "").strip()
+            if _root_now:
+                # 11th R11-04：真 baseline 会把 root 清空。root 还在却又声明 reseal_of，
+                # 就是在用一行声明把「封印被抹除」洗成「等待重封印」。
+                report["trusted_state"] = "tampered-seal"
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "封印被抹除：声明 reseal_of 的同时仍保留 trusted_governance_commit=%s；"
+                    "重封印前置态必须由 baseline 产生（root 为空）" % _root_now[:12])
+            elif _ever_sealed and _rs != _root_hist:
+                report["trusted_state"] = "tampered-seal"
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "封印被抹除：reseal_of=%s 与历史最后可信根 %s 不一致，"
+                    "且历史上封印过；重封印声明不能用来清空封印证据"
+                    % (_rs[:12], (_root_hist[:12] or "-")))
+            else:
+                report["trusted_state"] = "unsealed"
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "未封印：baseline 的重封印前置状态（reseal_of=%s），等待 seal" % _rs[:12])
+        # 未声明候选状态时，不变量与具体根无关：历史上封印过 ⇒ 现在 sealed_at 为空就是被抹除，
+        # 无论 root 是保留、清空、重指，还是配合 15 个填充提交（9th N-01/N-07）。
+        elif _ever_sealed:
+            report["trusted_state"] = "tampered-seal"
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印被抹除：HEAD 的 %s 缺少 sealed_at（当前根 %s，历史可信根 %s），"
+                "但该仓历史上封印过；封印被清空不等于未封印，须按篡改处理"
+                % (TRUSTED_REL, (_root_now[:12] or "-"), (_root_hist[:12] or "-")))
+        elif _root_now or _root_hist:
+            # 继承可信根但本仓未封印：交付/安装前的正常状态，但不是「校验通过」。
+            report["trusted_state"] = "unsealed"
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "未封印：继承可信根 %s，本仓尚未 seal（安装前置状态）"
+                % ((_root_now or _root_hist)[:12]))
+        else:
+            report["trusted_state"] = "unsealed"
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "未封印：这是首次初始化（无可信根、历史也无封印记录），允许正常 seal；"
+                "但未封印状态不能作为「校验通过」返回")
     elif wt_trusted != head_trusted:
         report["trusted_state"] = "tampered-seal"
         report["verdict"] = "fail"
@@ -507,12 +1018,25 @@ def cmd_verify(repo, args, report):
         commit = head_trusted.get("trusted_governance_commit") or ""
         report["trusted_governance_commit"] = commit
         if not commit:
-            report["trusted_state"] = "unsealed"
-            report["reasons"].append("封印缺少 trusted_governance_commit")
+            # 11th R11-05：sealed_at 在而 root 空 = 封印证据被剪掉，不是「未封印」。
+            report["trusted_state"] = "tampered-seal"
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印被抹除：sealed_at 存在但 trusted_governance_commit 为空"
+                "（可信状态不完整，按篡改处理）")
         else:
+            # 11th R11-06：可信根必须是 HEAD 的祖先。否则「在侧支上写一条空转 removed
+            # 记录、再把 root 指过去」就能让主干上的改动隐身（廉价门，不依赖身份）。
+            _anc, _anc_out = git_ok(repo, "merge-base", "--is-ancestor", commit, "HEAD")
+            if not _anc:
+                report["trusted_state"] = "tampered-seal"
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "可信根 %s 不是 HEAD 的祖先（SEAL_ROOT_NOT_ANCESTOR）" % commit[:12])
             ok, committed = git_ok(repo, "show", "%s:%s" % (commit, MANIFEST_REL))
             if not ok:
                 report["trusted_state"] = "unavailable"
+                report["verdict"] = "fail"
                 report["reasons"].append("可信提交 %s 中找不到清单" % commit[:12])
             else:
                 try:
@@ -533,30 +1057,32 @@ def cmd_verify(repo, args, report):
                 elif report["verdict"] != "fail":
                     report["trusted_state"] = "sealed"
 
-    if args.require_sealed and report["trusted_state"] != "sealed":
-        report["verdict"] = "fail"
-        report["reasons"].append("严格模式要求已封印且与可信提交一致")
-        return 2 if report["trusted_state"] in ("drift", "tampered-manifest") else 4
+    # 未封印也要查内容：把「擦掉封印 + 改保护文件」从 rc=4（只是还没封印）
+    # 升级成 rc=2（未授权改动保护面）。判据与封印态共用 _protected_problems。
+    if report["trusted_state"] in ("unsealed", "tampered-seal"):
+        _wp = _protected_problems(repo, man)
+        if _wp:
+            report["trusted_state"] = "tampered-manifest"
+            report["reasons"].extend(_wp)
 
-    # 保护文件
-    problems = []
-    for entry in man.get("protected", []):
-        path = os.path.join(repo, entry["path"])
-        if entry["kind"] == "file":
-            if not os.path.exists(path):
-                problems.append("保护文件被删除：%s" % entry["path"])
-            elif sha256_file(path) != entry["sha256"]:
-                problems.append("保护文件被修改：%s" % entry["path"])
-        elif entry["kind"] == "tree":
-            if not os.path.isdir(path):
-                problems.append("保护目录被删除：%s" % entry["path"])
-            else:
-                digest, count = tree_digest(repo, entry["path"], entry.get("exclude"))
-                if digest != entry["sha256"]:
-                    problems.append("保护目录内容变更：%s（文件数 %d→%d）"
-                                    % (entry["path"], entry.get("files", -1), count))
-        elif entry["kind"] == "gdscript_protocol":
-            problems.extend(check_run_gd(repo, entry))
+    if report["trusted_state"] != "sealed":
+        report["verdict"] = "fail"
+        if args.require_sealed:
+            report["reasons"].append("严格模式要求已封印且与可信提交一致")
+        return 2 if report["trusted_state"] in ("drift", "tampered-manifest",
+                                                "tampered-seal") else 4
+
+    # 复审 8th M-02：清单形状不合法（缺 kind、kind 与路径类型不符、self 不匹配）时
+    # 逐条目访问会抛异常，verify 以 rc=1 崩栈返回 —— 不在文档化退出码集合内。
+    _shape = _manifest_shape_problems(repo, man)
+    if _shape:
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "清单结构不合法（MANIFEST_MISMATCH）：%s" % "；".join(_shape[:5]))
+        return 2
+
+    problems = _protected_problems(
+        repo, man, report.get("trusted_governance_commit") or None)
     report["protected_problems"] = problems
     if problems:
         report["verdict"] = "fail"
@@ -754,29 +1280,62 @@ def cmd_status(repo, args, report):
 
 # ---------------------------------------------------------------- baseline / seal / freeze
 def cmd_baseline(repo, args, report):
+    # F6：浅克隆里历史不完整，重建出来的清单无法与旧根比对，且会把「清单被改」
+    # 误报成检查器自改。直接拒绝，要求先 fetch 完整历史。
+    if _is_shallow(repo):
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "仓库是浅克隆（--depth），历史不完整，禁止 baseline；请先 fetch 完整历史（BASELINE_SHALLOW_HISTORY）")
+        return 9
     if not args.authorized_by or not args.reason:
         report["verdict"] = "fail"
         report["reasons"].append("重建清单需要 --authorized-by 与 --reason（治理动作）")
         return 7
+    # 传入现有清单：条目上的 exclude（把某路径移出保护面的显式声明）必须在重建后保留，
+    # 否则「加 exclude 缩保护面」的合法通道一跑 baseline 就被抹掉。
     man = build_manifest(repo)
     dump_json(os.path.join(repo, MANIFEST_REL), man)
 
     trusted_path = os.path.join(repo, TRUSTED_REL)
+    prev = load_json(trusted_path) or {}
+    # 连续两次 baseline（例如第一次 seal 被拒后重来）不能把血统提示抹掉：
+    # root 已空时沿用上一次的 previous_root，否则 seal 会把「重封印」误判成「血统被擦除」。
+    prev_root = (str(prev.get("trusted_governance_commit") or "").strip()
+                 or str(prev.get("previous_root") or "").strip() or None)
     dump_json(trusted_path, {
         "schema": SCHEMA_TRUSTED,
         "manifest_sha256": sha256_bytes(
             json.dumps(man, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")),
+        # G-021-B：baseline 不再抹掉血统锚点。封印根仍由 seal 写入；这里只留「上一次的根」，
+        # 供 seal 做继承校验，不改变 verify 的既有语义（清单变了就仍要重封印）。
+        "previous_root": prev_root,
+        # G2（复审 v9）：标记「这是 baseline 主动进入的重封印态」。seal 只认这个字段，
+        # 手改 trusted 清空根（保留 previous_root）不再能重锚封印。
+        "reseal_of": prev_root,
         "trusted_governance_commit": None,
         "sealed_at": None,
         "sealed_by": None,
         "note": "封印（seal）前不得作为可信依据",
     })
+    # H-01（复审 8th）：baseline 是治理动作（要求 --authorized-by/--reason），
+    # 它重建清单 = 声明「这些受保护文件的新内容已获授权」。以前它只写 baseline-log，
+    # 于是交付物按自身安装链 seal 必然 rc=9 SEAL_PROTECTED_REANCHOR，除非 Owner
+    # 手写一份仓内根本没有的 governance-changes 记录 —— 安装链不可复现。
+    # 现在 baseline 自己落一条内容授权记录（含 removed[]），seal 才能接上。
+    # 复审 9th N-02：这个开关本身就是自签通道 —— 谁能跑 baseline 谁能给自己发授权，
+    # SEAL_PROTECTED_REANCHOR 直接失效。已整块删除；安装链自包含靠交付自带的那条记录。
+    # 复审 9th N-02：这里曾有「baseline 自动落内容授权」的实现（v15 用 --record-authorization
+    # 显式开关暴露它）。任何人能跑 baseline 就能给自己发授权，SEAL_PROTECTED_REANCHOR 直接失效，
+    # 故整块删除；安装链的自包含靠交付自带的那条服务器无关记录 + Owner 亲自执行 seal。
+
     log = os.path.join(repo, BASELINE_LOG)
     os.makedirs(os.path.dirname(log), exist_ok=True)
     with open(log, "a", encoding="utf-8", newline="\n") as f:
         f.write(json.dumps({
             "at": now_iso(), "by": args.authorized_by, "reason": args.reason,
-            "head": man["repo"]["head"], "protected": len(man["protected"]),
+            "head": man["repo"]["head"],
+            "head_at_generation": man["repo"].get("head_at_generation") or man["repo"]["head"],
+            "protected": len(man["protected"]),
             "manifest_sha256": load_json(trusted_path)["manifest_sha256"],
             "rule_version": RULE_VERSION,
         }, ensure_ascii=False, sort_keys=True) + "\n")
@@ -784,6 +1343,710 @@ def cmd_baseline(repo, args, report):
     report["reasons"].append("清单已重建，记住：必须提交后用 seal 封印")
     report["protected_entries"] = len(man["protected"])
     return 0
+
+
+def _all_sealed_roots(repo):
+    """历史里出现过的全部可信根（去重，最新在前）。用于拒绝「可信根回退」。"""
+    ok, out = git_ok(repo, "log", "--format=%H", "--max-count=2000", "--", TRUSTED_REL)
+    if not ok:
+        return []
+    seen, roots = set(), []
+    for sha in out.split():
+        ok2, raw = git_ok(repo, "show", "%s:%s" % (sha, TRUSTED_REL))
+        if not ok2:
+            continue
+        try:
+            doc = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(doc, dict):
+            continue
+        for key in ("trusted_governance_commit", "previous_root"):
+            r = str(doc.get(key) or "").strip()
+            if r and r not in seen:
+                seen.add(r)
+                roots.append(r)
+    return roots
+
+
+def _last_sealed_root(repo):
+    """G-021-B：从 trusted.json 的 Git 历史里取最近一次**真正封印**的根。
+
+    只认 root 非空的 blob：`baseline` 会把 root 清空并只写 `previous_root`，所以重建清单
+    本身不会产生锚点。真正的防倒推由 `cmd_seal` 的「历史并集单调性」负责（见
+    `_rev_union`）：锚点可以被指早，但历史里出现过的 revision 不会凭空消失。
+    只读、回溯上限 2000 个提交，找不到返回空串（按「从未封印」处理）。
+    """
+    ok, out = git_ok(repo, "log", "--format=%H", "--max-count=2000", "--", TRUSTED_REL)
+    if not ok:
+        return ""
+    for sha in out.split():
+        ok2, raw = git_ok(repo, "show", "%s:%s" % (sha, TRUSTED_REL))
+        if not ok2:
+            continue
+        try:
+            doc = json.loads(raw)
+        except ValueError:
+            continue
+        if not isinstance(doc, dict):
+            continue
+        root = str(doc.get("trusted_governance_commit") or "").strip()
+        # 只认非空 root：`baseline` 写入的 blob 里 root 是空串（只带 previous_root），
+        # 因此不会被误当锚点；历史上任何一个真正写过的根都会被认到。
+        if root:
+            return root
+    return ""
+
+
+def _rev_union(repo, rel, limit=400):
+    """G-021-B：把某个历史文件在**全部历史提交**里出现过的条目并起来。
+
+    这是与锚点无关的单调性依据：无论攻击者把 trusted.json 的根指到哪个提交，
+    「历史上曾经存在过的 revision / 白名单条目」都不能凭空消失。
+    返回 (found, {tx_id: (feature, evidence, sha256)})；文件从未出现过则 found=False。
+    """
+    ok, out = git_ok(repo, "log", "--format=%H", "--max-count=%d" % limit, "--", rel)
+    if not ok:
+        return False, {}
+    shas = out.split()
+    # 关键：**永远**额外读一次该路径最早的那一版。
+    # `--max-count` 只限制「改过这个文件的提交」数（填充空提交不起作用），但攻击者可以
+    # 反复重写该文件把创始版本挤出窗口；把最早版本无条件并入，窗口就只影响「多快」，
+    # 不影响「能不能看见 7 条历史事实」。
+    # 注意：不能用 `--reverse --max-count=1` —— max-count 先截「最新」再反转，
+    # 拿到的是最新一版。必须整段反转后取第一行。
+    ok_old, out_old = git_ok(repo, "log", "--reverse", "--format=%H", "--", rel)
+    if ok_old:
+        for sha in out_old.split()[:1]:
+            if sha not in shas:
+                shas.append(sha)
+    found = False
+    union = {}
+    variants = {}
+    # 必须**从旧到新**遍历：`setdefault` 才能锁住「最早写下的那一版」。
+    # 之前按 git log 默认的新→旧遍历 + setdefault，留下的是最新一版——攻击者只要
+    # 在同一 tx 上把摘要改成洗白后的值，并集里就只剩洗白值，改写检测永远不触发。
+    for sha in list(reversed(shas)):
+        ok2, raw = git_ok(repo, "show", "%s:%s" % (sha, rel))
+        if not ok2:
+            continue
+        try:
+            doc = json.loads(raw)
+        except ValueError:
+            continue
+        revs = doc.get("revisions") if isinstance(doc, dict) else None
+        if not isinstance(revs, list):
+            continue
+        found = True
+        for r in revs:
+            if not isinstance(r, dict):
+                continue
+            tx = str(r.get("tx_id") or "")
+            if not tx:
+                continue
+            val = (str(r.get("feature") or ""), str(r.get("evidence") or ""),
+                   str(r.get("evidence_sha256") or ""))
+            union.setdefault(tx, val)
+            variants.setdefault(tx, set()).add(val)
+    return found, union, variants
+
+
+def _revocation_records(repo, head):
+    """读撤销授权记录；返回 (recs, bad_lines)。
+
+    F7：不带 authorized_by/reason 的行以前被 `except ValueError: continue` 静默吞掉，
+    坏一行就等于「这条撤销不存在」，却能顺带让整份文件看起来「有授权」。现在坏行
+    单独返回，调用方 fail-closed。
+    """
+    recs, bad = {}, []
+    ok_rev, rev_raw = git_ok(repo, "show", "%s:%s" % (head, REVOCATIONS_REL))
+    if not ok_rev:
+        return recs, bad
+    for line in rev_raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            bad.append(line[:60])
+            continue
+        if not isinstance(d, dict) or not str(d.get("tx_id") or ""):
+            bad.append(line[:60])
+            continue
+        recs[str(d["tx_id"])] = d
+    return recs, bad
+
+
+_MANIFEST_VOLATILE = ("head", "head_at_generation", "generated_at",
+                     "generated_by", "tool", "generated", "updated_at", "note",
+                     # `repo` 是环境元数据：head/branch/remote 都随安装与检出环境变化
+                     # （安装链会把 origin 指到新的安装路径）。它是 status 的**提示**判据，
+                     # 不是授权事实来源；复审 7th F-08（改写 repo.remote 让 status 不再报
+                     # 远端不一致）作为 accepted-design 残余记录，不纳入继承门。
+                     "repo",
+                     # `self` = check_guard.py 自身的摘要，属于保护内容的派生物：
+                     # 代码变更由内容授权判据负责，这里再比一次会把合法升级判成篡改。
+                     "self")
+
+
+_VALID_KINDS = ("file", "tree", "gdscript_protocol")
+
+
+def _manifest_shape_problems(repo, man, auth_ref=None):
+    """清单的结构不变量：条目字段齐全、路径存在且类型匹配、self 摘要对应检查器自身。
+
+    复审 8th M-02/L-01：seal 能封出 verify 校验不了的清单（缺 kind → verify KeyError；
+    kind=file 指向目录 → PermissionError），也能零授权删掉 self 让 rc=5 自检静默消失。
+    根因是判据只比「已有条目」的字段差，新增条目与整键删除都绕过。
+    """
+    out = []
+    if not isinstance(man, dict) or not isinstance(man.get("protected"), list):
+        return ["清单缺少 protected 数组"]
+    self_doc = man.get("self")
+    if not (isinstance(self_doc, dict) and str(self_doc.get("sha256") or "").strip()):
+        # 10th R10-05：verify 曾放行「无 self」的清单（等于关掉检查器自检），seal 却拒绝。
+        # 只有「历史清单本来就从未带 self」的旧夹具才允许无 self。
+        if _manifest_had_self(repo):
+            out.append("清单的 self 自摘要被删除（历史清单带过 self）")
+    if isinstance(self_doc, dict) and str(self_doc.get("sha256") or "").strip():
+        # 9th N-03a：self.sha256 是按「固定检查器路径」算的，self.path 却从不校验，
+        # 于是把 self.path 指向别的受保护文件就能封出 verify 自己判 rc=5 的根。
+        if str(self_doc.get("path") or "").strip() != CHECKER_REL:
+            out.append("清单 self.path=%r 不是检查器自身（应为 %s）"
+                       % (self_doc.get("path"), CHECKER_REL))
+        # self.sha256 与磁盘不一致**不**在这里判：那是「检查器自身被修改」的专用语义
+        # （verify rc=5），压进形状门会把它降级成 MANIFEST_MISMATCH（rc=2），
+        # 让 test_checker_modified 这类回归失去区分度（9th N-03a 修正的边界）。
+        if not os.path.exists(os.path.join(repo, "tools", "governance", "check_guard.py")):
+            out.append("无法读取检查器自身（tools/governance/check_guard.py）")
+    # 被治理记录逐条点名移除的路径允许不存在（与 SEAL_PROTECTED_MISSING 同口径）。
+    # 10th R10-01：形状门同样不能在 HEAD 上读 removed[] —— 那条记录本身不受保护，
+    # 往 governance-changes.jsonl 追加一行就能让任意路径「合法地不存在」。只在封印根上读。
+    try:
+        _okrm, _rawrm = git_ok(repo, "rev-parse", "HEAD")
+        _root = auth_ref
+        if _root is None:
+            _okt, _rawt = git_ok(repo, "show", "HEAD:%s" % TRUSTED_REL)
+            if _okt:
+                try:
+                    _root = str(json.loads(_rawt).get("trusted_governance_commit") or "").strip()
+                except ValueError:
+                    _root = ""
+        removed = set(_governance_removed(repo, _rawrm.strip(), _root or None)[1]) if _okrm else set()
+    except Exception:
+        removed = set()
+    # 12th R12-01/R12-03：exclude 是「跳过 volatile 文件」的固定声明，不是豁免开关。
+    # 只允许出现在 tools/governance 树上、只允许点名 guard_manifest.json / trusted.json；
+    # 其它任何写法一律非法。另需保护面下限：检查器自身必须在保护面里，否则「零保护」也能封。
+    # 12th R12-03：保护面下限 = 磁盘事实。凡是**磁盘上存在**的静态受保护文件/目录，
+    # 清单必须包含它；唯一合法的「消失」是文件被真正删除（并在 removed[] 里点名）。
+    # 这样 protected:[] 或「靠授权记录把活文件移出保护面」都封不出去。
+    _paths = {str((e or {}).get("path") or "").strip()
+              for e in man.get("protected") or [] if isinstance(e, dict)}
+    for _rel in (_static_surface(files_only=True) + _static_surface(files_only=False)
+                 + list(_FLOOR_EXTRA_FILES)):
+        if _rel == CHECKER_REL:
+            continue          # 检查器由 self.sha256 单独保护（rc=5 语义）
+        if os.path.exists(os.path.join(repo, _rel)) and _rel not in _paths:
+            out.append("保护面缺少磁盘上仍存在的静态受保护路径（拒绝裁剪式封印）：%s" % _rel)
+    for e in man.get("protected") or []:
+        if not isinstance(e, dict):
+            out.append("保护条目不是对象：%r" % (e,))
+            continue
+        rel = str(e.get("path") or "").strip()
+        kind = e.get("kind")
+        if not rel:
+            out.append("保护条目缺少 path")
+            continue
+        # 9th N-06：Windows 盘符路径（C:/...）能绕过裸「/」判据，os.path.join 之后
+        # 指向仓外真实文件，verify 会去哈希仓外内容而不是报形状错误。
+        _drive = bool(re.match(r"^[A-Za-z]:", rel))
+        if (_drive or rel.startswith("/") or rel.startswith("\\")
+                or ".." in rel.replace("\\", "/").split("/")):
+            out.append("保护条目路径非法（绝对路径或含 ..）：%s" % rel)
+            continue
+        if kind not in _VALID_KINDS:
+            out.append("保护条目 kind=%r 非法（必须是 %s）：%s"
+                       % (kind, "/".join(_VALID_KINDS), rel))
+            continue
+        _exc_raw = e.get("exclude")
+        if _exc_raw is not None and not isinstance(_exc_raw, list):
+            out.append("条目的 exclude 必须是数组：%s" % rel)
+        elif isinstance(_exc_raw, list) and _exc_raw:
+            _allowed = [MANIFEST_REL, TRUSTED_REL] if (kind == "tree" and rel == "tools/governance") else []
+            _vals = [str(x) for x in _exc_raw]
+            if len(set(_vals)) != len(_vals):
+                out.append("条目的 exclude 有重复项：%s" % rel)
+            elif not all(v for v in _vals):
+                out.append("条目的 exclude 含空字符串：%s" % rel)
+            elif any(v not in _allowed for v in _vals):
+                out.append("条目的 exclude 非法（只允许 tools/governance 树点名 %s）：%s %r"
+                           % (" / ".join(_allowed), rel, _exc_raw))
+        if rel in removed and not os.path.exists(os.path.join(repo, rel)):
+            continue
+        full = os.path.join(repo, rel)
+        if kind == "file" or kind == "gdscript_protocol":
+            if os.path.isdir(full):
+                out.append("保护条目标为 %s 但路径是目录：%s" % (kind, rel))
+            elif not os.path.exists(full):
+                out.append("保护条目点名的路径不存在：%s" % rel)
+        elif kind == "tree":
+            if "files" in e:
+                _files_n = e.get("files")
+                # bool 是 int 的子类；null 会被当成「没写」而关掉文件数漂移检查
+                if isinstance(_files_n, bool) or not isinstance(_files_n, int):
+                    out.append("tree 单元的 files 必须是整数（当前 %r）：%s" % (_files_n, rel))
+            if os.path.exists(full) and not os.path.isdir(full):
+                out.append("保护条目标为 tree 但路径是文件：%s" % rel)
+            elif not os.path.isdir(full):
+                out.append("保护条目点名的目录不存在：%s" % rel)
+    return out
+
+
+def _trusted_ever_sealed(repo):
+    """这个仓的历史上，trusted.json 是否曾经带过非空 sealed_at？
+
+    复审 9th N-01/N-07：只扫最近 15 个版本是错的（15 个填充提交就能把证据推出窗口），
+    而且清空 root/重指 root/删除 trusted 都能绕过「root 还在」的判据。
+    真正的不变量与具体根无关：**封印这件事一旦发生过，就不可能再变回未封印**。
+    用 git log -G 扫全部历史里出现过的 sealed_at 非空版本，成本是一次子进程。
+    """
+    ok, out = git_ok(repo, "log", "--format=%H", "-G",
+                     '"sealed_at"[[:space:]]*:[[:space:]]*"[0-9]', "--", TRUSTED_REL)
+    if not ok:
+        return False
+    return bool([x for x in out.split() if x.strip()])
+
+
+def _manifest_had_self(repo):
+    """清单历史上是否带过 self 自摘要（用于判定「删 self」是篡改还是老夹具）。"""
+    ok, out = git_ok(repo, "log", "--format=%H", "--max-count=20", "--", MANIFEST_REL)
+    if not ok:
+        return False
+    for sha in [x.strip() for x in out.split() if x.strip()]:
+        okj, raw = git_ok(repo, "show", "%s:%s" % (sha, MANIFEST_REL))
+        if not okj:
+            continue
+        try:
+            d = json.loads(raw) or {}
+        except ValueError:
+            continue
+        if isinstance(d.get("self"), dict) and str(d["self"].get("sha256") or "").strip():
+            return True
+    return False
+
+
+def _dup_units(man):
+    """清单里重复的 (path, kind) 单元（复审 7th F-07）。
+
+    重复同键条目会让 seal 全量遍历、verify 只认先到先得，形成「后插一条 exclude 掉
+    检查器的影子 tree 条目」这种遮蔽攻击面。清单本身不允许重复键。
+    """
+    seen, dup = set(), []
+    for e in (man.get("protected") or []):
+        if not isinstance(e, dict):
+            continue
+        k = (str(e.get("path") or ""), str(e.get("kind") or "file"))
+        if k in seen:
+            dup.append(k)
+        seen.add(k)
+    return dup
+
+
+def _missing_protected(repo, man):
+    """清单点名的受保护路径在当前工作区不存在（复审 7th F-09）。
+
+    seal 若允许封印「清单引用已删文件」态，产出的是 verify 自己判 rc=2 的封印态——
+    封印事实与自检结论互相矛盾，等于制造一个不可用的可信根。
+    """
+    out = []
+    for e in (man.get("protected") or []):
+        if not isinstance(e, dict):
+            continue
+        rel = norm_rel(str(e.get("path") or ""))
+        if not rel:
+            continue
+        _p = os.path.join(repo, rel)
+        if str(e.get("kind") or "file") in ("dir", "tree"):
+            if not os.path.isdir(_p):
+                out.append(rel)
+        elif not os.path.exists(_p):
+            out.append(rel)
+    return out
+
+
+def _entry_field_diff(old_doc, new_doc):
+    """两个清单里同 (path,kind) 条目的**非派生**字段差异（复审 7th F-07）。"""
+    def _m(doc):
+        out = {}
+        for e in ((doc or {}).get("protected") or []):
+            if isinstance(e, dict):
+                out[(str(e.get("path") or ""), str(e.get("kind") or "file"))] = e
+        return out
+    a, b = _m(old_doc), _m(new_doc)
+    out = []
+    for k in sorted(set(a) & set(b)):
+        for key in sorted(set(a[k]) | set(b[k])):
+            # 派生量按文件算；class/rule_version/protocol 已进 `_unit()` 走缩减判据，
+            # 这里不重复判（否则会盖掉更准确的 SEAL_PROTECTED_SHRINK 措辞）。
+            if key in ("sha256", "files", "class", "rule_version", "protocol"):
+                continue
+            if json.dumps(a[k].get(key), sort_keys=True, default=str) != \
+                    json.dumps(b[k].get(key), sort_keys=True, default=str):
+                out.append("%s[%s].%s" % (k[0], k[1], key))
+    return out
+
+
+def _manifest_regen_diff(repo, man):
+    """清单是否等于 `build_manifest` 的再生成结果（复审 7th F-07）。
+
+    清单是**派生文档**：baseline 由代码与策略生成。允许出现「与再生成结果不一致」的手改，
+    等于允许攻击者改写任何不进内容摘要的字段（条目 class/rule_version、gdscript 的
+    blocks/arms/suite_names/const_preloads、policy.allowed_untracked…）来关掉判据。
+    这里逐条比对（忽略 sha256/files 这类由文件派生的量，也忽略易变元数据）。
+    """
+    try:
+        regen = build_manifest(repo)
+    except Exception as exc:                      # 生成失败 → 不能证明一致，按不一致处理
+        return ["<regen failed: %s>" % exc]
+
+    def _unit_map(doc):
+        out = {}
+        for e in (doc.get("protected") or []):
+            if not isinstance(e, dict):
+                continue
+            out[(str(e.get("path") or ""), str(e.get("kind") or "file"))] = e
+        return out
+
+    diffs = []
+    a, b = _unit_map(man), _unit_map(regen)
+    for k in sorted(set(a) | set(b)):
+        ea, eb = a.get(k), b.get(k)
+        if ea is None or eb is None:
+            diffs.append("%s[%s]:条目缺失" % (k[0], k[1]))
+            continue
+        for key in sorted(set(ea) | set(eb)):
+            if key in ("sha256", "files"):
+                continue
+            if json.dumps(ea.get(key), sort_keys=True, default=str) != \
+                    json.dumps(eb.get(key), sort_keys=True, default=str):
+                diffs.append("%s[%s].%s" % (k[0], k[1], key))
+    sa, sb = _manifest_semantic(man), _manifest_semantic(regen)
+    for key in sorted(set(sa) | set(sb)):
+        if json.dumps(sa.get(key), sort_keys=True, default=str) != \
+                json.dumps(sb.get(key), sort_keys=True, default=str):
+            diffs.append("顶层." + key)
+    return diffs
+
+
+def _manifest_semantic(doc):
+    """清单的语义投影：去掉每次生成必然变动的元数据，保留所有判据相关字段。
+
+    F-01（复审 6th）：`controlled` / `policy` / 条目 `class`、`rule_version` 这类字段
+    不进内容摘要，改动它们能静默改变路径守卫作用域，因此必须与 `protected` 同等对待。
+    """
+    out = {}
+    if not isinstance(doc, dict):
+        return out
+    for k, v in doc.items():
+        # `protected` 的变化由单元集合 + 内容授权判据负责：新增受保护条目是正常动作，
+        # 不该反过来要求「清单内容授权」（否则正常开发会被判非法）。条目内部的所有
+        # 非派生字段已并入 `_unit()` 单元键，走同一套缩减/点名判据。
+        if k in _MANIFEST_VOLATILE or k == "protected":
+            continue
+        out[str(k)] = v
+    return json.loads(json.dumps(out, ensure_ascii=False, sort_keys=True, default=str))
+
+
+def _reseal_authorized(repo, head, reseal_of):
+    """S2（复审 4th）：重锚可信根必须有显式 Owner 授权记录。
+
+    `baseline-log.jsonl` 是仓内可写文件，任何人都能伪造一行 {head, manifest_sha256}
+    让「根被清空」看起来像 baseline 写的。因此本函数要求治理变更记录里另有**点名**
+    本次重封印的一条：`reseal_from`（= 历史最近封印根）+ `manifest_sha256`（= 当前清单
+    摘要）+ `authorized_by` + `reason`。仓内证据无法证明「谁」，但这条记录让重锚成为
+    可审计动作：audit 会把它作为一条事实输出，Owner 可据根 SHA 做仓外核对。
+    """
+    if not reseal_of:
+        return False
+    ok, raw = git_ok(repo, "show", "%s:%s" % (head, GOVERNANCE_CHANGES_REL))
+    if not ok:
+        return False
+    try:
+        tdoc = load_json(os.path.join(repo, TRUSTED_REL)) or {}
+    except Exception:
+        return False
+    want = str(tdoc.get("manifest_sha256") or "")
+    if not want:
+        return False
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            return False
+        if not isinstance(d, dict):
+            return False
+        rf = str(d.get("reseal_from") or "").strip()
+        if not rf:
+            continue
+        if not str(d.get("authorized_by") or "").strip() or not str(d.get("reason") or "").strip():
+            return False
+        # F-04（复审 6th）：前缀匹配让 "37fc"/"37fc…deadbeef" 与精确根无法区分——只认精确值。
+        # 记录里必须写完整 40 位 SHA（`git rev-parse` 的原样输出）。
+        if rf != str(reseal_of).strip() or len(rf) < 40:
+            continue
+        if str(d.get("manifest_sha256") or "") != want:
+            continue
+        return True
+    return False
+
+
+def _baseline_record_ok(repo, head, reseal_of):
+    """G2：确认「重封印态」是 baseline 写出来的，而不是手改 trusted.json。
+
+    要求 baseline-log 里存在一条记录：manifest_sha256 与当前 trusted/manifest 一致，
+    且其 head 是 HEAD 的祖先（baseline 先于 seal，中间通常还会有一个提交）。
+    """
+    if not reseal_of:
+        return False
+    try:
+        tdoc = load_json(os.path.join(repo, TRUSTED_REL)) or {}
+    except Exception:
+        return False
+    want = str(tdoc.get("manifest_sha256") or "")
+    if not want:
+        return False
+    path = os.path.join(repo, BASELINE_LOG)
+    if not os.path.exists(path):
+        return False
+    hd = git_ok(repo, "rev-parse", head)[1].strip()
+    with io.open(path, encoding="utf-8", errors="replace") as _fh:
+        _lines = _fh.read().splitlines()
+    for line in _lines:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(d, dict):
+            continue
+        if str(d.get("manifest_sha256") or "") != want:
+            continue
+        rec_head = str(d.get("head_at_generation") or d.get("head") or "")
+        if not rec_head:
+            continue
+        if rec_head == hd or git_ok(repo, "merge-base", "--is-ancestor", rec_head, hd)[0]:
+            return True
+    return False
+
+
+CODE_SUFFIXES = (".py", ".sh", ".ps1", ".bat")
+
+
+# 治理域里带**专属单调性判据**的数据/证据文件：不参与「按内容重锚」比较，
+# 否则撤销白名单条目（合法通道）会被误判成受保护代码被改。
+_GOV_DATA_SKIP = (
+    "tools/governance/guard_manifest.json",
+    "tools/governance/trusted.json",
+    "tools/governance/legacy-revisions.json",
+    "tools/governance/revocations.jsonl",
+    "tools/governance/governance-changes.jsonl",
+    "tools/governance/authorization-index.json",
+)
+
+
+def _code_digests_at(repo, sha, manifest_doc):
+    """列出某提交下、旧清单认定为受保护范围内的**代码文件**及其 sha256。
+
+    目录条目（如 tools/governance）按文件展开；只关心可执行/可加载的源码后缀。
+    数据文件（legacy-revisions.json、revocations.jsonl）另有单调性判据，不在此列。
+    """
+    out = {}
+    for e in (manifest_doc.get("protected") or []):
+        if not isinstance(e, dict):
+            continue
+        rel = norm_rel(str(e.get("path") or ""))
+        if not rel:
+            continue
+        _kind = str(e.get("kind") or "file")
+        _excl = [norm_rel(str(x)) for x in (e.get("exclude") or []) if isinstance(x, str)]
+        if _kind in ("dir", "tree"):
+            ok_ls, ls = git_ok(repo, "ls-tree", "-r", "--name-only", sha, "--", rel)
+            if not ok_ls:
+                continue
+            paths = [norm_rel(p.strip()) for p in ls.splitlines() if p.strip()]
+        else:
+            # G1（复审 v9）：受保护条目**不按后缀过滤**。文档（.md）、CI 工作流（.yml）、
+            # GDScript 测试载体（gdscript_protocol）同样是保护面，之前只认 .py/.sh，
+            # 使「改受保护文档→baseline→seal」成为一条洗白通道。
+            paths = [rel]
+        for p in paths:
+            if any(p == x or p.startswith(x.rstrip("/") + "/") for x in _excl):
+                continue
+            if p in _GOV_DATA_SKIP or p.startswith("docs/evidence/"):
+                continue
+            ok_b, blob = git_ok(repo, "show", "%s:%s" % (sha, p))
+            if ok_b:
+                out[p] = sha256_bytes(blob.encode("utf-8"))
+    return out
+
+
+def _governance_change_auth(repo, head, ref=None):
+    """读「治理文件变更授权」：新封印改动了受保护文件时必须逐条覆盖。
+
+    格式（JSONL，一条一个变更批）：
+        {"authorized_by": "...", "reason": "...",
+         "files": [{"path": "tools/governance/check_guard.py", "sha256": "<64hex>"}, ...]}
+    授权是**按内容**的：只认 `files[].sha256` 与将要封印的字节一致的那一条。
+    只写 paths 不给摘要视为无效（否则一条授权就永久放行该路径的所有后续改动）。
+    注意口径差异：普通文件按 **HEAD blob 的原始字节**（`git show <sha>:<path>`）比对，
+    清单自身（`guard_manifest.json`）的摘要也按 blob 原始字节计算，**不是**
+    `json.dumps(..., indent=2, sort_keys=True)` 的规范化摘要——写授权记录时取
+    `sha256(git cat-file -p HEAD:tools/governance/guard_manifest.json)`。
+    返回 (ok, {path: sha256})；文件缺失/坏行/缺摘要 → (False, {})，即未授权。
+    """
+    # ref 指定「在哪个提交读授权」：封印态必须读封印根，不能读 HEAD ——
+    # 否则任何人往工作区/后续提交追加一行授权，verify 就把它当真（复审 10th R10-01）。
+    _at = (ref or head)
+    ok, raw = git_ok(repo, "show", "%s:%s" % (_at, GOVERNANCE_CHANGES_REL))
+    if not ok:
+        return False, {}
+    auth, ok_any = {}, False
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            return False, {}
+        if not isinstance(d, dict):
+            return False, {}
+        if not str(d.get("authorized_by") or "").strip() or not str(d.get("reason") or "").strip():
+            return False, {}
+        files = d.get("files")
+        if not isinstance(files, list):
+            return False, {}
+        for f in files:
+            if not isinstance(f, dict):
+                return False, {}
+            p, h = norm_rel(str(f.get("path") or "")), str(f.get("sha256") or "").strip().lower()
+            if not p or len(h) != 64:
+                return False, {}
+            auth[p] = h
+            ok_any = True
+    return ok_any, auth
+
+
+def _governance_removed(repo, head, ref=None):
+    """P1（复审 4th G-a）：治理授权记录里显式声明「移除哪些保护单元」。
+
+    收缩保护面是治理行为，必须**逐条点名**被移除的路径；只有 manifests 的内容授权
+    而没有 removed[] 视为未授权（否则一份清单授权就能永久让某文件脱离保护面）。
+    返回 (ok, set(paths))；坏行/缺字段 → (False, set())。
+    """
+    _at = (ref or head)
+    ok, raw = git_ok(repo, "show", "%s:%s" % (_at, GOVERNANCE_CHANGES_REL))
+    if not ok:
+        return False, set()
+    removed, ok_any = set(), False
+    for line in raw.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            d = json.loads(line)
+        except ValueError:
+            return False, set()
+        if not isinstance(d, dict):
+            return False, set()
+        if not str(d.get("authorized_by") or "").strip() or not str(d.get("reason") or "").strip():
+            return False, set()
+        files = d.get("files")
+        if not isinstance(files, list):
+            return False, set()
+        rem = d.get("removed")
+        if rem is not None:
+            if not isinstance(rem, list):
+                return False, set()
+            for r in rem:
+                if not isinstance(r, str) or not r.strip():
+                    return False, set()
+                removed.add(norm_rel(r))
+                ok_any = True
+    return ok_any, removed
+
+
+def _authorized_drops(repo, head, drops):
+    """返回 (未授权集合, 已授权集合)。撤销必须有独立记录，否则不算授权。
+
+    坏行（无法解析 / 缺 tx_id）一律把整批撤销视为未授权（fail-closed）。
+    """
+    recs, bad_lines = _revocation_records(repo, head)
+    if bad_lines:
+        return list(drops), []
+    bad = [t for t in drops
+           if t not in recs
+           or not str(recs[t].get("authorized_by") or "").strip()
+           or not str(recs[t].get("reason") or "").strip()]
+    return bad, [t for t in drops if t not in bad]
+
+
+def _rev_map_of(raw):
+    """把 accept-history / whitelist 的 JSON 文本解析成 {tx_id: (feature, evidence, sha)}。"""
+    try:
+        doc = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    revs = doc.get("revisions") if isinstance(doc, dict) else None
+    if not isinstance(revs, list):
+        return None
+    out = {}
+    for r in revs:
+        if not isinstance(r, dict):
+            continue
+        tx = str(r.get("tx_id") or "")
+        if tx:
+            out[tx] = (str(r.get("feature") or ""), str(r.get("evidence") or ""),
+                       str(r.get("evidence_sha256") or ""))
+    return out
+
+
+def _index_flag_problems(repo, man):
+    """受保护路径被标记为 assume-unchanged / skip-worktree → 拒绝封印（复审 v11 AU）。
+
+    `git status` 会忽略这两类标记下工作区的真实改动，seal 的「工作区不干净」检查因此
+    形同虚设：文件已被改，seal 仍返回 0。这里直接读 index flag（`git ls-files -v`：
+    小写字母 = assume-unchanged，`S` = skip-worktree），命中受保护面即 fail-closed。
+    """
+    ok, txt = git_ok(repo, "ls-files", "-v")
+    if not ok:
+        return ["<无法读取 index>"]
+    units = []
+    for e in (man.get("protected") or []):
+        if not isinstance(e, dict):
+            continue
+        rel = norm_rel(str(e.get("path") or ""))
+        if rel:
+            units.append((rel, str(e.get("kind") or "file")))
+    out = []
+    for line in txt.splitlines():
+        flag, _, p = line[:1], line[1:2], norm_rel(line[2:].strip())
+        if not p or not (flag == "S" or flag.islower()):
+            continue
+        if p in _GOV_DATA_SKIP or p.startswith("docs/evidence/"):
+            continue
+        for rel, kind in units:
+            if p == rel or (kind in ("dir", "tree") and p.startswith(rel.rstrip("/") + "/")):
+                out.append("%s(%s)" % (p, "skip-worktree" if flag == "S" else "assume-unchanged"))
+                break
+    return out
 
 
 def cmd_seal(repo, args, report):
@@ -794,20 +2057,72 @@ def cmd_seal(repo, args, report):
         report["verdict"] = "fail"
         report["reasons"].append("缺少清单或封印文件，先跑 baseline")
         return 4
+    # 复审 8th L-01 / 9th N-08：删 self 必须被拒，但**不能靠改写工作区**来「自愈」
+    # （上一版在硬检查之前 dump 清单，留下脏工作区 + rc=2 契约外返回）。
+    # 判据取清单历史：历史上带过 self 而现在没有 ⇒ 证据被删，rc=9 拒绝封印；
+    # 老夹具手写清单从没有 self ⇒ 放行（沿用旧行为，不产生假红）。
+    if isinstance(man, dict) and not (isinstance(man.get("self"), dict)
+                                      and str(man["self"].get("sha256") or "").strip()):
+        if _manifest_had_self(repo):
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印继承失败：清单的 self 自摘要被删除（历史清单带过 self，"
+                "删除它等于让 verify 自检静默消失，SEAL_MANIFEST_UNAUTHORIZED）")
+            return 9
     if sha256_bytes(json.dumps(man, ensure_ascii=False, indent=2, sort_keys=True).encode("utf-8")) != \
             trusted.get("manifest_sha256"):
         report["verdict"] = "fail"
         report["reasons"].append("清单与封印摘要不一致，先重新 baseline")
         return 2
+    # F-07（复审 7th）：重复 (path,kind) 条目 = 遮蔽通道，清单本身不允许
+    _dup = _dup_units(man)
+    if _dup:
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印失败：清单里存在重复的保护单元 %s（MANIFEST_DUPLICATE_ENTRY）"
+            % ", ".join("%s[%s]" % (a, b) for a, b in _dup[:5]))
+        return 9
     rc, out, _ = run(["git", "status", "--porcelain"], repo)
     dirty = [l for l in out.splitlines() if l.strip()]
     man_rel, trusted_rel = MANIFEST_REL.replace("\\", "/"), TRUSTED_REL.replace("\\", "/")
-    unexpected = [l for l in dirty if man_rel not in l and trusted_rel not in l]
+    # 20th（第二审查者 V-09）：`policy.allowed_untracked`（如 `**/*.uid`，Godot import 产物）
+    # 在 verify/scope 里被当合法未跟踪文件，在 seal 里却被算脏 → 「先跑门禁再封印」必然 rc=6。
+    # 同一条声明不能在两条命令里给出两种结论：`??` 且命中 allowed_untracked 的条目豁免并留痕。
+    _allow_untracked = (man.get("policy") or {}).get("allowed_untracked") or [] \
+        if isinstance(man, dict) else []
+    unexpected, _exempt = [], []
+    for line in dirty:
+        if man_rel in line or trusted_rel in line:
+            continue
+        body = line[2:].strip().strip('"') if len(line) > 2 else ""
+        if line.startswith("??") and body and any_glob(body, _allow_untracked):
+            _exempt.append(body)
+            continue
+        unexpected.append(line)
+    if _exempt:
+        report["exempt_untracked"] = sorted(set(_exempt))
     if unexpected:
         report["verdict"] = "fail"
         report["reasons"].append("工作区不干净，先提交再封印：%s" % "; ".join(unexpected[:5]))
         return 6
     head = git(repo, "rev-parse", "HEAD").strip()
+    # index flag 会让 `git status` 看不见工作区的真实改动（复审 v11 AU-ASSUME-UNCHANGED）
+    _flag_bad = _index_flag_problems(repo, man)
+    if _flag_bad:
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印继承失败：受保护路径带 assume-unchanged/skip-worktree 标记，"
+            "工作区改动被 Git 隐藏，无法证明内容未被篡改（SEAL_INDEX_FLAG）：%s"
+            % ", ".join(_flag_bad[:5]))
+        return 9
+    # D2：浅克隆里看不到完整历史，无法证明「没有旧可信事实」，也就无法区分
+    # 「真正的首次初始化」和「伪造的首次初始化」——直接禁止 seal（fail-closed）。
+    if _is_shallow(repo):
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印继承失败：仓库是浅克隆（--depth），历史不完整，禁止 seal；"
+            "请先 fetch 完整历史（SEAL_SHALLOW_HISTORY）")
+        return 9
     ok, committed = git_ok(repo, "show", "%s:%s" % (head, MANIFEST_REL))
     if not ok:
         report["verdict"] = "fail"
@@ -821,10 +2136,549 @@ def cmd_seal(repo, args, report):
         report["verdict"] = "fail"
         report["reasons"].append("HEAD 中的清单与工作区不一致，先提交再封印")
         return 2
+    # ------------------------------------------------ G-021-B：封印继承（受控升级）
+    old_com = str((trusted or {}).get("trusted_governance_commit") or "").strip()
+    hist_com = _last_sealed_root(repo)
+    if hist_com and old_com and hist_com != old_com:
+        # 工作区的根与 Git 历史里最近的封印根不一致：说明有人把根倒推或改指别处。
+        # 以历史为唯一锚，不一致直接拒绝（S1：防止「改早 trusted 根 + 清空历史」洗白）。
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印继承失败：工作区封印根 %s 与 Git 历史里最近的封印根 %s 不一致（SEAL_ROOT_TAMPERED）"
+            % (old_com[:12], hist_com[:12]))
+        return 9
+    # D2：历史里存在可信根，而当前 trusted 的根被清空 —— 不是「首次初始化」，
+    # 而是把血统擦掉。首次初始化只能发生在**历史里从未出现过可信根**时。
+    # `baseline` 会把 root 置空并写 previous_root —— 这是被认可的「正在重封印」状态，
+    # 不能和「把血统整个擦掉」（root 与 previous_root 都空）混为一谈。
+    _prev_root, _reseal_of = "", ""
+    try:
+        _tdoc = load_json(trusted_path) or {}
+        _prev_root = str(_tdoc.get("previous_root") or "")
+        _reseal_of = str(_tdoc.get("reseal_of") or "")
+    except Exception:
+        _prev_root, _reseal_of = "", ""
+    if hist_com and not old_com and not _prev_root:
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印继承失败：Git 历史里存在可信根 %s，但当前 trusted 的根与 previous_root 都为空"
+            "（血统被擦除，SEAL_LINEAGE_BROKEN）" % hist_com[:12])
+        return 9
+    # G2（复审 v9）：历史里存在可信根、当前根为空，只有**走 baseline 状态机**才允许继续。
+    # 手改 trusted.json 把根清空（哪怕保留了 previous_root）会把封印重锚到攻击者提交：
+    # 必须同时满足 ① trusted.reseal_of 指向历史最近封印根 ② baseline-log 里有与该清单
+    # 摘要匹配、且 head 是 HEAD 祖先的记录 ③ 受保护内容相对旧根未变（下面的重锚检查）。
+    _reseal_need_auth = False
+    _reanchor_authorized = False
+    if hist_com and not old_com:
+        if _reseal_of != hist_com:
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印继承失败：可信根被清空但缺少 reseal_of=%s（只有 baseline 能进入重封印态，"
+                "SEAL_LINEAGE_BROKEN）" % hist_com[:12])
+            return 9
+        if not _baseline_record_ok(repo, head, _reseal_of):
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印继承失败：可信根被清空，但 %s 中没有与当前清单匹配的 baseline 记录"
+                "（SEAL_LINEAGE_BROKEN）" % BASELINE_LOG)
+            return 9
+        # P5/S2（复审 4th）：这条路径是「重封印」——可信根曾为空、由 baseline 状态机恢复。
+        # baseline-log 可被伪造，所以除记录外还必须有**点名本次重锚**的 Owner 授权记录；
+        # 该记录同时让 audit 能把重锚当事实输出，供 Owner 仓外核对根 SHA。
+        # 注意：baseline 每次都会清根并写 reseal_of，所以「重封印」本身是常规动作；
+        # 判据放在受保护内容比较之后——见下方 _reseal_need_auth。
+        _reseal_need_auth = not _reseal_authorized(repo, head, _reseal_of)
+        report["warnings"].append(
+            "本次为重封印：可信根曾清空，现按 reseal_of=%s 与 %s 恢复；"
+            "请核对 %s 最新记录的授权人/时刻/清单摘要" % (_reseal_of[:12], BASELINE_LOG, BASELINE_LOG))
+    if hist_com:
+        old_com = hist_com
+    # 18th R18-01（R2/R01 修复）：门禁下限只许升不许降。
+    # 关键：这一关**不能挂在 old_com 分支里**——旧可信根可能从未存在（首次封印）
+    # 或已被 baseline 清空，而下限基准来自「下限文件自身的祖先历史 ∪ 旧根 ∪ 快照」，
+    # 与 trusted.json 是否变过无关。挂在分支里会让首封窗口整体跳过比较（R01 复现）。
+    _gate_problems = _gate_floor_problems(repo, old_com, head)
+    if _gate_problems:
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印继承失败：门禁下限相对历史最高值（旧可信根 %s）被降低或裁剪"
+            "（SEAL_GATE_FLOOR_REGRESSION）：%s"
+            % ((old_com[:12] if old_com else "无"), "；".join(_gate_problems[:5])))
+        return 9
+    if old_com:
+        if not git_ok(repo, "cat-file", "-e", old_com + "^{commit}")[0]:
+            report["verdict"] = "fail"
+            report["reasons"].append("封印继承失败：旧可信根 %s 不可达（SEAL_LINEAGE_BROKEN）" % old_com[:12])
+            return 9
+        # G-021-B（F2）：封印不能「自签重锚」。受保护清单若相对旧可信根发生变化
+        # （哪怕只是给检查器加一行后门），必须由 docs/evidence/guard/governance-changes.jsonl
+        # 逐条授权；否则拒绝。否则攻击者只要 baseline + seal 就能把后门封成「合法」。
+        ok_om, om_raw = git_ok(repo, "show", "%s:%s" % (old_com, MANIFEST_REL))
+        if ok_om:
+            try:
+                _om = json.loads(om_raw)
+            except ValueError:
+                _om = None
+            if isinstance(_om, dict):
+                _old_p = _code_digests_at(repo, old_com, _om)
+                _new_p = _code_digests_at(repo, head, _om)
+                _changed_p = sorted(set(_old_p) ^ set(_new_p)) + \
+                    sorted(p for p in set(_old_p) & set(_new_p) if _old_p[p] != _new_p[p])
+                # F-02（复审 6th）：删除受保护文件时 `_auth_map.get(p)` 与 `_new_p.get(p)`
+                # 同为 None，会被当成「摘要一致 → 已授权」。删除必须单独走 removed[] 点名。
+                _deleted_p = sorted(p for p in _changed_p if p not in _new_p)
+                _content_p = [p for p in _changed_p if p in _new_p]
+                if _deleted_p:
+                    _del_ok, _del_removed = _governance_removed(repo, head)
+                    _del_bad = [p for p in _deleted_p if p not in _del_removed]
+                    if not _del_ok or _del_bad:
+                        report["verdict"] = "fail"
+                        report["reasons"].append(
+                            "封印继承失败：受保护文件被删除且未在治理变更记录里点名"
+                            "（SEAL_PROTECTED_DELETED，%s 需 removed[] 列出）：%s"
+                            % (GOVERNANCE_CHANGES_REL, ", ".join(_del_bad[:5])))
+                        return 9
+                if _content_p:
+                    _auth_ok, _auth_map = _governance_change_auth(repo, head)
+                    # 按内容授权：授权记录里的摘要必须与**这次要封印的字节**一致
+                    _bad_p = [p for p in _content_p if _auth_map.get(p) != _new_p.get(p)]
+                    if not _auth_ok or _bad_p:
+                        report["verdict"] = "fail"
+                        report["reasons"].append(
+                            "封印继承失败：受保护文件相对旧可信根 %s 发生变化且无独立治理变更授权"
+                            "（SEAL_PROTECTED_REANCHOR，需 %s 覆盖这些路径）：%s"
+                            % (old_com[:12], GOVERNANCE_CHANGES_REL,
+                               ", ".join((_bad_p or _content_p)[:5])))
+                        return 9
+                    _reanchor_authorized = True
+                # P1（复审 4th G-a）：保护面必须**单调**。上面的比较只按旧清单的条目做，
+                # 所以「先从清单里删掉某条目、再改该文件」可以两跳洗白：第一跳让条目消失，
+                # 第二跳旧清单已不认识这个文件。这里补上「单元集合不得悄悄缩小」的判据：
+                # 缩减必须由 governance-changes 显式授权（清单自身按内容 + removed[] 点名）。
+                _ok_nm, _nm_raw = git_ok(repo, "show", "%s:%s" % (head, MANIFEST_REL))
+                _nm = None
+                if _ok_nm:
+                    try:
+                        _nm = json.loads(_nm_raw)
+                    except ValueError:
+                        _nm = None
+                if isinstance(_nm, dict):
+                    # 单元键必须包含 exclude：seal 的内容摘要与 verify 的树摘要都按
+                    # exclude 过滤路径，只比 (path,kind) 时「给条目加一条 exclude」
+                    # 就等于把该文件移出保护面而集合差看不出来（复审 v11 N-S1-EXCLUDE）。
+                    def _unit(e):
+                        # 除 (path, kind, exclude) 外，条目内的其它语义字段（class /
+                        # rule_version…）也进单元键：改它们同样是在改保护语义（F-01）。
+                        # 单元键只承载「保护范围」语义（class/rule_version/protocol）。
+                        # 其余条目字段（gdscript 条目的 blocks/arms/suite_names…）不在这里比，
+                        # 改由「清单必须等于 build_manifest 的再生成结果」把关（复审 7th F-07）：
+                        # 手改这些字段会让清单与再生成结果不一致，直接被拒。
+                        _extra = tuple((k, json.dumps(e[k], ensure_ascii=False,
+                                                     sort_keys=True, default=str))
+                                       for k in ("class", "rule_version", "protocol")
+                                       if k in e)
+                        return (norm_rel(str(e.get("path") or "")),
+                                str(e.get("kind") or "file"),
+                                tuple(sorted(norm_rel(str(x))
+                                             for x in (e.get("exclude") or [])
+                                             if isinstance(x, str))),
+                                _extra)
+                    _units_old = {_unit(e) for e in (_om.get("protected") or [])
+                                  if isinstance(e, dict)}
+                    _units_new = {_unit(e) for e in (_nm.get("protected") or [])
+                                  if isinstance(e, dict)}
+                    _shrunk = sorted(_units_old - _units_new)
+                    if _shrunk:
+                        _shr_ok, _shr_map = _governance_change_auth(repo, head)
+                        _rem_ok, _removed = _governance_removed(repo, head)
+                        # 授权记录里的清单摘要可能是「原始字节」也可能是「规范化 JSON」的
+                        # sha256（两者仅格式不同、语义同一）。两种都认，避免 Owner 用
+                        # canonical 写法写授权时被误判为未授权。
+                        _man_shas = _manifest_sha_aliases(_nm_raw)
+                        _unnamed = [u[0] for u in _shrunk if u[0] not in _removed]
+                        if not (_shr_ok and _shr_map.get(MANIFEST_REL) in _man_shas
+                                and _rem_ok and not _unnamed):
+                            report["verdict"] = "fail"
+                            report["reasons"].append(
+                                "封印继承失败：新清单相对旧可信根 %s 缩减了保护面且无显式授权"
+                                "（SEAL_PROTECTED_SHRINK）：%s%s"
+                                % (old_com[:12],
+                                   ", ".join(("%s[%s]" % (u[0], u[1]))
+                                             + ("+exclude" if u[2] else "")
+                                             + ("+fields" if u[3] else "")
+                                             for u in _shrunk[:5]),
+                                   ("；未点名：" + ", ".join(_unnamed[:5])) if _unnamed else ""))
+                            return 9
+                    # F-01（复审 6th）：上面的判据只看 protected 单元。清单里还有一批
+                    # 不参与内容摘要的**语义字段**（`controlled` = 路径守卫作用域、
+                    # `policy.allowed_untracked`、条目 `class`/`rule_version`…），改它们
+                    # 能把守卫静默关掉而保护面无变化。这里对「除易变元数据外的整份清单」
+                    # 做语义比较：有任何差异都必须有清单自身的内容授权。
+                    _sem_a = _manifest_semantic(_om)
+                    _sem_b = _manifest_semantic(_nm)
+                    # F-07（复审 7th）：条目内不进 `_unit()` 也不进语义摘要的字段
+                    # （gdscript 条目的 blocks/arms/suite_names/const_preloads…）同样可被
+                    # 清空而不留痕迹。判据：这些字段必须等于 build_manifest 的再生成结果，
+                    # 或者整份清单有内容授权。
+                    _field_diff = _entry_field_diff(_om, _nm)
+                    if _field_diff and _manifest_regen_diff(repo, _nm):
+                        _fok, _fmap = _governance_change_auth(repo, head)
+                        _fsha = hashlib.sha256(_nm_raw.encode("utf-8")).hexdigest()
+                        if not (_fok and _fmap.get(MANIFEST_REL) == _fsha):
+                            report["verdict"] = "fail"
+                            report["reasons"].append(
+                                "封印继承失败：受保护条目字段相对旧可信根 %s 被改写，且与"
+                                "再生成结果不一致、无清单内容授权（SEAL_MANIFEST_UNAUTHORIZED）：%s"
+                                % (old_com[:12], ", ".join(_field_diff[:6])))
+                            return 9
+                    if _sem_a != _sem_b:
+                        _sem_ok, _sem_map = _governance_change_auth(repo, head)
+                        _sem_sha = hashlib.sha256(_nm_raw.encode("utf-8")).hexdigest()
+                        if not (_sem_ok and _sem_map.get(MANIFEST_REL) == _sem_sha):
+                            _keys = sorted(k for k in set(_sem_a) | set(_sem_b)
+                                           if _sem_a.get(k) != _sem_b.get(k))
+                            report["verdict"] = "fail"
+                            report["reasons"].append(
+                                "封印继承失败：受保护清单的语义字段相对旧可信根 %s 发生变化"
+
+                                "且无清单内容授权（SEAL_MANIFEST_UNAUTHORIZED）：%s"
+                                % (old_com[:12], ", ".join(_keys[:6])))
+                            return 9
+        # D1（复审 V3）：可信根只能**前进**。把根指回更早的提交同样必须拒绝——
+        # 否则「把根退到一个还很干净的旧提交」就能让新封印只继承旧历史，
+        # 悄悄丢掉后来那次封印的全部约束（等价于历史回滚）。
+        _abandoned = [r for r in _all_sealed_roots(repo)
+                      if r != old_com and git_ok(repo, "merge-base", "--is-ancestor",
+                                                 old_com, r)[0]]
+        if _abandoned:
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印继承失败：可信根被退回到更早的提交 %s，而历史里存在更靠后的可信根 %s"
+                "（SEAL_ROOT_ROLLBACK）；封印只能向前推进，不能回退血统"
+                % (old_com[:12], ", ".join(x[:12] for x in _abandoned[:3])))
+            return 9
+        if not git_ok(repo, "merge-base", "--is-ancestor", old_com, head)[0]:
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印继承失败：HEAD 不是旧可信根的后代，封印不能另起血统（SEAL_LINEAGE_BROKEN）")
+            return 9
+        ok_new, new_raw = git_ok(repo, "show", "%s:%s" % (head, HISTORY_REL))
+        ok_old, old_raw = git_ok(repo, "show", "%s:%s" % (old_com, HISTORY_REL))
+        # 只有「旧根本来有历史」时才要求新根保留它：旧根没有历史的治理仓（例如纯 guard fixture）
+        # 保持原有行为，不因 G-021 新增依赖而无法封印。
+        if ok_old and not ok_new:
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印继承失败：旧可信根存在验收历史，新封印却把它整份删除（HISTORY_FILE_VANISHED）")
+            return 9
+
+        def _rev_map(raw):
+            try:
+                doc = json.loads(raw)
+            except (ValueError, TypeError):
+                return None
+            revs = doc.get("revisions") if isinstance(doc, dict) else None
+            if not isinstance(revs, list):
+                return None
+            out = {}
+            for r in revs:
+                if not isinstance(r, dict):
+                    continue
+                tx = str(r.get("tx_id") or "")
+                if tx:
+                    out[tx] = (str(r.get("feature") or ""), str(r.get("evidence") or ""),
+                               str(r.get("evidence_sha256") or ""))
+            return out
+
+        drops = []
+        new_map = _rev_map(new_raw) if ok_new else None
+        old_map = _rev_map(old_raw) if ok_old else None
+        if ok_new and new_map is None:
+            report["verdict"] = "fail"
+            report["reasons"].append("HEAD 的验收历史不是合法 JSON，拒绝封印")
+            return 4
+        if old_map is not None and new_map is not None:
+            # 注意：new_map 可能是空 dict（历史被删到 0 条），空 dict 是 falsy，
+            # 用真值判断会直接跳过删减检测 —— 必须显式比 None。
+            drops = sorted(t for t in old_map if t not in new_map)
+            asked = set(args.drop or [])
+            if drops and not set(drops) <= asked:
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "封印继承失败：新封印删除了旧 revision（SEAL_REVISION_DROP）：%s"
+                    % ", ".join(drops[:5]))
+                return 9
+            if drops:
+                recs, bad_lines = _revocation_records(repo, head)
+                if bad_lines:
+                    report["verdict"] = "fail"
+                    report["reasons"].append(
+                        "封印继承失败：撤销授权文件 %s 含无法解析或缺少 tx_id 的行（SEAL_REVOCATIONS_INVALID）：%s"
+                        % (REVOCATIONS_REL, " | ".join(bad_lines[:3])))
+                    return 9
+                bad = [t for t in drops
+                       if t not in recs
+                       or not str(recs[t].get("authorized_by") or "").strip()
+                       or not str(recs[t].get("reason") or "").strip()]
+                if bad:
+                    report["verdict"] = "fail"
+                    report["reasons"].append(
+                        "封印继承失败：历史事实被撤销且无独立撤销授权（SEAL_REVISION_DROP，需 %s 里有授权的 tx_id）：%s"
+                        % (REVOCATIONS_REL, ", ".join(bad[:5])))
+                    return 9
+            changed = [t for t in old_map if t in new_map and old_map[t] != new_map[t]]
+            if changed:
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "封印继承失败：既有 revision 的 feature/证据路径/摘要被改写（SEAL_DIGEST_REWRITE）：%s"
+                    % ", ".join(changed[:5]))
+                return 9
+        # 白名单是封印快照，不允许随证据一起同步改写
+        gone_wl = []
+        ok_ow, ow_raw = git_ok(repo, "show", "%s:%s" % (old_com, WHITELIST_REL))
+        ok_nw, nw_raw = git_ok(repo, "show", "%s:%s" % (head, WHITELIST_REL))
+        if ok_ow and ok_nw:
+            def _wl_map(raw):
+                try:
+                    doc = json.loads(raw)
+                except ValueError:
+                    return None
+                revs = doc.get("revisions") if isinstance(doc, dict) else None
+                if not isinstance(revs, list):
+                    return None
+                return {str(r.get("tx_id") or ""): str(r.get("evidence_sha256") or "")
+                        for r in revs if isinstance(r, dict) and str(r.get("tx_id") or "")}
+            ow, nw = _wl_map(ow_raw), _wl_map(nw_raw)
+            if ow is not None and nw is not None and ow != nw:
+                gone_wl = sorted(set(ow) - set(nw))
+                bad_wl, _ok_wl = _authorized_drops(repo, head, gone_wl)
+                # F3：撤销走的是同一条授权通道——revocations.jsonl 里逐条授权后，
+                # 白名单条目与 revision 一起撤掉是**合法**的，不能一律打回。
+                if gone_wl and bad_wl:
+                    report["verdict"] = "fail"
+                    report["reasons"].append(
+                        "封印继承失败：历史白名单条目被删除且无独立撤销授权（SEAL_WHITELIST_DROP）：%s"
+                        % ", ".join(bad_wl[:5]))
+                    return 9
+                rewrote_wl = sorted(t for t in set(ow) & set(nw) if ow[t] != nw[t])
+                if rewrote_wl:
+                    report["verdict"] = "fail"
+                    report["reasons"].append(
+                        "封印继承失败：白名单摘要被同步改写（SEAL_DIGEST_REWRITE）；历史白名单是封印快照，"
+                        "不能随证据更新：%s" % ", ".join(rewrote_wl[:5]))
+                    return 9
+                # 新增条目是正常增长（新 Feature 被验收），不拦。
+            _asked = set(args.drop or [])
+            if _asked:
+                _dropped = set(drops or [])
+                _wl_gone = set(gone_wl or [])
+                _unused = sorted(_asked - _dropped - _wl_gone)
+                if _unused:
+                    report["verdict"] = "fail"
+                    report["reasons"].append(
+                        "封印继承失败：--drop 声明撤销的 tx 并没有真的被移除（SEAL_DROP_NOOP）：%s"
+                        % ", ".join(_unused[:5]))
+                    return 9
+
+    # S2（复审 4th）：根曾被清空的重封印，必须至少满足其一：
+    # ① governance-changes 里有一条点名本次重锚的 Owner 记录（reseal_from + 清单摘要）；
+    # ② 相对旧根存在**已按内容授权**的受保护内容变更（这次 baseline 由一次治理变更驱动）。
+    # 两者都没有时，攻击者只要伪造 baseline-log 一行就能凭空重锚（复审 S2 攻击）。
+    # 判定「这次 baseline 有没有真实内容变化」：只有 trusted/清单/baseline 日志
+    # 这类重锚自身噪音不算；受保护变更必须已授权，治理数据（验收历史/撤销记录/
+    # 治理变更记录）的变化本身就是治理动作。三者都没有 = 空转重锚，必须点名授权。
+    # F-03（复审 6th）：这里原来还有一条「治理数据有变化即视为真实变更」的通道，
+    # 但任何一条可以自签的治理记录（甚至只改 accept-history 的空白）都能满足它，
+    # 等于给重锚留了后门。现在只认两件事：
+    #   ① 本次基线由**已按内容授权**的受保护内容变更驱动（_reanchor_authorized）；
+    #   ② 或者治理记录里有**点名本次重封印**的 Owner 授权（_reseal_authorized）。
+    # 也就是说：凡「可信根被清空后重新封印」都必须有可审计的 Owner 记录。
+    # F-11（复审 7th）：原来「accept-history / revocations 有语义变化」也算真实变更，
+    # 但这两份文件本身就是攻击者可写的——追加一条伪造修订/撤销行即 seal rc=0，
+    # 不需要任何 Owner 记录。重封印只认两种证据：① 受保护内容已按内容授权；
+    # ② 点名本次重封（reseal_from + manifest_sha256）的 Owner 记录。
+    if _reseal_need_auth and not _reanchor_authorized:
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印继承失败：重封印既无 Owner 授权记录、也没有已授权的受保护内容变更"
+            "（%s 需一条含 reseal_from=%s、manifest_sha256=<当前清单摘要>、authorized_by、"
+            "reason 的记录，或一份按内容授权的受保护变更）（SEAL_RESEAL_UNAUTHORIZED）"
+            % (GOVERNANCE_CHANGES_REL, (_reseal_of or "")[:12]))
+        return 9
+
+    # ------------------------- G-021-B（S1-1 修复）：与锚点无关的全局单调性
+    # 无论 trusted.json 的根被指到哪个提交，「Git 历史里曾经出现过的 revision /
+    # 白名单条目」都不得凭空消失；摘要一旦写下就不许改写。这样即便攻击者把锚点倒推
+    # 到一个没有历史文件的早期提交，清空历史仍会被历史并集拦下。
+    ok_h, head_raw = git_ok(repo, "show", "%s:%s" % (head, HISTORY_REL))
+    cur_map = _rev_map_of(head_raw) if ok_h else {}
+    if cur_map is None:
+        report["verdict"] = "fail"
+        report["reasons"].append("HEAD 的验收历史不是合法 JSON，拒绝封印")
+        return 4
+    ever_ok, ever_map, ever_var = _rev_union(repo, HISTORY_REL)
+    if ever_ok:
+        # F1（第三方复审 S1）：只比「并集 vs 当前」漏掉「并集里自己就被改过」。
+        # 同一个 tx_id 在历史任何一版里出现过两种不同的 (feature, evidence, digest)，
+        # 就是历史事实被改写——与锚点指哪、当前值是什么无关。
+        rewritten_ever = sorted(t for t, vs in ever_var.items() if len(vs) > 1)
+        if rewritten_ever:
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印继承失败：同一个 tx_id 在历史里被写出过多种取值（历史摘要被改写，"
+                "SEAL_DIGEST_REWRITE）：%s" % ", ".join(rewritten_ever[:5]))
+            return 9
+        missing = sorted(set(ever_map) - set(cur_map))
+        if missing:
+            bad, good = _authorized_drops(repo, head, missing)
+            if bad:
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "封印继承失败：Git 历史里存在过的 revision 在新封印中消失，且无独立撤销授权（SEAL_REVISION_DROP）：%s"
+                    % ", ".join(bad[:5]))
+                return 9
+        rewrote = [t for t in ever_map
+                   if t in cur_map and ever_map[t][2] and cur_map[t][2]
+                   and ever_map[t][2] != cur_map[t][2]]
+        if rewrote:
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印继承失败：历史上写下的证据摘要被改写（SEAL_DIGEST_REWRITE）：%s"
+                % ", ".join(sorted(rewrote)[:5]))
+            return 9
+    ok_nw2, nw2_raw = git_ok(repo, "show", "%s:%s" % (head, WHITELIST_REL))
+    cur_wl = _rev_map_of(nw2_raw) if ok_nw2 else {}
+    if cur_wl is not None:
+        ever_wl_ok, ever_wl, ever_wl_var = _rev_union(repo, WHITELIST_REL)
+        if ever_wl_ok:
+            gone = sorted(set(ever_wl) - set(cur_wl))
+            if gone:
+                bad, good = _authorized_drops(repo, head, gone)
+                if bad:
+                    report["verdict"] = "fail"
+                    report["reasons"].append(
+                        "封印继承失败：历史白名单条目被删除且无独立撤销授权（SEAL_WHITELIST_DROP）：%s"
+                        % ", ".join(bad[:5]))
+                    return 9
+            wl_rewritten_ever = sorted(t for t, vs in ever_wl_var.items() if len(vs) > 1)
+            if wl_rewritten_ever:
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "封印继承失败：同一个白名单条目在历史里被写出过多种摘要（SEAL_DIGEST_REWRITE）：%s"
+                    % ", ".join(wl_rewritten_ever[:5]))
+                return 9
+            wl_changed = [t for t in ever_wl
+                          if t in cur_wl and ever_wl[t][2] and cur_wl[t][2]
+                          and ever_wl[t][2] != cur_wl[t][2]]
+            if wl_changed:
+                report["verdict"] = "fail"
+                report["reasons"].append(
+                    "封印继承失败：历史白名单摘要被同步改写（SEAL_DIGEST_REWRITE）：%s"
+                    % ", ".join(sorted(wl_changed)[:5]))
+                return 9
+
+    # 复审 8th M-02/L-01：形状门放在写 trusted 之前，失败不留残留。
+    # 这里按 HEAD 读授权：被封印的正是这份状态，封印后 root 就是 HEAD，口径一致。
+    _shape = _manifest_shape_problems(repo, man, head)
+    if _shape:
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印失败：清单结构不合法（SEAL_MANIFEST_UNAUTHORIZED）：%s" % "；".join(_shape[:5]))
+        return 9
+
+    # 10th R10-02：seal rc=0 必须蕴含 verify rc=0。形状门只查结构，不查文件内容、
+    # 也不查检查器自摘要 —— 于是「改检查器 + 一条内容授权」能封出 verify rc=5 的根，
+    # 「改受保护文件但没重建清单」能封出 verify rc=2 的根。写 sealed_at 前先过这两关。
+    _selfd = man.get("self")
+    if isinstance(_selfd, dict) and str(_selfd.get("sha256") or "").strip():
+        _ck = os.path.join(repo, str(_selfd.get("path") or ""))
+        _want = str(_selfd.get("sha256") or "").strip().lower()
+        if not os.path.exists(_ck) or sha256_file(_ck) != _want:
+            report["verdict"] = "fail"
+            report["reasons"].append(
+                "封印失败：检查器自摘要与磁盘不一致，封出的根会被 verify 判 rc=5"
+                "（SEAL_SELF_DIGEST_MISMATCH）")
+            return 9
+    _pp = _protected_problems(repo, man, head, protocol_digest_only=False)
+    if _pp:
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印失败：清单与工作区内容不一致，封出的根会被 verify 判 rc=2"
+            "（SEAL_CONTENT_STALE）：%s" % "；".join(_pp[:5]))
+        return 9
+
+    # 19th（第二审查者 V-04）：把「本次封印时的门禁下限」写进信任根。候选改不了
+    # trusted 的这份快照，下一次封印就能拿它当历史最高值比，首封窗口不再靠文件自证。
+    _floor_snap = _floor_from_blob(repo, head)
+    if _floor_snap:
+        trusted["gate_floor"] = {
+            "suites": _floor_snap["suites"],
+            "per_suite_min_pass": _floor_snap["per_suite"],
+            "all_min_pass": _floor_snap["all"],
+            "governance": {"min_execasserts": _floor_snap["gov"]},
+            "canary_suite": _floor_snap["canary"],
+        }
     trusted["trusted_governance_commit"] = head
     trusted["sealed_at"] = now_iso()
     trusted["sealed_by"] = args.by or "scheduler"
+    _prev_trusted_text = None
+    try:
+        with open(trusted_path, encoding="utf-8") as _fh:
+            _prev_trusted_text = _fh.read()
+    except OSError:
+        _prev_trusted_text = None
     dump_json(trusted_path, trusted)
+    # F5：seal 必须与 audit 用同一套判据。否则可以产出「已封印但 audit 红」的状态，
+    # 而封印又让 check-paths 的历史门生效 —— 等于把不一致固化下来。
+    try:
+        _ah, _res = acceptance_eval(repo)
+        _hard = (_ah.hard_codes(_res)
+                 if (_ah is not None and _res is not None) else ["HISTORY_UNKNOWN"])
+    except Exception:
+        # 判据模块自身异常 = 不能证明一致 = fail-closed（绝不把异常当「没有不一致」）
+        _ah, _res, _hard = None, None, ["HISTORY_UNKNOWN"]
+    if _hard:
+        # D2「首次初始化」：仓库从来没有过 accept-history（历史里也找不到）时，
+        # 判据只能回 HISTORY_UNKNOWN —— 这是「还没有可信事实」，不是「不一致」。
+        # 一旦历史里出现过 revision，HISTORY_UNKNOWN 就按 hard 处理（fail-closed）。
+        try:
+            # 判据是「历史里真的出现过 revision 或可信根」，
+            # 不是「历史文件存在过」——空 revisions 的文件仍是真正的首次初始化。
+            # 判据是「历史里真的出现过 revision」：一条 revision 都没有时，
+            # 历史判据本身无事可核（HISTORY_UNKNOWN 只说明「没有可核事实」，不是「不一致」）；
+            # 血统与白名单的真实攻击由 SEAL_*_DROP / SEAL_*_REWRITE / SEAL_ROOT_ROLLBACK 独立拦。
+            _, _union, _variants = _rev_union(repo, HISTORY_REL)
+            _hist_ever = bool(_union)
+        except Exception:
+            _hist_ever = True
+        if not _hist_ever and not (set(_hard) - {"HISTORY_UNKNOWN"}):
+            _hard = []
+    if _hard:
+        if _prev_trusted_text is not None:
+            with open(trusted_path, "w", encoding="utf-8", newline="") as _fh:
+                _fh.write(_prev_trusted_text)
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印失败：封印后的状态无法通过历史判据（与 audit 同等级，拒绝把不一致封成基线）：%s"
+            % ", ".join(sorted(set(_hard))[:6]))
+        return 9
+    # F-09（复审 7th）：清单点名的受保护路径必须存在，否则封出来的根 self-verify 就失败。
+    # 放在删除判据之后：删受保护文件应优先报 SEAL_PROTECTED_DELETED（更准确的处置指引）。
+    _miss = [x for x in _missing_protected(repo, man)
+             if x not in _governance_removed(repo, head)[1]]
+    if _miss:
+        # 复审 8th M-01：这个分支原来不回滚 trusted.json，seal rc=9 的同时
+        # 工作区里留下 sealed_at 已填的 trusted；谁 git add -A 收尾就复活
+        # 「sealed 但 verify 自判 rc=2」的态。任何失败都必须回到封印前字节。
+        if _prev_trusted_text is not None:
+            with open(trusted_path, "w", encoding="utf-8", newline="") as _fh:
+                _fh.write(_prev_trusted_text)
+        report["verdict"] = "fail"
+        report["reasons"].append(
+            "封印失败：清单点名的受保护路径不存在（SEAL_PROTECTED_MISSING）：%s；"
+            "先重跑 baseline 重建清单" % ", ".join(_miss[:5]))
+        return 9
     report["verdict"] = "ok"
     report["trusted_governance_commit"] = head
     return 0
@@ -1571,6 +3425,34 @@ def _review_looks_real(repo, rel):
         return False
 
 
+def _load_acceptance_history():
+    """G-021-A：与 audit 共用的唯一判据模块；加载失败返回 None（调用方 fail-closed）。"""
+    try:
+        import acceptance_history as _ah
+        return _ah
+    except Exception:
+        try:
+            import importlib.util as _ilu
+            _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "acceptance_history.py")
+            _spec = _ilu.spec_from_file_location("_gmgf_acceptance_history", _p)
+            _ah = _ilu.module_from_spec(_spec)
+            _spec.loader.exec_module(_ah)
+            return _ah
+        except Exception:
+            return None
+
+
+def acceptance_eval(repo):
+    """返回 (模块, 求值结果)；任一不可得时对应位置为 None。"""
+    ah = _load_acceptance_history()
+    if ah is None:
+        return None, None
+    try:
+        return ah, ah.evaluate(repo)
+    except Exception:
+        return ah, None
+
+
 def accepted_in_history(repo, fid):
     """该 Feature 是否在 accept-history 中有可核对的验收记录（不是只看 status 字段）。
 
@@ -1582,22 +3464,11 @@ def accepted_in_history(repo, fid):
       * 沿 HEAD 一级父链校验 tx_id 集合单调、白名单集合等式、证据摘要三元组；
       * 任何不确定（模块缺失、异常、浅克隆）一律 fail-closed 返回 False。
     """
-    try:
-        import acceptance_history as _ah
-    except Exception:
-        # 本模块可能被以文件路径方式加载（测试里用 importlib.spec_from_file_location），
-        # 此时 sys.path 不含 tools/governance。按同目录文件加载同一实现，不要在这里降级。
-        try:
-            import importlib.util as _ilu
-            _p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "acceptance_history.py")
-            _spec = _ilu.spec_from_file_location("_gmgf_acceptance_history", _p)
-            _ah = _ilu.module_from_spec(_spec)
-            _spec.loader.exec_module(_ah)
-        except Exception:
-            return False
-    try:
-        res = _ah.evaluate(repo)
-    except Exception:
+    _ah, res = acceptance_eval(repo)
+    if res is None:
+        return False
+    # G-021-A：任何 hard 码（含未知码）都让该 Feature 失去豁免资格，与 audit 同等级。
+    if _ah.hard_codes(res):
         return False
     return bool(_ah.accepted_now(res, fid))
 
@@ -1945,6 +3816,27 @@ def auth_scope_problems(repo, fid, auth):
     # 否则 P-5 会退化到可写的 auth，形成自我扩权通道。
     # 仅对「仍在开工中」的新协议 Feature 施加等式校验：已验收历史的门槛不得被改写
     # （F064 等 done 条目 auth 面历史性地宽于合同，保持原样）。
+    # P2（复审 4th S3）：已验收 Feature 的豁免靠 acceptance_eval，仓库未封印/历史不可核对时
+    # 它按 fail-closed 返回 False，于是这里会落到「新协议口径」并报出 SCHEMA_INVALID
+    # 「疑似自我扩权」。方向没错，但归因错了——这不是授权面自证无效，而是「无法证明」。
+    if entry.get("status") in ("done", "obsolete_done") and not accepted_in_history(repo, fid):
+        _codes2 = None
+        try:
+            _ah2, _res2 = acceptance_eval(repo)
+            if _ah2 is not None and _res2 is not None:
+                _codes2 = sorted(_ah2.hard_codes(_res2) or [])
+            else:
+                _codes2 = ["HISTORY_UNKNOWN"]
+        except Exception:
+            _codes2 = ["HISTORY_UNKNOWN"]
+        if _codes2:
+            problems.append("HISTORY_NOT_SEALED：%s 在 feature-list 中为已验收，但本仓未封印"
+                            "或历史不可核对（%s），无法套用已验收历史豁免；"
+                            "本仓不能做「自我扩权」判定（无法证明，不是证明无效），"
+                            "请 seal 后复跑" % (fid, ",".join(_codes2)))
+            # 复审 v11 S3-a：归因到此为止。继续按新协议口径算 allowed_paths 差集会
+            # 把「无法证明」写成「疑似自我扩权」，那是对 Owner 的误导，故直接返回。
+            return problems
     done_hist = (entry.get("status") in ("done", "obsolete_done")
                  and accepted_in_history(repo, fid))
     # G-015：已验收历史的豁免从「随意」收紧为「单调」——相对历史快照只可收窄，不可新增。
@@ -1964,6 +3856,45 @@ def auth_scope_problems(repo, fid, auth):
         problems.append("SCHEMA_INVALID：授权面 allowed_paths 超出合同（疑似自我扩权；多出 %r）"
                         % sorted(set(got) - set(want or [])))
     return problems
+
+
+def history_gate(repo):
+    """G-021-A / S1-2：决定 check-paths 是否设历史门，并给出判定结果。
+
+    返回 (rc, info)：rc=0 放行，rc=2 必须失败。
+    门是否设只看两件**不可伪造**的事实：Git 历史里存在过真正的封印根（非空
+    `trusted_governance_commit`），或判据自己认为历史可用。原先用 trusted.json 的
+    `sealed` 字段兜底是 fail-open——生产代码从不写该字段，清空 trusted 后门即消失。
+    """
+    _ah, hres = acceptance_eval(repo)
+    sealed_repo = bool(hres and hres.get("trusted")) or bool(_last_sealed_root(repo))
+    if sealed_repo and hres is not None and not hres.get("trusted"):
+        # F4：`baseline` 刚把 root 置空、previous_root 指向历史最近封印根 —— 这是
+        # 合法的「正在重封印」窗口，判据必然报 HISTORY_UNKNOWN。此时不该用 rc=2 把
+        # 正常开发流程打红（也不能悄悄放行：seal 侧有 SEAL_LINEAGE_BROKEN /
+        # SEAL_PROTECTED_REANCHOR 兜底）。只有 previous_root 与历史根一致才认。
+        _hist_root = _last_sealed_root(repo)
+        try:
+            _prev = str((load_json(os.path.join(repo, TRUSTED_REL)) or {}).get("previous_root") or "")
+        except Exception:
+            _prev = ""
+        if _hist_root and _prev == _hist_root:
+            return 0, {"available": True, "reseal_in_progress": True,
+                       "note": "root 置空、previous_root=%s 与历史一致：重封印进行中" % _hist_root[:12]}
+    if hres is None:
+        if sealed_repo:
+            return 2, {"available": False,
+                       "reasons": ["历史判据不可用（fail-closed）：acceptance_history 缺失或异常"]}
+        return 0, {"available": False}
+    info = {"available": True,
+            "hard": (_ah.hard_codes(hres) if hasattr(_ah, "hard_codes") else []),
+            "warn": (_ah.warn_codes(hres) if hasattr(_ah, "warn_codes") else []),
+            "unsealed": len(hres.get("unsealed") or []),
+            "head_drift": len(hres.get("head_drift") or [])}
+    if sealed_repo and info["hard"]:
+        info["reasons"] = ["历史判据失败（与 audit 同等级）：%s" % ", ".join(info["hard"])]
+        return 2, info
+    return 0, info
 
 
 def cmd_check_paths(repo, args, report):
@@ -1989,9 +3920,23 @@ def cmd_check_paths(repo, args, report):
         schema_problems += auth_scope_problems(repo, fid, auth)
         schema_problems += frozen_anchor_problems(repo, fid, feature_entry(repo, fid))
         if schema_problems:
-            report["verdict"] = "SCHEMA_INVALID"
+            # 复审 v11 S3-a：全是「未封印/历史不可核对」时，不许报成「清单无效/自我扩权」
+            if all(str(p).startswith("HISTORY_NOT_SEALED") for p in schema_problems):
+                report["verdict"] = "HISTORY_NOT_SEALED"
+            else:
+                report["verdict"] = "SCHEMA_INVALID"
             report["reasons"].extend(schema_problems)
             return 2
+
+        # G-021-A：与 audit 共用同一判据与同一等级表；只有仓库已启用封印时才设门，
+        # 未封印仓库仍由 verify --require-sealed 负责（历史行为不变）。
+        # 判据求值抽成 history_gate()，便于独立验证「门是否 fail-closed」。
+        gate_rc, gate_info = history_gate(repo)
+        report["history"] = gate_info
+        if gate_rc:
+            report["verdict"] = "fail"
+            report["reasons"].extend(gate_info.get("reasons") or [])
+            return gate_rc
 
         four = four_path_checks(repo, candidate, base, args.remote)
         report["four_paths"] = {}
@@ -2058,6 +4003,8 @@ def main(argv):
     ap.add_argument("--require-sealed", action="store_true")
     ap.add_argument("--allowed-untracked", nargs="*", default=None)
     ap.add_argument("--candidate", default="")
+    ap.add_argument("--drop", nargs="*", default=None,
+                    help="G-021-B：显式撤销的 tx_id（必须同时有 revocations.jsonl 授权记录）")
     ap.add_argument("--remote", default="origin/main")
     ap.add_argument("--hostname", nargs="*", default=None)
     ap.add_argument("--json", action="store_true")
@@ -2095,17 +4042,36 @@ def main(argv):
         print("GUARD %s %s" % (args.command, "OK" if out_code == 0 else "FAIL"))
         print("  仓库 %s" % repo)
         if "trusted_state" in report:
-            print("  可信状态 %s" % report["trusted_state"])
+            # 10th R10-07：封印态一致但内容判据失败时，不能只印「可信状态 sealed」——
+            # 报告自己前后矛盾，读的人会以为通过了。
+            _st = report["trusted_state"]
+            if _st == "sealed" and out_code != 0:
+                _st += "（封印状态一致，但内容判据未通过）"
+            print("  可信状态 %s" % _st)
+        _seen_msgs = set()
         for r in report.get("reasons", [])[:12]:
+            if r in _seen_msgs:
+                continue
+            _seen_msgs.add(r)
             print("  ! %s" % r)
         if report.get("controlled"):
             print("  受控写入 %d 处（状态机/证据，不在路径授权范围）" % len(report["controlled"]))
         for v in (report.get("violations") or [])[:12]:
             print("  ! [%s] %s —— %s" % (v.get("check") or v.get("status", "?"), v.get("path", "?"), v.get("why", "")))
         for pl in (report.get("protected_problems") or [])[:12]:
+            if pl in _seen_msgs:
+                continue
+            _seen_msgs.add(pl)
             print("  ! %s" % pl)
-        for line in (report.get("history") or [])[:12]:
-            print("  %s" % line)
+        hinfo = report.get("history")
+        if isinstance(hinfo, dict):
+            print("  历史判据：可用=%s hard=%s warn=%s unsealed=%s head_drift=%s"
+                  % (hinfo.get("available"), ",".join(hinfo.get("hard") or []) or "-",
+                     ",".join(hinfo.get("warn") or []) or "-",
+                     hinfo.get("unsealed", "-"), hinfo.get("head_drift", "-")))
+        else:
+            for line in (hinfo or [])[:12]:
+                print("  %s" % line)
         for w in report.get("warnings", [])[:8]:
             print("  ~ %s" % w)
         if args.command in ("verify", "all"):

@@ -28,6 +28,10 @@ class ScriptErrorLogger extends Logger:
 
 var _pass: int = 0
 var _fail: int = 0
+# 22nd R3：记录身份。每条原始记录都带上「当前套件 + 套件内序号」，
+# 门禁据此判断记录归属，而不是只数行数（跨套件搬移、复制覆盖都会露出来）。
+var _cur_suite: String = ""
+var _seq: int = 0
 
 
 # === PROTOCOL:run BEGIN ===
@@ -45,8 +49,13 @@ func _run() -> void:
 			for registered_suite: String in SUITES:
 				await _run_suite(registered_suite)
 		"failcheck":
+			_cur_suite = suite
+			_seq = 0
 			var failcheck: GDScript = load("res://tests/unit/probe_intentional_fail.gd") as GDScript
 			if failcheck == null:
+				# 六轮复审 P1-1：探针加载失败是 runner 侧故障，不是「断言按预期失败」。
+				# 单打标记，判据见之即红（否则加载失败就能冒充自检证据）。
+				print("\n[canary] LOADFAIL 无法加载故意失败探针")
 				_record(false, "无法加载故意失败探针")
 			else:
 				failcheck.call("run", _record)
@@ -55,10 +64,16 @@ func _run() -> void:
 	OS.remove_logger(script_errors)
 
 	if script_errors.count > 0:
+		if suite == "failcheck":
+			print("\n[canary] SCRIPTERR Godot 报告脚本错误 %d 条" % script_errors.count)
 		_record(false, "Godot 报告脚本错误 %d 条" % script_errors.count)
 	if _pass + _fail == 0:
+		# 五轮复审 P1-2：入口零断言是 runner 侧的兜底错误，和「断言真的失败」共用
+		# 记录通道。单独打一条标记，门禁据此拒绝把它当判据有效的证据。
+		if suite == "failcheck":
+			print("\n[canary] NOOP 入口未执行任何断言")
 		_record(false, "入口未执行任何断言")
-	print("SUMMARY suite=%s pass=%d fail=%d skip=0" % [suite, _pass, _fail])
+	print("\nSUMMARY suite=%s pass=%d fail=%d skip=0" % [suite, _pass, _fail])
 	quit(1 if _fail > 0 else 0)
 
 
@@ -74,6 +89,9 @@ func _suite_argument() -> String:
 
 func _run_suite(suite: String) -> void:
 	var previous_count: int = _pass + _fail
+	var previous_pass: int = _pass
+	_cur_suite = suite
+	_seq = 0
 	match suite:
 		"probe":
 			await ProbeSuite.run(self, _record)
@@ -236,14 +254,23 @@ func _run_suite(suite: String) -> void:
 			_record(false, "未知 suite：%s" % suite)
 	if _pass + _fail == previous_count:
 		_record(false, "suite %s 未执行任何断言" % suite)
+	# 18th R18-01：每个套件一条独立明细行。门禁据此核验「实跑套件集合 == 登记集合」、
+	# 每个套件各自的通过数下限，并核对各套件之和与 SUMMARY 是否一致——这些都不依赖
+	# runner 自报的汇总数字。
+	print("\n[suite] %s pass=%d fail=%d" % [suite, _pass - previous_pass, _fail - (previous_count - previous_pass)])
 
 
 # === PROTOCOL:record BEGIN ===
 func _record(condition: bool, observation: String) -> void:
+	_seq += 1
+	var tag: String = "%s#%d" % [_cur_suite, _seq]
+	# 七轮复审 P1-1：测试代码可以用 printraw 留下半行（`note`），把下一条协议记录粘成
+	# `notePASS x#1 ...`——门禁只认行首，于是这条记录对判据不存在，兜底 FAIL 反而独占一行
+	# 变成「按预期失败」的证据。协议行由 runner 保证行边界：打印前先补一个换行。
 	if condition:
 		_pass += 1
-		print("PASS ", observation)
+		print("\nPASS %s %s" % [tag, observation])
 	else:
 		_fail += 1
-		print("FAIL ", observation)
+		print("\nFAIL %s %s" % [tag, observation])
 # === PROTOCOL:record END ===

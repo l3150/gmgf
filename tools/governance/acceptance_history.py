@@ -25,6 +25,7 @@ SCHEMA = "gmgf/legacy-revisions/1"
 HISTORY_REL = "docs/evidence/accept-history.json"
 WHITELIST_REL = "tools/governance/legacy-revisions.json"
 TRUSTED_REL = "tools/governance/trusted.json"
+MANIFEST_REL = "tools/governance/guard_manifest.json"
 
 HISTORY_REGRESSION = "HISTORY_REGRESSION"
 HISTORY_UNKNOWN = "HISTORY_UNKNOWN"
@@ -33,10 +34,78 @@ EVIDENCE_DIGEST_MISSING = "EVIDENCE_DIGEST_MISSING"
 LEGACY_WHITELIST_DRIFT = "LEGACY_WHITELIST_DRIFT"
 CANDIDATE_UNREACHABLE = "CANDIDATE_UNREACHABLE"
 DUPLICATE_REVISION = "DUPLICATE_REVISION"
+# G-021 新增：历史完整性（C）与封印继承（B）
+HISTORY_FILE_VANISHED = "HISTORY_FILE_VANISHED"
+EVIDENCE_HEAD_DRIFT = "EVIDENCE_HEAD_DRIFT"
+SEAL_LINEAGE_BROKEN = "SEAL_LINEAGE_BROKEN"
+SEAL_REVISION_DROP = "SEAL_REVISION_DROP"
+SEAL_DIGEST_REWRITE = "SEAL_DIGEST_REWRITE"
+UNSEALED_REVISION = "UNSEALED_REVISION"
+# G-021（v6，独立审查 S1-1 修复）：封印根被倒推 / 白名单条目被删的专用码
+SEAL_ROOT_TAMPERED = "SEAL_ROOT_TAMPERED"
+SEAL_WHITELIST_DROP = "SEAL_WHITELIST_DROP"
+SEAL_SHALLOW_HISTORY = "SEAL_SHALLOW_HISTORY"
+SEAL_PROTECTED_REANCHOR = "SEAL_PROTECTED_REANCHOR"   # 受保护文件变化但无治理变更授权
+SEAL_REVOCATIONS_INVALID = "SEAL_REVOCATIONS_INVALID"  # 撤销授权文件含坏行
+SEAL_ROOT_ROLLBACK = "SEAL_ROOT_ROLLBACK"              # 可信根被退回更早提交
+SEAL_PROTECTED_SHRINK = "SEAL_PROTECTED_SHRINK"        # 新清单缩减保护面且无显式授权（P1）
+SEAL_RESEAL_UNAUTHORIZED = "SEAL_RESEAL_UNAUTHORIZED"  # 重封印缺少 Owner 授权记录（S2）
+SEAL_INDEX_FLAG = "SEAL_INDEX_FLAG"                    # 受保护路径带 assume-unchanged/skip-worktree
+SEAL_PROTECTED_DELETED = "SEAL_PROTECTED_DELETED"      # 受保护文件被删除且未按 removed[] 点名（F-02）
+SEAL_MANIFEST_UNAUTHORIZED = "SEAL_MANIFEST_UNAUTHORIZED"  # 清单语义字段变更无内容授权（F-01）
+MANIFEST_DUPLICATE_ENTRY = "MANIFEST_DUPLICATE_ENTRY"      # 清单重复 (path,kind) 单元（F-07）
+SEAL_PROTECTED_MISSING = "SEAL_PROTECTED_MISSING"          # 清单点名路径不存在（F-09）
+BASELINE_SHALLOW_HISTORY = "BASELINE_SHALLOW_HISTORY"  # 浅克隆禁止重建清单
+# G-021（v10，复审 G3/F8）：封印后 HEAD 侧的白名单/清单漂移必须让 audit 也变红
+WHITELIST_HEAD_DRIFT = "WHITELIST_HEAD_DRIFT"
+MANIFEST_MISMATCH = "MANIFEST_MISMATCH"
 
 CODES = (HISTORY_REGRESSION, HISTORY_UNKNOWN, EVIDENCE_DIGEST_MISMATCH,
          EVIDENCE_DIGEST_MISSING, LEGACY_WHITELIST_DRIFT, CANDIDATE_UNREACHABLE,
-         DUPLICATE_REVISION)
+         DUPLICATE_REVISION, HISTORY_FILE_VANISHED, EVIDENCE_HEAD_DRIFT,
+         SEAL_LINEAGE_BROKEN, SEAL_REVISION_DROP, SEAL_DIGEST_REWRITE,
+         SEAL_ROOT_TAMPERED, SEAL_WHITELIST_DROP, SEAL_SHALLOW_HISTORY,
+         SEAL_PROTECTED_REANCHOR, SEAL_REVOCATIONS_INVALID, BASELINE_SHALLOW_HISTORY,
+         SEAL_ROOT_ROLLBACK, WHITELIST_HEAD_DRIFT, MANIFEST_MISMATCH,
+         SEAL_PROTECTED_SHRINK, SEAL_RESEAL_UNAUTHORIZED, SEAL_INDEX_FLAG,
+                             SEAL_PROTECTED_DELETED, SEAL_MANIFEST_UNAUTHORIZED,
+                             MANIFEST_DUPLICATE_ENTRY, SEAL_PROTECTED_MISSING,
+                             "SEAL_DROP_NOOP",
+         UNSEALED_REVISION)
+
+# G-021-A：错误等级表。**未列出的新码一律按 hard 处理**——不得静默忽略。
+HARD = frozenset([HISTORY_REGRESSION, HISTORY_UNKNOWN, EVIDENCE_DIGEST_MISMATCH,
+                  EVIDENCE_DIGEST_MISSING, LEGACY_WHITELIST_DRIFT,
+                  CANDIDATE_UNREACHABLE, DUPLICATE_REVISION,
+                  HISTORY_FILE_VANISHED, EVIDENCE_HEAD_DRIFT,
+                  SEAL_LINEAGE_BROKEN, SEAL_REVISION_DROP, SEAL_DIGEST_REWRITE,
+                  SEAL_ROOT_TAMPERED, SEAL_WHITELIST_DROP, SEAL_SHALLOW_HISTORY,
+                  SEAL_PROTECTED_REANCHOR, SEAL_REVOCATIONS_INVALID, BASELINE_SHALLOW_HISTORY,
+                  SEAL_ROOT_ROLLBACK, WHITELIST_HEAD_DRIFT, MANIFEST_MISMATCH,
+                  SEAL_PROTECTED_SHRINK, SEAL_RESEAL_UNAUTHORIZED, SEAL_INDEX_FLAG,
+                            SEAL_PROTECTED_DELETED, SEAL_MANIFEST_UNAUTHORIZED,
+                            MANIFEST_DUPLICATE_ENTRY, SEAL_PROTECTED_MISSING, "SEAL_DROP_NOOP"])
+WARN = frozenset([UNSEALED_REVISION])
+
+
+def classify(code):
+    """返回 'hard' / 'warn'；未知码按 hard（fail-closed，不静默）。"""
+    code = str(code or "")
+    if code in HARD:
+        return "hard"
+    if code in WARN:
+        return "warn"
+    return "hard"
+
+
+def hard_codes(res):
+    return sorted(set(c for c in ((res or {}).get("codes") or {}).values()
+                      if classify(c) == "hard"))
+
+
+def warn_codes(res):
+    return sorted(set(c for c in ((res or {}).get("codes") or {}).values()
+                      if classify(c) == "warn"))
 
 _HEX64 = re.compile(r"^[0-9a-f]{64}$")
 _TX_FMT = r"^tx-%s-[0-9a-f]{12}$"
@@ -217,6 +286,8 @@ def evaluate(repo, head="HEAD", trusted=None, use_cache=True):
     commits, err = chain(repo, tcom, hd)
     if err:
         res["codes"]["trusted"] = err
+        res["hard_codes"] = hard_codes(res)
+        res["warn_codes"] = warn_codes(res)
         if use_cache:
             _CACHE[key] = res
         return res
@@ -231,9 +302,15 @@ def evaluate(repo, head="HEAD", trusted=None, use_cache=True):
         if revs is None:
             if com == commits[0]:
                 res["codes"]["trusted"] = HISTORY_UNKNOWN
+                res["hard_codes"] = hard_codes(res)
+                res["warn_codes"] = warn_codes(res)
                 if use_cache:
                     _CACHE[key] = res
                 return res
+            # G-021-C：中间提交把历史文件整份删掉/写坏，此前是静默 continue，
+            # 只有删单条才报 HISTORY_REGRESSION。整份消失必须同档报错。
+            res["codes"].setdefault("history_file", HISTORY_FILE_VANISHED)
+            regression = True
             continue
         cur = {}
         for r in revs:
@@ -356,6 +433,61 @@ def evaluate(repo, head="HEAD", trusted=None, use_cache=True):
         rec["ever_accepted"] = True
         rec["why"] = "ok"
 
+    # G-021-C：封印后证据内容漂移——HEAD 树里的同一份证据必须仍与摘要一致
+    drifts = []
+    for r, fid, tx, ev in usable:
+        where = first_seen.get(tx) or commits[0]
+        claimed = str(r.get("evidence_sha256") or "")
+        if not claimed:
+            w = wl_map.get(tx) or {}
+            claimed = str(w.get("evidence_sha256") or "")
+        head_sha = blob_sha256(repo, hd, ev)
+        if claimed and head_sha is not None and head_sha != claimed:
+            drifts.append({"tx_id": tx, "feature": fid, "evidence": ev, "where": where})
+    if drifts:
+        res["codes"].setdefault("head_drift", EVIDENCE_HEAD_DRIFT)
+    res["head_drift"] = drifts
+
+    # G-021（v10，复审 G3/F8）：audit 过去只读封印快照，把「HEAD 侧删白名单条目」「清单与
+    # trusted 不一致」都当绿。这两类漂移在正常开发中不会发生（白名单只在撤销通道下降，
+    # 清单只在 baseline 时重建），因此判为 hard。
+    if tcom:
+        _head_wl = blob_bytes(repo, hd, WHITELIST_REL)
+        if _head_wl is not None and wl_sha:
+            import hashlib as _hashlib
+            if _hashlib.sha256(norm_bytes(_head_wl)).hexdigest() != wl_sha:
+                res["codes"].setdefault("whitelist_head", WHITELIST_HEAD_DRIFT)
+        _tdoc = _json_or_none(blob_text(repo, hd, TRUSTED_REL))
+        _man_raw = blob_bytes(repo, hd, MANIFEST_REL)
+        if isinstance(_tdoc, dict) and _man_raw is not None:
+            import hashlib as _hashlib
+            _want = str(_tdoc.get("manifest_sha256") or "")
+            # 清单摘要按 baseline 的**规范化**口径（ensure_ascii=False/indent=2/sort_keys）
+            # 重算后比对：git blob 的行尾与磁盘可能不同，不能拿原始字节直接比。
+            try:
+                _man_doc = json.loads(_man_raw.decode("utf-8", "replace"))
+                _canon = json.dumps(_man_doc, ensure_ascii=False, indent=2, sort_keys=True)
+                _man_sha = _hashlib.sha256(_canon.encode("utf-8")).hexdigest()
+            except ValueError:
+                _man_sha = ""
+            if _want and _want != _man_sha:
+                res["codes"].setdefault("manifest", MANIFEST_MISMATCH)
+
+    # G-021-C：封印后新增的 revision 不参与判定（快照固定），但必须可见、可解释
+    head_revs = _history_at(repo, hd) or []
+    head_tx = set()
+    for r in head_revs:
+        if isinstance(r, dict):
+            tx = str(r.get("tx_id") or "")
+            if tx:
+                head_tx.add(tx)
+    unsealed = sorted(t for t in head_tx - set(seen) if t)
+    if unsealed:
+        res["codes"].setdefault("unsealed", UNSEALED_REVISION)
+    res["unsealed"] = unsealed
+
+    res["hard_codes"] = hard_codes(res)
+    res["warn_codes"] = warn_codes(res)
     res["features"] = per_feat
     if use_cache:
         _CACHE[key] = res

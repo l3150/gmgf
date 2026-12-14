@@ -1,0 +1,6 @@
+P1-1_canary_legit_green      want_red=False got_red=False OK | （无问题）
+P1-1_canary_seq_from_2       want_red=True  got_red=True  OK | 自检记录序号必须从 1 起连续且按顺序出现，实际为 [2]
+P1-1_canary_foreign_pass     want_red=True  got_red=True  OK | 自检记录必须全部来自 failcheck 套件，发现不属于它的记录：PASS other#2 y
+P1-2_canary_noop_marker      want_red=True  got_red=True  OK | 探针没有执行任何断言（runner 零断言兜底），不能作为判据有效的证据
+P1-3_green_canary_normal_path want_red=True  got_red=True  OK | failcheck 是自检探针套件，必须用反向判据（--expect-fail）；普通判据下探针全绿不能被接受
+MATRIX R3f-FIX bad=0/5

@@ -1,0 +1,10 @@
+IMPL R3c-FIX (C:/dsh/_work/r2)
+CASE F2_joined            expect=red got=red   OK       ! 第 1 行 SUMMARY 不符合正式协议（suite/pass/fail/skip 四字段按序齐全、规范十进制、不得重复或带未知字段）：SUMMARYsuite=all pa
+CASE F2_suffix2           expect=red got=red   OK       ! 第 1 行 SUMMARY 不符合正式协议（suite/pass/fail/skip 四字段按序齐全、规范十进制、不得重复或带未知字段）：SUMMARY2 pass=99
+CASE F2_gov_joined        expect=red got=red   OK       ! 非 gov 套件使用了 [gov] 摘要前缀（第 1 行）：[gov] SUMMARY_suite=all pass=99 fail=0 skip=0
+CASE F3_blank_testid      expect=red got=red   OK       ! 第 2 行 [gov] 记录不符合协议（TESTID/CASES/EXECASSERTS 必须整行规范，不得为空、不得带尾词）：[gov] TESTID
+CASE F3_id_tailword       expect=red got=red   OK       ! 第 2 行 [gov] 记录不符合协议（TESTID/CASES/EXECASSERTS 必须整行规范，不得为空、不得带尾词）：[gov] TESTID unit::b ext
+CASE F3_cases_tailword    expect=red got=red   OK       ! 第 3 行 [gov] 记录不符合协议（TESTID/CASES/EXECASSERTS 必须整行规范，不得为空、不得带尾词）：[gov] CASES 2 extra
+CASE F3_exec_tailword     expect=red got=red   OK       ! 第 4 行 [gov] 记录不符合协议（TESTID/CASES/EXECASSERTS 必须整行规范，不得为空、不得带尾词）：[gov] EXECASSERTS 2000 e
+CASE CAN_joined           expect=red got=red   OK       ! 第 1 行 SUMMARY 不符合正式协议（suite/pass/fail/skip 四字段按序齐全、规范十进制、不得重复或带未知字段）：SUMMARYsuite=failch
+MATRIX R3c-FIX bad=0/8

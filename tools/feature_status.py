@@ -818,9 +818,13 @@ def cmd_audit(d):
     if AH is not None:
         try:
             hist = AH.evaluate(ROOT)
-        except Exception:
+        except Exception as exc:
             hist = None
+            problems.append("HISTORY 判据异常（fail-closed）：%s: %s"
+                            % (type(exc).__name__, exc))
     if hist is None:
+        # G-021-A：判据不可用必须让 audit 失败，不能只打印一行再报 AUDIT OK。
+        problems.append("HISTORY 判据不可用（acceptance_history 缺失/加载失败）：fail-closed")
         print("HISTORY UNKNOWN（acceptance_history 不可用：判据 fail-closed）")
     else:
         known = hist.get("codes") or {}
@@ -834,9 +838,22 @@ def cmd_audit(d):
                  hist.get("legacy_without_digest") or 0,
                  hist.get("sealed_revisions") or 0,
                  ",".join(sorted(set(known.values()))) or "-"))
+        # G-021-A：按等级表处理全部码；未知码按 hard（不得静默忽略）
         for k in sorted(known):
-            if AH is not None and known[k] in (AH.HISTORY_UNKNOWN, AH.HISTORY_REGRESSION):
-                problems.append("%s：%s" % (k, known[k]))
+            code = known[k]
+            level = "hard"
+            if AH is not None and hasattr(AH, "classify"):
+                level = AH.classify(code)
+            elif AH is not None and code in getattr(AH, "WARN", ()):
+                level = "warn"
+            if level == "warn":
+                print("HISTORY WARN %s：%s" % (k, code))
+            else:
+                problems.append("%s：%s" % (k, code))
+        for c in (hist.get("hard_codes") or []):
+            msg = "HISTORY 判据失败：%s" % c
+            if msg not in problems:
+                problems.append(msg)
 
     print("\n".join(problems) if problems
           else "AUDIT OK (%d features, %d revisions)" % (len(ids), len(txs)))

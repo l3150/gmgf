@@ -19,6 +19,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 CHECKER = REPO / "tools" / "governance" / "check_guard.py"
 STATUS = REPO / "tools" / "feature_status.py"
+HISTORY = REPO / "tools" / "governance" / "acceptance_history.py"
 POLICY = REPO / "tools" / "governance" / "policy.json"
 
 RUN_GD = """extends SceneTree
@@ -42,6 +43,7 @@ func _run_suite(suite: String) -> void:
 
 func _record(condition: bool, observation: String) -> void:
 	pass
+# === PROTOCOL:record BEGIN ===
 # === PROTOCOL:record END ===
 """
 
@@ -68,6 +70,8 @@ class StatusFixture(object):
         shutil.copy2(CHECKER, self.root / "tools/governance/check_guard.py")
         shutil.copy2(STATUS, self.root / "tools/feature_status.py")
         shutil.copy2(POLICY, self.root / "tools/governance/policy.json")
+        # G-021-A：audit 的判据模块缺失即 fail-closed，fixture 必须与真实仓库同形装配
+        shutil.copy2(HISTORY, self.root / "tools/governance/acceptance_history.py")
 
         self.write("tests/run.gd", RUN_GD)
         self.write("tools/gate.sh", "#!/usr/bin/env bash\necho gate\n")

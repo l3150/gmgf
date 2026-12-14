@@ -1,0 +1,14 @@
+CASE BASE_all_untouched                     expect=green got=green OK  -
+CASE R03a_move_pass_probe_to_assembly       expect=red   got=red   OK  套件 probe 明细 pass=24 与原始 PASS 行数 23 不一致
+CASE R03b_swap_declared_counts              expect=red   got=red   OK  套件 probe 明细 pass=107 与原始 PASS 行数 24 不一致
+CASE R03c_delete_one_pass                   expect=red   got=red   OK  SUMMARY pass=4469 与原始 PASS 行数 4468 不一致
+CASE R03d_duplicate_one_pass                expect=red   got=red   OK  SUMMARY pass=4469 与原始 PASS 行数 4470 不一致
+CASE R03e_forge_pass_in_block               expect=red   got=red   OK  SUMMARY pass=4469 与原始 PASS 行数 4470 不一致
+CASE R03f_forge_summary                     expect=red   got=red   OK  SUMMARY 出现 2 次（只允许一条）
+CASE R03g_duplicate_boundary                expect=red   got=red   OK  套件 probe 明细 pass=24 与原始 PASS 行数 0 不一致
+CASE BASE_compat_untouched                  expect=green got=green OK  -
+CASE R02a_missing_detail                    expect=red   got=red   OK  最后一条套件明细之后仍有 10 条原始记录（未归属任何套件）
+CASE R02b_wrong_counts                      expect=red   got=red   OK  套件 compat 明细 pass=9 与原始 PASS 行数 10 不一致
+CASE R02c_renamed_suite                     expect=red   got=red   OK  套件明细名 probe 与请求的套件 compat 不一致
+CASE R02d_duplicate_detail                  expect=red   got=red   OK  单套件模式收到 2 条套件明细（只允许 1 条）：compat, compat
+MATRIX NEW bad=0/13

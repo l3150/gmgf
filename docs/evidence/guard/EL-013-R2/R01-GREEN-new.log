@@ -1,0 +1,9 @@
+CASE R01a_lower_39_to_38              expect=red   got=red   OK  套件 ability 的通过数下限被降低：39 → 38
+CASE R01b_same_39                     expect=green got=green OK  -
+CASE R01c_raise_39_to_40              expect=green got=green OK  -
+CASE R01d_lower_after_root_cleared    expect=red   got=red   OK  套件 ability 的通过数下限被降低：39 → 38
+CASE R01e_delete_floor_file           expect=red   got=red   OK  门禁下限文件被删除（tools/governance/gate_expectations.json）：拒绝裁剪式封印
+CASE R01f_corrupt_history_blob        expect=red   got=red   OK  提交 9761692093e0 里的 tools/governance/gate_expectations.json 形状非法（JSON 解
+CASE R01g_bad_trusted_snapshot        expect=red   got=red   OK  tools/governance/trusted.json 的 gate_floor 快照形状非法：拒绝封印
+CASE R01h_first_registration          expect=green got=green OK  -
+MATRIX NEW bad=0/8
