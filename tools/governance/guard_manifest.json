@@ -37,7 +37,7 @@
       "writer": "feature_status"
     }
   ],
-  "generated_at": "2026-12-14T03:58:24Z",
+  "generated_at": "2026-12-14T05:55:43Z",
   "generated_by": "check_guard.baseline",
   "policy": {
     "allowed_untracked": [
@@ -170,7 +170,7 @@
       "files": 14,
       "kind": "tree",
       "path": "tools/governance",
-      "sha256": "9c5229203683c7996147a7d6883cc0408c0898b26ddd56cd051f34213bc1fba3"
+      "sha256": "6230f5e8e8d255bb15633c169ad15588fe45091eaf6fc1c2ff1a86e141abc18a"
     },
     {
       "arms": {
@@ -363,8 +363,8 @@
   ],
   "repo": {
     "branch": "main",
-    "head": "85d51ef6502a36fafdc48df152eb13a742d94ef8",
-    "head_at_generation": "85d51ef6502a36fafdc48df152eb13a742d94ef8",
+    "head": "67185655bb92e35694ae92ed6684ad5020b5ef04",
+    "head_at_generation": "67185655bb92e35694ae92ed6684ad5020b5ef04",
     "note": "head_at_generation 是生成清单时的 HEAD；承载清单的提交必然晚于它",
     "remote": "https://github.com/l3150/gmgf.git"
   },
