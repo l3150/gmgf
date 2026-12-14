@@ -1,0 +1,118 @@
+{
+  "all_exit": 0,
+  "at": "2026-12-14T13:56:12Z",
+  "candidate": {
+    "commit": "f45a23590fc1db0894a04cce5a9247d945b7f9fc",
+    "contract_source": "docs/features/F068.json",
+    "contract_version": "PLAN-1.1",
+    "dirty": [],
+    "tree": "987c935c7f4635bfeb5c1a0c0c36d7b049528c07"
+  },
+  "candidate_content_digest": "c742187e7dd22c256e5ac5b7745c7af5d87b3e1663855be2ed4b9cb810fa220a",
+  "carrier_metrics": null,
+  "checker_version": "G-001C/5",
+  "commands": [
+    "bash tools/gate.sh all compat"
+  ],
+  "compat_exit": 0,
+  "content_changed_during_run": false,
+  "content_digest_after": "c742187e7dd22c256e5ac5b7745c7af5d87b3e1663855be2ed4b9cb810fa220a",
+  "content_digest_before": "c742187e7dd22c256e5ac5b7745c7af5d87b3e1663855be2ed4b9cb810fa220a",
+  "engine": "4.5.stable.official.876b29033",
+  "feature": "F068",
+  "gate_exit": 0,
+  "gates": {
+    "ids_sha256": null,
+    "ids_unavailable": true,
+    "min_compat": 10,
+    "suites": [
+      "all",
+      "compat"
+    ],
+    "unattributed_ids": 0
+  },
+  "gov_exit": null,
+  "guard": {
+    "detail": "GUARD verify OK\n  仓库 C:\\dsh\\gmgf\n  可信状态 sealed\n  保护条目 18",
+    "exit": 0,
+    "manifest_sha256": "142c719456dd4192663275e2b17cd87d50dad36cfcf28b861a4d0c9661e745ed",
+    "verdict": "ok"
+  },
+  "import_exit": 0,
+  "log_dir": "docs/evidence/gates/F068/20261214T135326Z-f068-f45a23590fc1",
+  "log_paths": [
+    "docs/evidence/gates/F068/20261214T135326Z-f068-f45a23590fc1/gate.log",
+    "docs/evidence/gates/F068/20261214T135326Z-f068-f45a23590fc1/import.log",
+    "docs/evidence/gates/F068/20261214T135326Z-f068-f45a23590fc1/all.log",
+    "docs/evidence/gates/F068/20261214T135326Z-f068-f45a23590fc1/compat.log"
+  ],
+  "policy_version": "G-001B/2",
+  "run_id": "20261214T135326Z-f068-f45a23590fc1",
+  "runner": "independent",
+  "runner_id": "hermes-el018",
+  "schema": "gmgf.gate-evidence/1",
+  "suites": [
+    {
+      "assertions": 4469,
+      "definition_sha256": "2c8009ab0cef73bc3a5183ea3029346bae7a762617bfc01e0694eab60f3eb33e",
+      "fail": 0,
+      "ids_count": null,
+      "ids_sha256": null,
+      "ids_unavailable": true,
+      "name": "all",
+      "pass": 4469,
+      "result": "pass",
+      "skip": 0,
+      "test_ids": null,
+      "version": "run.gd@2c8009ab0cef"
+    },
+    {
+      "assertions": 10,
+      "definition_sha256": "2c8009ab0cef73bc3a5183ea3029346bae7a762617bfc01e0694eab60f3eb33e",
+      "fail": 0,
+      "ids_count": null,
+      "ids_sha256": null,
+      "ids_unavailable": true,
+      "name": "compat",
+      "pass": 10,
+      "result": "pass",
+      "skip": 0,
+      "test_ids": null,
+      "version": "run.gd@2c8009ab0cef"
+    }
+  ],
+  "summary_lines": {
+    "all": [
+      "SUMMARY suite=all pass=4469 fail=0 skip=0"
+    ],
+    "compat": [
+      "SUMMARY suite=compat pass=10 fail=0 skip=0"
+    ]
+  },
+  "task_auth": {
+    "base_commit": "708447a5a64291e439a05103b6b1ae6fb40d9a87",
+    "guard_manifest_sha256": "7ccf6f5c95da8e7281f1839354c9503d10491b8c56e46d959a8a1a110d40870f",
+    "path": "docs/evidence/guard/F068-auth.json",
+    "spec_digest": "c04977be0770aa0f8e5b4a9761985bfe50009802d37fc309e11149a6130949c2"
+  },
+  "test_ids_delta": {
+    "added": null,
+    "added_count": null,
+    "attribution": "suite_tagged",
+    "baseline": {
+      "ids_count": null,
+      "ids_sha256": null,
+      "path": "docs/evidence/feature-baseline.json",
+      "test_ids": null
+    },
+    "current": {
+      "ids_count": null,
+      "ids_sha256": null
+    },
+    "drift_reconcile": "paused",
+    "removed": null,
+    "removed_count": null,
+    "status": "baseline_unknown",
+    "unattributable_ids": 0
+  }
+}
